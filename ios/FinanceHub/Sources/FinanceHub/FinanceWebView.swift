@@ -1,0 +1,111 @@
+import SwiftUI
+import UIKit
+import WebKit
+
+/// Hosts the hosted FinanceHub bundle. Sign-in, sync and the ledger itself stay
+/// in the web app, so the iPhone reads the same budget as the Windows app.
+struct FinanceWebView: UIViewRepresentable {
+    let url: URL
+    @Binding var loadState: LoadState
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(loadState: $loadState, homeURL: url)
+    }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.allowsInlineMediaPlayback = true
+
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
+        webView.allowsBackForwardNavigationGestures = true
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.isOpaque = false
+        webView.backgroundColor = UIColor(red: 0.04, green: 0.05, blue: 0.07, alpha: 1)
+
+        let refresh = UIRefreshControl()
+        refresh.tintColor = .white
+        refresh.addTarget(context.coordinator, action: #selector(Coordinator.pullToRefresh), for: .valueChanged)
+        webView.scrollView.refreshControl = refresh
+
+        context.coordinator.webView = webView
+        webView.load(URLRequest(url: url))
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {}
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        private let loadState: Binding<LoadState>
+        private let homeURL: URL
+        weak var webView: WKWebView?
+
+        init(loadState: Binding<LoadState>, homeURL: URL) {
+            self.loadState = loadState
+            self.homeURL = homeURL
+        }
+
+        @objc func pullToRefresh() {
+            webView?.reload()
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.scrollView.refreshControl?.endRefreshing()
+            loadState.wrappedValue = .ready
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            failed(error)
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            failed(error)
+        }
+
+        /// A tap on a genuinely external link (GitHub release, legal pages) leaves the
+        /// app; in-app navigation, including the Supabase sign-in redirect, stays put.
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        ) {
+            guard let url = navigationAction.request.url else {
+                decisionHandler(.allow)
+                return
+            }
+            if navigationAction.navigationType == .linkActivated,
+               url.scheme == "https",
+               !AppConfig.isInternal(url),
+               UIApplication.shared.canOpenURL(url) {
+                UIApplication.shared.open(url)
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
+        }
+
+        /// `target="_blank"` links (the installer download, external docs) have no window
+        /// to open in a web view, so hand them to Safari instead of dropping the tap.
+        func webView(
+            _ webView: WKWebView,
+            createWebViewWith configuration: WKWebViewConfiguration,
+            for navigationAction: WKNavigationAction,
+            windowFeatures: WKWindowFeatures
+        ) -> WKWebView? {
+            if let url = navigationAction.request.url,
+               url.scheme == "https",
+               UIApplication.shared.canOpenURL(url) {
+                UIApplication.shared.open(url)
+            }
+            return nil
+        }
+
+        private func failed(_ error: Error) {
+            webView?.scrollView.refreshControl?.endRefreshing()
+            let nsError = error as NSError
+            guard nsError.code != NSURLErrorCancelled else { return }
+            loadState.wrappedValue = .failed(nsError.localizedDescription)
+        }
+    }
+}
