@@ -1,0 +1,11 @@
+[Unit]
+Description=usbmuxd socket relay to the Windows Apple mux (port 27015)
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/usbmuxd-relay.sh
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

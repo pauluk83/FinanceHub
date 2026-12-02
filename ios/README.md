@@ -62,29 +62,15 @@ netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=27015 conn
 netsh advfirewall firewall add rule name="usbmuxd-relay-27015" dir=in action=allow protocol=TCP localport=27015
 ```
 
-In WSL, `/usr/local/bin/usbmuxd-relay.sh` owns the socket and forwards it to the host:
+In WSL, [`relay/usbmuxd-relay.sh`](relay/usbmuxd-relay.sh) takes the socket over and forwards
+it to the host, and [`relay/usbmuxd-relay.service`](relay/usbmuxd-relay.service) keeps it
+alive. Install both from the repository:
 
 ```bash
-#!/bin/bash
-HOST=$(ip route show default | awk '{print $3}')
-rm -f /var/run/usbmuxd
-exec /usr/bin/socat UNIX-LISTEN:/var/run/usbmuxd,fork,reuseaddr,mode=666 "TCP:$HOST:27015"
-```
-
-and `/etc/systemd/system/usbmuxd-relay.service` keeps it alive:
-
-```ini
-[Unit]
-Description=usbmuxd socket relay to the Windows Apple mux (port 27015)
-After=network.target
-
-[Service]
-ExecStart=/usr/local/bin/usbmuxd-relay.sh
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
+cd ios/relay
+sudo install -m 755 usbmuxd-relay.sh /usr/local/bin/usbmuxd-relay.sh
+sudo install -m 644 usbmuxd-relay.service /etc/systemd/system/usbmuxd-relay.service
+sudo systemctl daemon-reload
 ```
 
 Enable the relay, and stop the local daemon from taking the socket back — only one process
