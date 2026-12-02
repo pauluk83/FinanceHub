@@ -3,7 +3,7 @@
 Local-first household budget: a Windows app (Electron + React) and a hosted web build
 (Cloudflare Pages + Supabase), sharing one calculation engine and one budget document.
 
-Current release **2026.11.27**, suite **645/645**, `tsc` clean,
+Current release **2026.12.2**, suite **667/667**, `tsc` clean,
 `release:check` 9/9. Live at <https://financehub-uk.pages.dev/>.
 
 This file holds what is still to do and the rules that constrain it. It does not keep a
@@ -109,7 +109,7 @@ and the hosted bundle, deploys to Pages and verifies the live bundle matches.
 ## 6. Verification
 
 ```
-npm test                                  # full suite (645)
+npm test                                  # full suite (667)
 npx tsc -p app/tsconfig.json --noEmit     # typecheck
 npm run release:check                     # release + live parity
 npm run test:e2e                          # Playwright: demo flows + responsive guard
@@ -123,8 +123,11 @@ digest, RLS/Postgres policy checks, security headers, CSP and the responsive e2e
 click-through, cloud backup restore from the UI, a second real account, the packaged-installer
 checks and the accessibility pass, all against the published installer.
 
-**Still honestly open:** a physical iOS/Android device pass. The third-party penetration test
-is deferred by dated acceptance — RA-8 in `docs/compliance/RISK_ACCEPTANCE_REGISTER.md`.
+**Still honestly open:** an Android device pass. The iOS side is closed: `ios/FinanceHub`
+builds, signs and installs on the owner's iPhone through the WSL mux relay documented in
+`ios/README.md`; the first-launch trust prompt is the owner's step. The third-party
+penetration test is deferred by dated acceptance — RA-8 in
+`docs/compliance/RISK_ACCEPTANCE_REGISTER.md`.
 
 ---
 
@@ -196,7 +199,9 @@ read tester B.
 
 - Split/merge transactions — changes money rules across every balance; needs its own release
   with a parity proof.
-- Native iOS — needs macOS/Xcode and an Apple Developer account.
+- Native iOS — a `WKWebView` shell around the hosted app already lives in `ios/`, built
+  with xtool on WSL and outside `npm run release`. Porting the ledger engine itself still
+  needs macOS/Xcode and an Apple Developer account.
 - Secure bank linking — stays CSV/owner-only desktop feeds until the FCA/Open Banking gate
   (C-4) clears; no provider contract, no public linking.
 - Receipt OCR and PDF statement import.
@@ -214,7 +219,8 @@ read tester B.
 - Owner-only private use as the launch route; support through in-app Feedback, security
   contact `pauluk83+financehub@gmail.com`.
 - Distribution is a direct Windows download plus a prepared Microsoft Store AppX path;
-  Store publication is owner-gated and no listing is submitted yet. No iOS for now.
+  Store publication is owner-gated and no listing is submitted yet. No iOS listing either:
+  the only iOS build is the owner's own xtool install.
 - Transactions use one category plus up to eight free-form tags; alerts are in-app first.
 - Backups are encrypted and versioned with seven restore points; audit is per-record history
   plus trash/undo.
