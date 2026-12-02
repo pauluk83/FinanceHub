@@ -285,7 +285,12 @@ function healPlanYears(state: AppState): AppState {
   syncProviderPaymentsFromBills(state.dataset as unknown as Dataset);
   // The workbook fixes that never run in the hosted build live here instead, so
   // a budget kept on the web host gets the same corrections as the desktop app.
-  restoreStarlingAnchorPayment(state.dataset as unknown as Dataset);
+  // Once the anchor migration has been recorded the correction is already in the
+  // opening, and re-running it here would add the payment again on every load.
+  const fixMeta = (state.dataset.meta ?? {}) as { dataFixes?: string[] };
+  const anchorRecorded = Array.isArray(fixMeta.dataFixes)
+    && fixMeta.dataFixes.includes('starling-anchor-cremation-2026-11-28');
+  if (!anchorRecorded) restoreStarlingAnchorPayment(state.dataset as unknown as Dataset);
   retireWaterPaymentResume(state.dataset as unknown as Dataset);
   // A Water bill month with no payment is one month's fact; recorded as a
   // standing zero it took the payment out of every month after it.

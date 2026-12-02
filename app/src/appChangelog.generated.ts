@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.2",
-  "buildId": "c87c0e530a46",
+  "buildId": "36cf7b400e43",
   "builtAt": "2026-12-02",
   "releases": [
     {
@@ -15,7 +15,9 @@ export const APP_CHANGELOG: AppChangelog = {
         {
           "title": "Changed",
           "items": [
-            "Starling balance tile on the dashboard; November statement reconciled to £375.29; Zable cleared and Virgin Media paid from Starling"
+            "Starling balance tile on the dashboard; November statement reconciled to £375.29; Zable cleared and Virgin Media paid from Starling",
+            "Starling anchor repair runs once per budget; the hosted build now applies the same repairs as the desktop app",
+            "Starling anchor repair runs once per budget; the hosted build now applies the same repairs as the desktop app"
           ]
         }
       ]

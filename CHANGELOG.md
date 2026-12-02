@@ -9,6 +9,8 @@ and the build time.
 
 ### Changed
 - Starling balance tile on the dashboard; November statement reconciled to £375.29; Zable cleared and Virgin Media paid from Starling
+- Starling anchor repair runs once per budget; the hosted build now applies the same repairs as the desktop app
+- Starling anchor repair runs once per budget; the hosted build now applies the same repairs as the desktop app
 
 ## [2026.11.28] — 28 November 2026
 
