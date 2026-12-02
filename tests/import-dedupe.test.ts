@@ -42,12 +42,15 @@ test('a matching saved transaction labels every occurrence, and the first match 
   ]), ['existing', 'existing']);
 });
 
-test('the imported workbook has 18 exact-key duplicate groups and the report is read-only', () => {
+test('the imported workbook has 19 exact-key duplicate groups and the report is read-only', () => {
   const rows = loadRows();
   const before = rows.length;
   const groups = duplicateGroups(rows);
 
-  assert.equal(groups.length, 18);
+  // The 8-27 November statement added one group: two separate £10 payments on
+  // 27 November (£10 Anduff car wash and £10 National Lottery) that share date,
+  // account, type and amount. They are distinct payments, not a duplicate row.
+  assert.equal(groups.length, 19);
   for (const group of groups) {
     assert.ok(group.rows.length >= 2);
     for (const row of group.rows) {

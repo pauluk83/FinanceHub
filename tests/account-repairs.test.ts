@@ -46,13 +46,15 @@ test('the one payment the anchor missed is put back once, to the statement close
   assert.equal(starling(ds).openingPence, opening + STARLING_ANCHOR_PAYMENT_PENCE);
 });
 
-test('the 27 November balance is evidence of the same missing payment', () => {
+test('the 28 November balance is evidence of the same missing payment', () => {
   const ds = workbook();
-  const balance = buildEngine(ds).starlingBalance('2026-11-27');
+  // The statement's four pending rows settle on the 28th, so £461.85 is the 28th's
+  // balance; the 27th itself closes at £511.33.
+  const balance = buildEngine(ds).starlingBalance('2026-11-28');
   starling(ds).openingPence += (46185 - STARLING_ANCHOR_PAYMENT_PENCE) - balance;
 
-  assert.equal(restoreStarlingAnchorPayment(ds), true, 'the repair fires on the 27th too');
-  assert.equal(buildEngine(ds).starlingBalance('2026-11-27'), 46185, '27 November reads £461.85');
+  assert.equal(restoreStarlingAnchorPayment(ds), true, 'the repair fires on the 28th too');
+  assert.equal(buildEngine(ds).starlingBalance('2026-11-28'), 46185, '28 November reads £461.85');
   assert.equal(restoreStarlingAnchorPayment(ds), false, 'and only once');
 });
 

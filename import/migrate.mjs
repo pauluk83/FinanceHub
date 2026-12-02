@@ -141,6 +141,8 @@ const checks = [
   { name: 'November income', expected: expectedNov.incomePence, actual: nov.incomePence },
   { name: 'November expenses', expected: expectedNov.expensesPence, actual: nov.expensesPence },
   { name: 'November net', expected: expectedNov.netPence, actual: nov.netPence },
+  // The Zable purchases the November repayments cleared are recorded with them, so
+  // the card total is the workbook's own figure (core/reference.ts).
   { name: 'Credit card total', expected: ds.reference.cardsCurrent.totalBalancePence, actual: cards.reduce((t, c) => t + c.balancePence, 0) },
   { name: 'Rent ledger balance', expected: 98329, actual: rent.balancePence },
   { name: 'Scheduled bills (Dec)', expected: 88315, actual: engine.scheduledBillsTotal(2026, 12) },

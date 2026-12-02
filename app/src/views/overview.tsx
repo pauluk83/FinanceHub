@@ -20,6 +20,14 @@ import { applyIncomeRateChange, incomeRateTargets } from '../incomeSchedule';
 export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, lastSavedAt, lastSyncedAt, feedbackItems, openFeedback, userEmail }: ViewProps) {
   const [explanation, setExplanation] = useState<Explanation | null>(null);
   const d = engine.dashboard(year, month);
+  // The Starling tile shows the latest balance that is actually recorded: the
+  // dataset's as-of date, or the newest ledger row when that is later. It never
+  // runs ahead of the data into days that only hold scheduled/planned money.
+  const recordedThrough = ds.transactions.reduce((latest, t) => (t.date > latest ? t.date : latest), ds.settings.asOfDate);
+  const starlingLive = engine.starlingBalance(recordedThrough);
+  // The account total reads the same recorded date, so the two tiles always agree.
+  const accountsRecorded = engine.accountBalances(recordedThrough);
+  const accountTotalRecorded = accountsRecorded.reduce((sum, a) => sum + a.balancePence, 0);
   const categoryTargets = targetsSummary(ds, year, month);
   const today = todayIso();
 
@@ -162,7 +170,13 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
         <Card title="YTD expenses" value={gbp(ytd.expensesPence)} sub="Bills, people, cards and cash" tone="neg" />
         <Card title="Net" value={gbp(ytd.netPence, { sign: true })} sub="Income minus expenses" tone={ytd.netPence < 0 ? 'neg' : 'pos'} />
         <Card title="Total owed" value={gbp(d.totalOwedPence)} sub="People accounts, opening + lent − repaid" />
-        <Card title="Account balance" value={gbp(d.totalAccountBalancePence)} sub={`Across ${d.accounts.length} bank accounts`} />
+        <Card title="Account balance" value={gbp(accountTotalRecorded)} sub={`Across ${accountsRecorded.length} bank accounts`} />
+        <Card
+          title={`${mainAccount} balance`}
+          value={gbp(starlingLive)}
+          sub={`Recorded to ${dateUk(recordedThrough)}`}
+          tone={starlingLive < 0 ? 'neg' : 'pos'}
+        />
         <Card title="Account target" value={gbp(d.accounts.reduce((s, a) => s + a.targetPence, 0))} sub="Combined target" />
         <Card
           title="Savings"

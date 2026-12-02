@@ -48,7 +48,7 @@ test('locked months no longer count internal movements as income or spending', (
   assert.equal(ytd.expensesPence, 2843551, '£722.15 of internal spending removed');
   assert.equal(ytd.netPence, ytd.incomePence - ytd.expensesPence);
 
-  assert.equal(engine.monthlySummary(2026, 11).incomePence, 246574, 'open months are unaffected');
+  assert.equal(engine.monthlySummary(2026, 11).incomePence, 266691, 'open months are unaffected by transfers and include the 1-30 November statement');
 });
 
 test('only the transfer portion is removed from the frozen snapshots', () => {
@@ -58,16 +58,24 @@ test('only the transfer portion is removed from the frozen snapshots', () => {
   // The Credit Cards row was deliberately reclassified to Starling after the
   // workbook was frozen; its amount is the only non-transfer correction.
   const reclassified: Record<number, number> = { 2: 3000, 5: 7100, 6: 9500, 7: 1500 };
+  // The £5.00 statement check dated 31 October is a balance correction, not a
+  // workbook figure: the bank opened November £5 above the ledger's own close.
+  const corrections: Record<number, number> = { 10: 500 };
+  // The 1 November payments the workbook had recorded on 31 October now sit in
+  // November, so October's live ledger is £156.61 below its frozen snapshot.
+  const movedToNovember: Record<number, number> = { 10: 15661 };
 
   for (const snap of months) {
     if (snap.balanced !== '✓ Balanced' || snap.month >= 11) continue;
     assert.equal(
-      engine.monthlyIncome(2026, snap.month, true).total,
+      engine.monthlyIncome(2026, snap.month, true).total - (corrections[snap.month] ?? 0),
       snap.incomePence,
       `${snap.label} frozen income equals the uncorrected ledger`,
     );
     assert.equal(
-      engine.monthlyExpenses(2026, snap.month, true).total - (reclassified[snap.month] ?? 0),
+      engine.monthlyExpenses(2026, snap.month, true).total
+        - (reclassified[snap.month] ?? 0)
+        + (movedToNovember[snap.month] ?? 0),
       snap.expensesPence,
       `${snap.label} frozen expenses equal the uncorrected ledger less reclassified rows`,
     );

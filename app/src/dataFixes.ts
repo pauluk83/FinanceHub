@@ -337,14 +337,17 @@ const DATA_FIXES: { id: string; apply: (dataset: Dataset) => void }[] = [
       ];
       for (const addition of additions) {
         // The old build defaulted these two entries to its 06/11 as-of date.
-        // Move that saved pair forward rather than adding duplicates.
+        // Move that saved pair forward rather than adding duplicates. Healthy
+        // Metal is settled on 08/11 by the statement, so a row there counts too.
         const existing = dataset.transactions.find((transaction) =>
-          (transaction.date === '2026-11-06' || transaction.date === '2026-11-07')
+          (transaction.date === '2026-11-06' || transaction.date === '2026-11-07' || transaction.date === '2026-11-08')
           && transaction.account === addition.account
           && transaction.type === addition.type && transaction.amountPence === addition.amountPence
           && transaction.comments === addition.comments);
         if (existing) {
-          existing.date = '2026-11-07';
+          // The statement settles Healthy Metal on the 8th; leave that row where the
+          // bank put it. The old build's 06/11 pair still moves forward to the 7th.
+          if (existing.date !== '2026-11-08') existing.date = '2026-11-07';
           continue;
         }
         dataset.transactions.push({

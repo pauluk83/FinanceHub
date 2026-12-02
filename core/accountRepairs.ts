@@ -22,10 +22,15 @@ export const STARLING_STATEMENT_CLOSE_PENCE = 17;
  * The two figures the bank statement proves, used to recognise the fault: the
  * close on 26 November and the balance after the 27th's bills. Either one being
  * exactly one payment low is the same missing payment.
+ *
+ * The 27th's figure is the statement's own £511.33: the four rows that were still
+ * pending on the 27th settled on the 28th (£461.85), so a balance of £461.85 on
+ * the 27th is a day early, not one payment short.
  */
 export const STARLING_STATEMENT_EVIDENCE: { date: string; pence: number }[] = [
   { date: STARLING_STATEMENT_CLOSE, pence: STARLING_STATEMENT_CLOSE_PENCE },
-  { date: '2026-11-27', pence: 46185 },
+  { date: '2026-11-27', pence: 51133 },
+  { date: '2026-11-28', pence: 46185 },
 ];
 
 /**

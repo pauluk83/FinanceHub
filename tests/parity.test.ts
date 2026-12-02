@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildEngine, MONTHS, monthEnd, type Dataset } from '../core/engine.ts';
-import { LIVE_TRANSACTIONS, adjustedCurrentMonth, adjustedMonth, adjustedYtd } from '../core/reference.ts';
+import { NOVEMBER_THROUGH_ASOF_PENCE, adjustedCurrentMonth, adjustedMonth, adjustedYtd } from '../core/reference.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const ds: Dataset = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'workbook.json'), 'utf8'));
@@ -81,7 +81,7 @@ test('bill changes resolve one-off dates and the PureGym intro rate', () => {
   const pureGym = oct.find((b) => b.name === 'PureGym');
   assert.equal(pureGym?.amountPence, 950, 'PureGym £9.50 in Oct 2026 (Bill Changes row 69)');
   const nov = engine.scheduledBills(2026, 11);
-  assert.equal(nov.find((b) => b.name === 'Virgin Media')?.amountPence, 3299);
+  assert.equal(nov.find((b) => b.name === 'Virgin Media')?.amountPence, 3739, 'the November change carries the £37.39 actually charged');
   const dueDates = engine.scheduledBills(2026, 9).map((b) => `${b.name}@${b.dueDate}`);
   assert.ok(dueDates.includes('Ovo@2026-09-28'), `Ovo Sept override (27th fell on Sunday), got ${dueDates.join(',')}`);
 });
@@ -96,21 +96,29 @@ test('lock cutoff follows month-start / day<3 rule', () => {
 test('card balances and people balances match the workbook', () => {
   const cards = engine.cardBalances('2026-11-30');
   assert.equal(cards.find((c) => c.name === 'Vanquis')?.balancePence, 0);
-  assert.equal(cards.find((c) => c.name === 'Zable')?.balancePence, 0);
+  // The November repayments (£42.10 and £57.94) cleared the card's own purchases,
+  // which are recorded with them, so the card is clear at the close.
+  assert.equal(cards.find((c) => c.name === 'Zable')?.balancePence, 0, 'Zable closes November at zero');
   assert.equal(cards.reduce((s, c) => s + c.balancePence, 0), ref.cardsCurrent.totalBalancePence);
   const owed = engine.owedByPerson('2026-11-30');
-  assert.equal(owed.reduce((s, p) => s + p.balancePence, 0), 451800);
-  assert.equal(owed.find((p) => p.shortName === 'Steve')?.balancePence, 271500);
+  assert.equal(owed.reduce((s, p) => s + p.balancePence, 0), 460800, '£15.00 of 7 November rows plus £90.00 of Steve loans from the statement');
+  assert.equal(owed.find((p) => p.shortName === 'Steve')?.balancePence, 280500, '£90.00 of Steve loans imported from the statement');
   assert.equal(owed.find((p) => p.shortName === 'Callum')?.balancePence, 71600);
 });
 
 test('Starling balance and monthly flow reconcile after the Dan and Credit Cards corrections', () => {
   const expected = ref.accountsCurrent.find((a: any) => a.name === 'Starling');
-  const livePence = LIVE_TRANSACTIONS[11].expensesPence;
-  assert.equal(engine.starlingBalance('2026-11-07'), 61116, 'N12 less post-workbook spending; direct historical Dan rows are not Starling cash');
-  assert.equal(engine.starlingBalance('2026-11-07'), expected.expectedPence - livePence, 'workbook N12 less the 06/11 Dan payment and four 07/11 rows');
-  assert.equal(engine.accountFlow('Starling', 2026, 11), expected.flowPence - livePence, 'M12 monthly flow');
-  assert.equal(engine.dashboard(2026, 11).totalAccountBalancePence, 61116, 'dashboard account total');
+  // Only the rows on or before the As-Of date move the 7 November balance; the
+  // 8-27 November statement import lands after it.
+  assert.equal(engine.starlingBalance('2026-11-07'), 62011, 'the bank settles Healthy Metal on the 8th, so the 7th is its own £620.11');
+  assert.equal(engine.starlingBalance('2026-11-07'), expected.expectedPence - NOVEMBER_THROUGH_ASOF_PENCE, 'workbook N12 less the 06/11 Dan payment and the 07/11 rows');
+  // November's flow also carries the statement's own movement: the 8-27 November
+  // spending, fuel and people cash, the 29-30 November rows, and the 1 November
+  // rows the workbook had recorded in October.
+  assert.equal(engine.accountFlow('Starling', 2026, 11), -273862, 'M12 monthly flow');
+  // Starling £375.29 at the 30 November close, plus Revolut's £400.00: the £400.00
+  // credited on 27 November.
+  assert.equal(engine.dashboard(2026, 11).totalAccountBalancePence, 77529, 'dashboard account total');
 });
 
 test('rent ledger balance as-of date matches Rent!E6', () => {
@@ -137,8 +145,8 @@ test('open months are recomputed by the engine, not read from snapshots', () => 
   const nov = engine.monthlySummary(2026, 11);
   assert.equal(nov.source, 'engine');
   assert.equal(nov.locked, false);
-  assert.equal(nov.incomePence, 246574);
-  assert.equal(nov.expensesPence, 226535, '£500 rent skipped in credit (Nov 2026), includes the four post-workbook rows');
+  assert.equal(nov.incomePence, 266691, 'includes the statement credits, and the £10 Revolut receipt the bank calls income');
+  assert.equal(nov.expensesPence, 377734, '£500 rent skipped in credit (Nov 2026), includes the 1-30 November statement and the Zable purchases');
   const dec = engine.monthlySummary(2026, 12);
   assert.equal(dec.source, 'engine');
   assert.equal(dec.expensesPence, 88315);
@@ -188,8 +196,14 @@ test('a bill due today leaves the Starling balance from midnight, before the nex
   assert.equal(before.scheduledBills(2026, 11).find((b) => b.name === 'PureGym')?.paid, false, 'not paid while the As-Of date is behind');
   assert.equal(due?.paid, true, 'paid from midnight on the due date');
   assert.equal(after.throughFor(2026, 11), '2026-11-18', 'the live month balances to today, not the last import');
-  assert.equal(before.starlingBalance(before.throughFor(2026, 11)) - after.starlingBalance(after.throughFor(2026, 11)), 950, 'the £9.50 leaves the balance');
-  assert.equal(after.starlingBalance(after.throughFor(2026, 11)), after.statement(primary, 2026, 11).closingPence, 'the statement still closes at the Dashboard balance');
+  // 18 November carries its own statement rows: the logged £9.50 PureGym payment
+  // and a £3.25 Co-op purchase. The scheduled £9.50 must not be charged on top of
+  // the logged payment, so the day moves the balance by £12.75, not £22.25.
+  assert.equal(before.starlingBalance(before.throughFor(2026, 11)) - after.starlingBalance(after.throughFor(2026, 11)), 1275, "the day's own rows: £9.50 PureGym (logged) + £3.25 Co-op");
+  // The posted statement is built from the rows up to the As-Of date, so it closes on
+  // that Dashboard balance; the day's own rows are in the live balance above, not in it.
+  assert.equal(after.statement(primary, 2026, 11).closingPence, before.starlingBalance(before.throughFor(2026, 11)), 'the statement still closes at the As-Of Dashboard balance');
+  assert.equal(after.starlingBalance(after.throughFor(2026, 11)), 26904, "the live day's rows: £9.50 PureGym (logged) + £3.25 Co-op");
   assert.equal(after.throughFor(2026, 10), '2026-10-31', 'October keeps its month-end cutoff');
   assert.equal(after.starlingBalance('2026-10-31'), before.starlingBalance('2026-10-31'), 'closed months are untouched');
 
@@ -198,8 +212,8 @@ test('a bill due today leaves the Starling balance from midnight, before the nex
     bills: dueToday.bills.map((b) => (b.name === 'PureGym' ? { ...b, dueDay: 19, baseDueDay: 19 } : b)),
   };
   const waiting = buildEngine(tomorrow, { today: '2026-11-18' });
-  assert.equal(waiting.scheduledBills(2026, 11).find((b) => b.name === 'PureGym')?.paid, false, 'tomorrow\'s bill is not paid early');
-  assert.equal(waiting.starlingBalance(waiting.throughFor(2026, 11)), before.starlingBalance(before.throughFor(2026, 11)), 'tomorrow\'s bill is not deducted early');
+  assert.equal(waiting.scheduledBills(2026, 11).find((b) => b.name === 'PureGym')?.paid, false, "tomorrow's bill is not paid early");
+  assert.equal(waiting.starlingBalance(waiting.throughFor(2026, 11)), after.starlingBalance(after.throughFor(2026, 11)), "tomorrow's bill is not deducted early");
 });
 
 test('planned bills supply linked provider payments and mark them paid on the due date', () => {
@@ -208,7 +222,7 @@ test('planned bills supply linked provider payments and mark them paid on the du
   // The sheet reads ahead with the plan: the month is filled before it is due.
   assert.deepEqual(before.providerBillPayments('virgin')['Nov'], {
     bill: 'Virgin Media',
-    amountPence: 3299,
+    amountPence: 3739,
     dueDate: '2026-11-30',
     paid: false,
     fromLog: false,
@@ -216,12 +230,14 @@ test('planned bills supply linked provider payments and mark them paid on the du
 
   const onDue = buildEngine({ ...ds, settings: { ...ds.settings, asOfDate: '2026-11-30' } });
   assert.equal(onDue.scheduledBills(2026, 11).find((b) => b.name === 'Virgin Media')?.paid, true);
+  // The statement's own £37.39 Direct Debit is logged on 30 November, so on the due
+  // date the sheet reads the payment rather than the plan.
   assert.deepEqual(onDue.providerBillPayments('virgin')['Nov'], {
     bill: 'Virgin Media',
-    amountPence: 3299,
+    amountPence: 3739,
     dueDate: '2026-11-30',
     paid: true,
-    fromLog: false,
+    fromLog: true,
   });
   assert.equal(onDue.providerBillPayments('virgin')['Dec']?.amountPence, 3299, 'next month is planned too');
   assert.equal(onDue.providerBillPayments('virgin')['Dec']?.paid, false, 'and is not paid yet');
@@ -235,9 +251,10 @@ test('a linked provider takes the amount actually paid from the log', () => {
   };
   const engine = buildEngine(live);
   const o2 = engine.providerBillPayments('o2', 2026);
-  // O2 bill payments logged on 24 Sep, 26 Oct + 31 Oct, and 1 Nov.
+  // O2 bill payments logged on 24 Sep, 26 Oct, and 1-2 Nov — the statement settles
+  // the £120.00 bill on 1 November, not 31 October.
   assert.deepEqual(o2['Sep'], { bill: 'O2', amountPence: 933, dueDate: '2026-09-30', paid: true, fromLog: true });
-  assert.equal(o2['Oct'].amountPence, 13_000, 'two payments in the month add up');
+  assert.equal(o2['Oct'].amountPence, 1_000, 'the one October payment');
   assert.equal(o2['Oct'].fromLog, true);
-  assert.equal(o2['Nov'].amountPence, 2_250);
+  assert.equal(o2['Nov'].amountPence, 14_250, 'the £120.00 bill on the 1st and £22.50 on the 2nd');
 });

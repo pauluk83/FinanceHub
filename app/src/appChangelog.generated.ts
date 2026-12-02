@@ -4,10 +4,22 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.11.28",
-  "buildId": "0fc588642b1d",
-  "builtAt": "2026-11-28",
+  "version": "2026.12.2",
+  "buildId": "c87c0e530a46",
+  "builtAt": "2026-12-02",
   "releases": [
+    {
+      "version": "2026.12.2",
+      "date": "2 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Starling balance tile on the dashboard; November statement reconciled to £375.29; Zable cleared and Virgin Media paid from Starling"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.11.28",
       "date": "28 November 2026",

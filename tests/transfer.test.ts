@@ -118,8 +118,10 @@ test('a recorded transfer moves the balances but not income or expenses', () => 
   const before = buildEngine(dataset).accountBalances('2026-11-30');
 
   const firstRow = Math.max(0, ...dataset.transactions.map((t) => t.row)) + 1;
+  // An amount no statement row carries, so the opposite-leg detector cannot pair
+  // this fixture with an unrelated real payment (11 November has a £100.00 one).
   dataset.transactions.push(...buildTransferLegs({
-    date: '2026-11-15', from: 'Starling', to: 'Nationwide', amountPence: 10000, firstRow,
+    date: '2026-11-15', from: 'Starling', to: 'Nationwide', amountPence: 13742, firstRow,
   }));
 
   const engine = buildEngine(dataset);
@@ -129,6 +131,6 @@ test('a recorded transfer moves the balances but not income or expenses', () => 
   assert.equal(after.incomePence, baseline.incomePence, 'income is untouched');
   assert.equal(after.expensesPence, baseline.expensesPence, 'expenses are untouched');
   assert.equal(after.netPence, baseline.netPence);
-  assert.equal(balance('Starling', engine.accountBalances('2026-11-30')), balance('Starling', before) - 10000);
-  assert.equal(balance('Nationwide', engine.accountBalances('2026-11-30')), balance('Nationwide', before) + 10000);
+  assert.equal(balance('Starling', engine.accountBalances('2026-11-30')), balance('Starling', before) - 13742);
+  assert.equal(balance('Nationwide', engine.accountBalances('2026-11-30')), balance('Nationwide', before) + 13742);
 });
