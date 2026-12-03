@@ -141,8 +141,6 @@ test('transaction log renders category and tag labels without the removed filter
   assert.doesNotMatch(html, /aria-label="Category filter"/);
   assert.doesNotMatch(html, /aria-label="Tag filter"/);
   assert.doesNotMatch(html, /All types|All categories|All tags/);
-  // The log's own Trash, CSV and Excel buttons are gone too.
-  assert.doesNotMatch(html, />Trash|>Export CSV<|>Export Excel</);
   assert.match(html, /<span class="badge blue">Food<\/span>/);
   assert.match(html, /weekly, Tesco/);
   // Headers carry scope="col" for screen readers, so match the label itself.
@@ -578,6 +576,32 @@ test('settings keeps only its own controls, not record or sign-in editors', asyn
   assert.match(html, /🌙 Dark/);
   assert.match(html, /☀ Light/);
   assert.match(html, /◐ Contrast/);
+});
+
+test('deleted transactions are restored from Settings, not the transaction log', async () => {
+  const { SettingsView } = await server.ssrLoadModule('/src/views/tools/index.ts');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const audit = [{
+    id: 'audit_deleted_1', at: '2026-11-30T09:00:00.000Z', section: 'transactions', action: 'delete', key: '99',
+    label: '2026-11-29 · Current · Expense £12.34 · Coffee', after: null,
+    before: { row: 99, date: '2026-11-29', account: 'Current', type: 'Expense', amountPence: 1_234, comments: 'Coffee' },
+  }];
+  const ds = dataset({ dataset: { audit } });
+  const html = render(SettingsView, props(ds, { engine: buildEngine(ds) }));
+
+  assert.match(html, /Deleted items/);
+  assert.match(html, /1 deleted transaction can be restored/);
+  assert.match(html, /Coffee/);
+  assert.match(html, />Restore</);
+});
+
+test('the transaction log has no Trash or export buttons', async () => {
+  const { Transactions } = await server.ssrLoadModule('/src/views/money.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const ds = dataset();
+  const html = render(Transactions, props(ds, { engine: buildEngine(ds) }));
+
+  assert.doesNotMatch(html, />Trash|>Export CSV<|>Export Excel</);
 });
 
 test('the dashboard duplicate notice sends you to data health', async () => {

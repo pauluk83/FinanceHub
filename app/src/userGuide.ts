@@ -205,7 +205,7 @@ export const USER_GUIDE: GuideEntry[] = [
       'Add, edit or delete rows in open months; choose one category and up to eight comma-separated tags when useful.',
       'Record a transfer between your own accounts as one transfer — both legs and the balance effect are created together.',
       'Use History on a row to inspect the recorded before/after values and revert an edit or addition.',
-      'A delete is recorded in the row history, but there is no deleted-rows list: recover a mistaken delete from a backup.',
+      'Deleted transactions wait under Settings → Data → Deleted items; Restore brings one back and records its own audit entry.',
     ],
     notes: [
       'Refund treatment follows the original row type so totals are not inflated.',
