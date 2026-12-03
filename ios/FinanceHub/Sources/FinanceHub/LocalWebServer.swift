@@ -309,6 +309,37 @@ final class LocalWebServer {
                 }
             }
 
+        case "/starling/balance":
+            let accountUid = query["accountUid"] ?? ""
+            guard UUID(uuidString: accountUid) != nil else {
+                replyError("Choose a valid Starling account first", on: connection)
+                return
+            }
+            guard let token = StarlingKeychain.read() else {
+                replyError("Save a Starling personal access token first", on: connection)
+                return
+            }
+            starlingGET("/accounts/\(accountUid)/balance", token: token) { result in
+                switch result {
+                case .failure(let error):
+                    self.replyError(error.message, on: connection)
+                case .success(let payload):
+                    let body = payload as? [String: Any] ?? [:]
+                    func pence(_ key: String) -> Any {
+                        ((body[key] as? [String: Any])?["minorUnits"] as? Int).map { $0 as Any } ?? NSNull()
+                    }
+                    self.replyJSON([
+                        "currency": (body["clearedBalance"] as? [String: Any])?["currency"] as? String
+                            ?? (body["effectiveBalance"] as? [String: Any])?["currency"] as? String
+                            ?? "",
+                        "clearedPence": pence("clearedBalance"),
+                        "effectivePence": pence("effectiveBalance"),
+                        "pendingPence": pence("pendingTransactions"),
+                        "availablePence": pence("availableToSpend"),
+                    ], on: connection)
+                }
+            }
+
         case "/starling/transactions":
             let accountUid = query["accountUid"] ?? ""
             let categoryUid = query["categoryUid"] ?? ""

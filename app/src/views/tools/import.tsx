@@ -54,7 +54,9 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
       return {
         ...candidate,
         duplicateWith: flags[index],
-        add: flags[index] === null && !candidate.outOfWindow,
+        // A pending bank row is shown but not ticked: it can still change before
+        // it settles, and the settled copy would then be a second row.
+        add: flags[index] === null && !candidate.outOfWindow && !candidate.pending,
         category: suggestion.category || undefined,
         tags: suggestion.tags.length > 0 ? suggestion.tags : undefined,
         targetAccount: suggestion.targetAccount,
@@ -269,6 +271,11 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
           <div className="metric"><span>Duplicates (±1 day)</span><strong>{duplicateCount}</strong></div>
           <div className="metric"><span>Out of window</span><strong>{outsideCount}</strong></div>
         </div>
+        {staging.some((row) => row.pending) && (
+          <div style={{ padding: '0 16px' }}>
+            <div className="notice info">Pending bank rows are listed unticked: the amount or date can still change before they settle.</div>
+          </div>
+        )}
         {error && <div style={{ padding: 14 }}><div className="notice danger">{error}</div></div>}
         {staging.length > 0 ? (
           <>
@@ -278,7 +285,7 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
                   <tr key={r.id} className={r.duplicateWith || r.outOfWindow ? 'locked' : ''}>
                     <td><input type="checkbox" checked={r.add} disabled={r.outOfWindow} onChange={() => toggle(r.id)} aria-label={`Add ${r.description}`} /></td>
                     <td className="muted nowrap">{dateUk(r.date)}</td>
-                    <td>{r.description || '—'}</td>
+                    <td>{r.description || '—'}{r.pending && <> <Badge tone="blue">Pending</Badge></>}</td>
                     <td>{r.type}</td>
                     <td className="num"><strong>{gbp(r.amountPence)}</strong></td>
                     <td>

@@ -5,6 +5,7 @@ import {
   normaliseStarlingAccounts,
   starlingDateRangeProblem,
   starlingFetchWindow,
+  starlingBalance,
   starlingImportRows,
 } from '../core/starling.ts';
 
@@ -38,7 +39,7 @@ test('Starling accounts are reduced to safe, usable fields', () => {
   assert.equal(isStarlingUuid('not-a-uuid'), false);
 });
 
-test('settled feed items become signed review rows, with pending items excluded', () => {
+test('feed items become signed review rows, with pending items flagged', () => {
   const rows = starlingImportRows([
     {
       feedItemUid: 'feed-expense',
@@ -73,11 +74,12 @@ test('settled feed items become signed review rows, with pending items excluded'
     },
   ]);
 
-  assert.deepEqual(rows.map((row) => [row.date, row.type, row.amountPence, row.description]), [
-    ['2026-11-01', 'Income', 18000, 'Employer'],
-    ['2026-11-05', 'Expense', 1250, 'Tesco — Weekly shop'],
+  assert.deepEqual(rows.map((row) => [row.date, row.type, row.amountPence, row.description, row.status, row.pending]), [
+    ['2026-11-01', 'Income', 18000, 'Employer', 'SETTLED', false],
+    ['2026-11-05', 'Expense', 1250, 'Tesco — Weekly shop', 'SETTLED', false],
+    ['2026-11-06', 'Expense', 999, 'Starling transaction', 'PENDING', true],
   ]);
-  assert.equal(rows.every((row) => row.status === 'SETTLED'), true);
+  assert.equal(rows.every((row) => row.status !== 'REVERSED'), true);
 });
 
 test('Starling transaction timestamps use the UK calendar date', () => {
@@ -143,4 +145,30 @@ test('Starling date ranges reject invalid and longer-than-one-year windows', () 
   assert.match(starlingDateRangeProblem('2026-12-31', '2026-01-01') ?? '', /before/i);
   assert.match(starlingDateRangeProblem('2025-01-01', '2026-11-01') ?? '', /one year/i);
   assert.match(starlingDateRangeProblem('', '2026-11-01') ?? '', /valid/i);
+});
+
+test('a reversed item is left out, and a pending one keeps its date', () => {
+  const rows = starlingImportRows([
+    { feedItemUid: 'reversed', status: 'REVERSED', direction: 'OUT', amount: { minorUnits: 500 }, transactionTime: '2026-11-04T10:00:00Z' },
+    { feedItemUid: 'pending', status: 'PENDING', direction: 'OUT', amount: { minorUnits: 700 }, transactionTime: '2026-11-05T23:30:00Z', counterPartyName: 'Amazon' },
+  ]);
+  assert.deepEqual(rows.map((row) => [row.id, row.status, row.pending]), [['pending', 'PENDING', true]]);
+  assert.equal(rows[0]?.date, '2026-11-05');
+});
+
+test('Starling balance figures are read as pence, never invented', () => {
+  assert.deepEqual(
+    starlingBalance({
+      clearedBalance: { currency: 'GBP', minorUnits: 123_456 },
+      effectiveBalance: { currency: 'GBP', minorUnits: 120_000 },
+      pendingTransactions: { currency: 'GBP', minorUnits: -3_456 },
+      availableToSpend: { currency: 'GBP', minorUnits: 120_000 },
+    }),
+    { currency: 'GBP', clearedPence: 123_456, effectivePence: 120_000, pendingPence: -3_456, availablePence: 120_000 },
+  );
+  assert.deepEqual(
+    starlingBalance({ effectiveBalance: { currency: 'gbp', minorUnits: 500 } }),
+    { currency: 'GBP', clearedPence: null, effectivePence: 500, pendingPence: null, availablePence: null },
+  );
+  assert.deepEqual(starlingBalance(null), { currency: '', clearedPence: null, effectivePence: null, pendingPence: null, availablePence: null });
 });

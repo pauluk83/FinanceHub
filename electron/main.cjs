@@ -290,6 +290,24 @@ function registerStarlingBank() {
         && typeof account.name === 'string');
   }));
 
+  ipcMain.handle('bank:starling:balance', (event, params) => reply(event, async () => {
+    const accountUid = typeof params?.accountUid === 'string' ? params.accountUid : '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountUid)) {
+      throw new Error('Choose a valid Starling account first');
+    }
+    const payload = await starlingRequest(`/accounts/${encodeURIComponent(accountUid)}/balance`);
+    const pence = (value) => (value && typeof value === 'object' && Number.isSafeInteger(value.minorUnits)
+      ? value.minorUnits
+      : null);
+    return {
+      currency: payload?.clearedBalance?.currency ?? payload?.effectiveBalance?.currency ?? '',
+      clearedPence: pence(payload?.clearedBalance),
+      effectivePence: pence(payload?.effectiveBalance),
+      pendingPence: pence(payload?.pendingTransactions),
+      availablePence: pence(payload?.availableToSpend),
+    };
+  }));
+
   ipcMain.handle('bank:starling:transactions', (event, params) => reply(event, async () => {
     const accountUid = typeof params?.accountUid === 'string' ? params.accountUid : '';
     const categoryUid = typeof params?.categoryUid === 'string' ? params.categoryUid : '';

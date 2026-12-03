@@ -8,6 +8,8 @@ export type StageRow = {
   duplicateWith: 'existing' | 'staged' | null;
   outOfWindow: boolean;
   add: boolean;
+  /** A bank row that has not settled yet; it starts unticked. */
+  pending?: boolean;
   /** Descriptive fields only; a rule can never change a money total. */
   category?: string;
   tags?: string[];

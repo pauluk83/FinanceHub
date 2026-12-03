@@ -3,7 +3,7 @@
 Local-first household budget: a Windows app (Electron + React) and a hosted web build
 (Cloudflare Pages + Supabase), sharing one calculation engine and one budget document.
 
-Current release **2026.12.3**, suite **714/714**, `tsc` clean, `release:check` 9/9
+Current release **2026.12.3**, suite **716/716**, `tsc` clean, `release:check` 9/9
 except live parity, which waits on deploying 2026.12.3. Live at
 <https://financehub-uk.pages.dev/>.
 

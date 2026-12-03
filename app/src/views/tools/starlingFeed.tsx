@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Dataset } from '../../../../core/engine';
 import type { ViewProps } from '../../types';
 import { Badge, Field, Section } from '../../components';
-import { dateUk, todayIso } from '../../format';
+import { dateUk, gbp, todayIso } from '../../format';
 import { importOutOfWindow, importWindowEnd } from '../../../../core/importLimits';
 import {
-  normaliseStarlingAccounts, starlingFetchWindow, starlingImportRows, type StarlingAccount,
+  normaliseStarlingAccounts, starlingBalance, starlingFetchWindow, starlingImportRows,
+  type StarlingAccount, type StarlingBalance,
 } from '../../../../core/starling';
 import type { StageCandidate } from './staging';
 import { nativeStarlingBridge } from '../../starlingNative';
@@ -33,6 +34,7 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
   const [bankAccountUid, setBankAccountUid] = useState('');
   const [bankBusy, setBankBusy] = useState(false);
   const [bankError, setBankError] = useState('');
+  const [bankBalance, setBankBalance] = useState<StarlingBalance | null>(null);
 
   useEffect(() => {
     if (!starlingBridge) return;
@@ -52,6 +54,23 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
   }, [starlingBridge]);
 
   const importThrough = importWindowEnd(ds.settings.asOfDate, todayIso());
+
+  /** The bank's own figures, so the ledger is reconciled against what Starling says. */
+  const loadBalance = async (accountUid: string) => {
+    if (!starlingBridge || !accountUid) return;
+    const result = await starlingBridge.balance({ accountUid });
+    if (!result.ok) {
+      setBankBalance(null);
+      setBankError(result.error ?? 'The Starling balance could not be loaded.');
+      return;
+    }
+    setBankBalance(starlingBalance(result.value));
+  };
+
+  useEffect(() => {
+    if (!bankHasToken || !bankAccountUid) { setBankBalance(null); return; }
+    void loadBalance(bankAccountUid);
+  }, [bankHasToken, bankAccountUid, starlingBridge]);
 
   const loadStarlingAccounts = async () => {
     if (!starlingBridge) return [];
@@ -156,14 +175,17 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
         description: row.description,
         amountPence: row.amountPence,
         type: row.type,
+        pending: row.pending,
         outOfWindow: importOutOfWindow(row.date, ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
       }));
+      const pendingCount = rows.filter((row) => row.pending).length;
+      void loadBalance(selected.accountUid);
       stageCandidates(candidates, `Starling — ${selected.name}`);
       clearImportError();
       const afterAsOf = rows.filter((row) => row.date > ds.settings.asOfDate).length;
       notify(rows.length === 0
-        ? 'No settled Starling transactions in this range'
-        : `${rows.length} settled Starling transaction${rows.length === 1 ? '' : 's'} loaded — review before adding${afterAsOf > 0 ? ` (${afterAsOf} after your As-of date of ${dateUk(ds.settings.asOfDate)})` : ''}`);
+        ? 'No Starling transactions in this range'
+        : `${rows.length} Starling transaction${rows.length === 1 ? '' : 's'} loaded — review before adding${pendingCount > 0 ? ` (${pendingCount} pending, listed unticked)` : ''}${afterAsOf > 0 ? ` (${afterAsOf} after your As-of date of ${dateUk(ds.settings.asOfDate)})` : ''}`);
     } catch {
       setBankError('Starling transactions could not be loaded.');
     } finally {
@@ -227,6 +249,26 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
 
           {starlingBridge && bankHasToken && (
             <>
+              {bankBalance && (
+                <div className="metric-list" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+                  <div className="metric">
+                    <span>Cleared balance</span>
+                    <strong>{gbp(bankBalance.clearedPence)}</strong>
+                  </div>
+                  <div className="metric">
+                    <span>Effective balance</span>
+                    <strong>{gbp(bankBalance.effectivePence)}</strong>
+                  </div>
+                  <div className="metric">
+                    <span>Pending</span>
+                    <strong>{gbp(bankBalance.pendingPence)}</strong>
+                  </div>
+                  <div className="metric">
+                    <span>Available to spend</span>
+                    <strong>{gbp(bankBalance.availablePence)}</strong>
+                  </div>
+                </div>
+              )}
               <div className="toolbar" style={{ padding: 0, border: 0 }}>
                 <select
                   className="select"
@@ -253,7 +295,7 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
                 </button>
               </div>
               <div className="muted small">
-                Fetching covers {dateUk(ds.settings.lockCutoff)} through today, or through the As-of date when that is later, and imports into the account selected above. Rows dated up to {dateUk(importThrough)} can be added; adding a row dated after the As-of date ({dateUk(ds.settings.asOfDate)}) moves that date forward, up to today. Only settled items are offered; pending and reversed items are excluded.
+                Fetching covers {dateUk(ds.settings.lockCutoff)} through today, or through the As-of date when that is later, and imports into the account selected above. Rows dated up to {dateUk(importThrough)} can be added; adding a row dated after the As-of date ({dateUk(ds.settings.asOfDate)}) moves that date forward, up to today. Settled rows are ticked; pending rows are listed unticked because their amount or date can still change, and reversed items are left out. The balance figures are Starling’s own, not the ledger’s.
               </div>
             </>
           )}

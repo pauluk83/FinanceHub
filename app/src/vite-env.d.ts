@@ -50,11 +50,20 @@ interface DesktopStarlingResult<T> {
   error?: string;
 }
 
+interface DesktopStarlingBalance {
+  currency?: string;
+  clearedPence?: number | null;
+  effectivePence?: number | null;
+  pendingPence?: number | null;
+  availablePence?: number | null;
+}
+
 interface DesktopStarlingBridge {
   status(): Promise<DesktopStarlingResult<{ hasToken: boolean; secureStorage: boolean }>>;
   saveToken(token: string): Promise<DesktopStarlingResult<{ hasToken: boolean; secureStorage: boolean }>>;
   forget(): Promise<DesktopStarlingResult<{ hasToken: boolean; secureStorage: boolean }>>;
   accounts(): Promise<DesktopStarlingResult<DesktopStarlingAccount[]>>;
+  balance(params: { accountUid: string }): Promise<DesktopStarlingResult<DesktopStarlingBalance>>;
   transactions(params: {
     accountUid: string;
     categoryUid: string;

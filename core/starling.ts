@@ -5,9 +5,10 @@
  * personal access token can read the owner's own account, but it is not an
  * AISP connection and must never be described as Open Banking.
  *
- * The API returns feed items with a direction and an unsigned amount. Pending,
- * upcoming and reversed items are excluded so the same transaction is not
- * imported before it settles and then imported again later.
+ * The API returns feed items with a direction and an unsigned amount. Pending
+ * items are kept but flagged: they are still moving, so the review grid lists
+ * them unticked and a duplicate check covers the settled copy that follows.
+ * Reversed items are excluded because they no longer describe a movement.
  */
 
 export interface StarlingAccount {
@@ -25,7 +26,21 @@ export interface StarlingImportRow {
   description: string;
   amountPence: number;
   type: 'Income' | 'Expense';
-  status: 'SETTLED';
+  status: 'SETTLED' | 'PENDING';
+  /** Pending rows arrive unticked: the amount or date can still change. */
+  pending: boolean;
+}
+
+/** Starling's balance figures for one account, in pence. */
+export interface StarlingBalance {
+  currency: string;
+  /** Money that has cleared, which is what the ledger reconciles against. */
+  clearedPence: number | null;
+  /** Cleared plus pending, i.e. what is actually available. */
+  effectivePence: number | null;
+  /** Pending card/transfer amounts, as the bank reports them. */
+  pendingPence: number | null;
+  availablePence: number | null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -63,6 +78,23 @@ function datePart(value: unknown): string {
   return DATE_RE.test(date) ? date : '';
 }
 
+/**
+ * Reduce Starling's `/balance` payload to the four figures FinanceHub shows.
+ * Any figure the bank did not send becomes null rather than a made-up zero.
+ */
+export function starlingBalance(input: unknown): StarlingBalance {
+  const payload = record(input);
+  const currency = text(record(payload.clearedBalance).currency).toUpperCase()
+    || text(record(payload.effectiveBalance).currency).toUpperCase();
+  return {
+    currency,
+    clearedPence: minorUnits(payload.clearedBalance),
+    effectivePence: minorUnits(payload.effectiveBalance),
+    pendingPence: minorUnits(payload.pendingTransactions),
+    availablePence: minorUnits(payload.availableToSpend),
+  };
+}
+
 export function isStarlingUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_RE.test(value);
 }
@@ -98,7 +130,8 @@ export function starlingImportRows(input: unknown): StarlingImportRow[] {
   const rows: StarlingImportRow[] = [];
   input.forEach((entry, index) => {
     const item = record(entry);
-    if (text(item.status).toUpperCase() !== 'SETTLED') return;
+    const status = text(item.status).toUpperCase();
+    if (status !== 'SETTLED' && status !== 'PENDING') return;
     const amountPence = minorUnits(item.amount);
     if (amountPence === null || amountPence === 0) return;
     const date = datePart(item.transactionTime ?? item.settlementTime);
@@ -122,7 +155,8 @@ export function starlingImportRows(input: unknown): StarlingImportRow[] {
       description,
       amountPence: Math.abs(amountPence),
       type,
-      status: 'SETTLED',
+      status: status === 'PENDING' ? 'PENDING' : 'SETTLED',
+      pending: status === 'PENDING',
     });
   });
 

@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('financeHubDesktop', {
       saveToken: (token) => ipcRenderer.invoke('bank:starling:save-token', token),
       forget: () => ipcRenderer.invoke('bank:starling:forget'),
       accounts: () => ipcRenderer.invoke('bank:starling:accounts'),
+      balance: (params) => ipcRenderer.invoke('bank:starling:balance', params),
       transactions: (params) => ipcRenderer.invoke('bank:starling:transactions', params),
     },
     openBanking: {

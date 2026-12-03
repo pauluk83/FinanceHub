@@ -39,6 +39,7 @@ test('each call goes to the local server with the launch secret and no token in 
     '/starling/token': { ok: true, value: { hasToken: true, secureStorage: true } },
     '/starling/accounts': { ok: true, value: [{ accountUid: 'uid', defaultCategoryUid: 'cat', name: 'Starling', accountType: 'PERSONAL', currency: 'GBP' }] },
     '/starling/transactions': { ok: true, value: [{ feedItemUid: 'f1', amount: { currency: 'GBP', minorUnits: 420 } }] },
+    '/starling/balance': { ok: true, value: { currency: 'GBP', clearedPence: 1234, effectivePence: 1200, pendingPence: -34, availablePence: 1200 } },
     '/starling/forget': { ok: true, value: { hasToken: false, secureStorage: true } },
     '/starling/broken': { ok: false, error: 'Starling returned HTTP 401.' },
   }, calls);
@@ -56,6 +57,8 @@ test('each call goes to the local server with the launch secret and no token in 
   assert.equal(accounts.value?.[0]?.name, 'Starling');
   const feed = await bridge.transactions({ accountUid: 'uid', categoryUid: 'cat', min: '2026-11-01', max: '2026-11-30' });
   assert.equal(feed.value?.[0]?.amount?.minorUnits, 420);
+  const balance = await bridge.balance({ accountUid: 'uid' });
+  assert.equal(balance.value?.clearedPence, 1234);
 
   for (const call of calls) {
     assert.equal((call.init.headers as Record<string, string>)['X-FinanceHub-Token'], 'launch-secret');
@@ -65,6 +68,7 @@ test('each call goes to the local server with the launch secret and no token in 
   assert.match(calls[4].url, /^\/starling\/transactions\?/);
   assert.match(calls[4].url, /min=2026-11-01/);
   assert.doesNotMatch(String(calls[4].url), /Bearer/, 'no token is put in a URL');
+  assert.match(calls[5].url, /^\/starling\/balance\?accountUid=uid$/);
 });
 
 test('a server refusal reaches the screen as the message the shell wrote', async () => {

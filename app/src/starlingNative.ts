@@ -30,6 +30,14 @@ type StarlingFeedItem = {
   transactionType?: string;
 };
 
+type StarlingBalance = {
+  currency?: string;
+  clearedPence?: number | null;
+  effectivePence?: number | null;
+  pendingPence?: number | null;
+  availablePence?: number | null;
+};
+
 type StarlingResult<T> = { ok: boolean; value?: T; error?: string };
 
 type StarlingBridge = NonNullable<NonNullable<NonNullable<Window['financeHubDesktop']>['bank']>['starling']>;
@@ -76,6 +84,7 @@ function buildBridge(): StarlingBridge {
     saveToken: (token: string) => request<{ hasToken: boolean; secureStorage: boolean }>('/starling/token', post({ token })),
     forget: () => request<{ hasToken: boolean; secureStorage: boolean }>('/starling/forget', post()),
     accounts: () => request<StarlingAccount[]>('/starling/accounts'),
+    balance: (params) => request<StarlingBalance>(`/starling/balance?${new URLSearchParams({ accountUid: params.accountUid }).toString()}`),
     transactions: (params) => {
       const query = new URLSearchParams({
         accountUid: params.accountUid,

@@ -37,7 +37,7 @@ test('the shell declares what opens it: CSVs, quick actions and financehub:// li
 
 test('the local server answers Starling only for the page it started', () => {
   const server = read('ios/FinanceHub/Sources/FinanceHub/LocalWebServer.swift');
-  for (const route of ['/starling/status', '/starling/token', '/starling/forget', '/starling/accounts', '/starling/transactions']) {
+  for (const route of ['/starling/status', '/starling/token', '/starling/forget', '/starling/accounts', '/starling/balance', '/starling/transactions']) {
     assert.ok(server.includes(`"${route}"`), `${route} is handled`);
   }
   assert.match(server, /x-financehub-token/, 'the per-launch secret is required');
