@@ -37,7 +37,7 @@ export function Evidence({ ds, engine, year, month, notify }: ViewProps) {
 
   const print = () => {
     if (!pack) return;
-    if (!printHtml(buildPrintReport(pack.print))) notify('The print view could not be opened');
+    if (!printHtml(buildPrintReport(pack.print), `financehub-${pack.id}-${packYear}.pdf`)) notify('The print view could not be opened');
   };
 
   return (

@@ -54,6 +54,9 @@ contextBridge.exposeInMainWorld('financeHubDesktop', {
       },
     },
   },
+  print: {
+    pdf: (html, filename) => ipcRenderer.invoke('print:pdf', { html, filename }),
+  },
   updater: {
     check: (current) => ipcRenderer.invoke('updater:check', current),
     download: () => ipcRenderer.invoke('updater:download'),

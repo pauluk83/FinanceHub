@@ -7,6 +7,8 @@ const fs = require('fs');
 const { spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 const { createSecureStore } = require('./secure-store.cjs');
+const { writePdf } = require('./print-pdf.cjs');
+const { pdfFileName } = require('./pdf-name.cjs');
 const { parseOAuthCallback } = require('./oauthCallback.cjs');
 const { signEnableBankingJwt } = require('./enable-banking-jwt.cjs');
 const {
@@ -1148,6 +1150,33 @@ function registerUpdater() {
   });
 }
 
+function registerPrint() {
+  ipcMain.handle('print:pdf', async (event, payload) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted renderer' };
+    const html = typeof payload?.html === 'string' ? payload.html : '';
+    if (!html.trim()) return { ok: false, error: 'The report had no content' };
+
+    // Ask for the file first: rendering a report only to lose the path is worse
+    // than the other way round, and a cancel costs nothing.
+    const options = {
+      title: 'Save report as PDF',
+      defaultPath: path.join(app.getPath('documents'), pdfFileName(payload?.filename)),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    };
+    const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+    const target = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options);
+    if (target.canceled || !target.filePath) return { ok: false, canceled: true };
+
+    try {
+      const bytes = await writePdf(html, target.filePath);
+      return { ok: true, path: target.filePath, bytes };
+    } catch (error) {
+      console.error('Could not write the report PDF:', error);
+      return { ok: false, error: 'The PDF could not be saved' };
+    }
+  });
+}
+
 function registerWindowClose() {
   ipcMain.on('app:close-ready', (event) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -1282,6 +1311,7 @@ if (!hasSingleInstanceLock) {
     registerStarlingBank();
     registerEnableBanking();
     registerUpdater();
+    registerPrint();
     registerWindowClose();
     registerOAuthCallback();
     startStoreServer();

@@ -1671,7 +1671,7 @@ export function Statements({ ds, engine, year, availableYears, go, notify }: Vie
         gbp(l.runningPence),
       ]),
     });
-    if (!printHtml(html)) notify('The print view could not be opened');
+    if (!printHtml(html, `financehub-statement-${account}-${reportYear}.pdf`)) notify('The print view could not be opened');
   };
 
   return (

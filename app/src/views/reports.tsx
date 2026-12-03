@@ -104,7 +104,7 @@ export function Reports({ ds, engine, year, month, update, notify }: ViewProps) 
         savedTargets[line.label] ? gbp(savedTargets[line.label]) : '—',
       ]),
     });
-    if (!printHtml(html)) notify('The print view could not be opened');
+    if (!printHtml(html, 'financehub-accountant-pack.pdf')) notify('The print view could not be opened');
   };
 
   return (

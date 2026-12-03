@@ -127,5 +127,6 @@ interface Window {
     oauth: DesktopOAuthBridge;
     bank?: { starling?: DesktopStarlingBridge; openBanking?: DesktopEnableBankingBridge };
     updater?: import('./update').DesktopUpdaterBridge;
+    print?: import('./print').DesktopPrintBridge;
   };
 }

@@ -84,6 +84,7 @@ import { appendAudit, diffRecords } from '../../core/audit';
 import { buildBudgetNotifications, unreadBudgetNotifications } from '../../core/notifications';
 import { AppLockScreen } from './views/appLock';
 import { isNativeShell, onNativeLockChange, onShellError, readNativeVaultPassphrase } from './nativeShell';
+import { onPrintFailure } from './print';
 import { aiSettingsFromVault, withAiSettings } from './aiVault';
 import { loadAiSettings, saveAiSettings } from './aiKeyStore';
 
@@ -567,6 +568,8 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   // The iPhone shell writes exports and report PDFs itself, so a failure there
   // can only come back through here; without it the button looks inert.
   useEffect(() => onShellError(notify), []);
+  // Same for the Windows PDF writer, which answers long after the click.
+  useEffect(() => onPrintFailure(notify), []);
 
   useAutomaticBackup({
     userId: user.id,

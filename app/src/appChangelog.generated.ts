@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.3",
-  "buildId": "0b1cd5c50c25",
+  "buildId": "475d0ae30d5e",
   "builtAt": "2026-12-03",
   "releases": [
     {
@@ -16,7 +16,8 @@ export const APP_CHANGELOG: AppChangelog = {
           "title": "Changed",
           "items": [
             "Trim the transaction log's type, category and tag filters, and save exports and report PDFs through the iPhone shell so they are no longer empty",
-            "Show a message when an export or report PDF fails in the iPhone app instead of leaving the button silent"
+            "Show a message when an export or report PDF fails in the iPhone app instead of leaving the button silent",
+            "Save report PDFs on Windows with printToPDF and a filename instead of the dialog's PDF printer, and check the saved export and PDF in Electron"
           ]
         }
       ]

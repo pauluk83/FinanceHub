@@ -228,7 +228,7 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
         tagsText(t.tags),
       ]),
     });
-    if (!printHtml(html)) notify('The print view could not be opened');
+    if (!printHtml(html, 'financehub-transaction-log.pdf')) notify('The print view could not be opened');
   };
 
   const updateTransaction = (mutator: (dataset: typeof ds) => void) =>
