@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.3] — 3 December 2026
+
+### Changed
+- Trim the transaction log's type, category and tag filters, and save exports and report PDFs through the iPhone shell so they are no longer empty
+
 ## [2026.12.2] — 2 December 2026
 
 ### Changed

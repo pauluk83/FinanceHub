@@ -4,10 +4,22 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.2",
-  "buildId": "36cf7b400e43",
-  "builtAt": "2026-12-02",
+  "version": "2026.12.3",
+  "buildId": "14ab394509aa",
+  "builtAt": "2026-12-03",
   "releases": [
+    {
+      "version": "2026.12.3",
+      "date": "3 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Trim the transaction log's type, category and tag filters, and save exports and report PDFs through the iPhone shell so they are no longer empty"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.2",
       "date": "2 December 2026",
