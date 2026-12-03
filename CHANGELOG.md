@@ -21,6 +21,7 @@ and the build time.
 - Show Starling balances and list pending rows in the import grid
 - Tick pending Starling rows by default and remove the Enable Banking section
 - Tick pending Starling rows by default and remove the Enable Banking section
+- Remove the saved filter controls from the transaction log
 
 ## [2026.12.2] — 2 December 2026
 

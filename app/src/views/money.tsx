@@ -45,7 +45,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   const [selectedRows, setSelectedRows] = useState<Set<number>>(() => new Set());
   const [bulkCategory, setBulkCategory] = useState('');
   const [bulkTags, setBulkTags] = useState('');
-  const [filterName, setFilterName] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [historyRow, setHistoryRow] = useState<number | null>(null);
@@ -138,36 +137,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   const categories = useMemo(() => categoryOptions(ds.transactions, ds.categories ?? []), [ds.transactions, ds.categories]);
   const category = normaliseCategory(form.category);
   const formTags = normaliseTags(form.tags);
-
-  const savedFilters = ds.settings.savedFilters ?? {};
-  const applySavedFilter = (name: string) => {
-    const saved = savedFilters[name];
-    if (!saved) return;
-    setQ(saved.query ?? '');
-    setAccount(saved.account ?? 'All');
-    setMFilter(saved.month ?? 'All');
-    notify(`Applied saved filter “${name}”`);
-  };
-  const saveCurrentFilter = () => {
-    const name = filterName.trim().slice(0, 40);
-    if (!name) return notify('Give the filter a name first');
-    update((d) => {
-      d.settings.savedFilters = {
-        ...(d.settings.savedFilters ?? {}),
-        [name]: { query: q, account, month: mFilter },
-      };
-    });
-    setFilterName('');
-    notify(`Saved the current filters as “${name}”`);
-  };
-  const deleteSavedFilter = (name: string) => {
-    update((d) => {
-      const next = { ...(d.settings.savedFilters ?? {}) };
-      delete next[name];
-      d.settings.savedFilters = next;
-    });
-    notify(`Removed saved filter “${name}”`);
-  };
 
   const pageSize = 60;
   const pageRows = rows.slice(page * pageSize, (page + 1) * pageSize);
@@ -565,20 +534,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
             {MONTH_LONG.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
         </div>
-        <div className="toolbar">
-          <select className="select" value="" onChange={(e) => { if (e.target.value) applySavedFilter(e.target.value); }} aria-label="Saved filters">
-            <option value="">Saved filters…</option>
-            {Object.keys(savedFilters).sort().map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
-          <input className="input" placeholder="Name this filter" value={filterName} onChange={(e) => setFilterName(e.target.value)} maxLength={40} />
-          <button className="btn ghost" onClick={saveCurrentFilter}>Save filter</button>
-          {Object.keys(savedFilters).length > 0 && (
-            <button className="btn ghost" onClick={() => deleteSavedFilter(Object.keys(savedFilters).sort().at(-1) ?? '')}>Delete newest</button>
-          )}
-          <div className="toolbar-spacer" />
-          <span className="muted small">Saved filters change no amounts and are never part of the budget changelog.</span>
-        </div>
-
         {selectedRows.size > 0 && (
           <div className="toolbar" style={{ background: 'var(--panel-2)' }}>
             <strong>{selectedRows.size} selected</strong>
