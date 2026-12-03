@@ -177,7 +177,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
           sub={`Recorded to ${dateUk(recordedThrough)}`}
           tone={starlingLive < 0 ? 'neg' : 'pos'}
         />
-        <Card title="Account target" value={gbp(d.accounts.reduce((s, a) => s + a.targetPence, 0))} sub="Combined target" />
         <Card
           title="Savings"
           value={gbp(savingsTotal)}
