@@ -23,3 +23,14 @@ test('the copy script builds the hosted bundle rather than the desktop one', () 
   assert.match(script, /npm run build:web:hosted/);
   assert.doesNotMatch(script, /build:web:store/);
 });
+
+test('the shell declares what opens it: CSVs, quick actions and financehub:// links', () => {
+  const plist = read('ios/FinanceHub/Info.plist');
+  assert.match(plist, /CFBundleURLSchemes/);
+  assert.match(plist, /<string>financehub<\/string>/, 'Shortcuts can open financehub://add');
+  assert.match(plist, /public\.comma-separated-values-text/, 'Files and Mail can send a CSV');
+  assert.match(plist, /LSSupportsOpeningDocumentsInPlace/);
+  for (const title of ['Add transaction', 'Import a bank CSV', 'Reports']) {
+    assert.ok(plist.includes(title), `${title} quick action is declared`);
+  }
+});

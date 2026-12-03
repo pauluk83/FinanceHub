@@ -10,6 +10,8 @@
  * a second passphrase prompt.
  */
 
+import type { QuickAddDraft } from './quickAdd';
+
 export type NativeBiometry = 'face' | 'touch' | 'passcode' | 'none';
 
 export interface NativeShellStatus {
@@ -196,6 +198,38 @@ export function onNativeFileError(handler: (message: string) => void): () => voi
   };
   window.addEventListener('financehub:native-fileError', listener);
   return () => window.removeEventListener('financehub:native-fileError', listener);
+}
+
+/** A `financehub://add` draft the shell parked on the window before boot. */
+export function readPendingNativeAdd(): QuickAddDraft | null {
+  if (typeof window === 'undefined') return null;
+  const root = window as unknown as { __financehubPendingAdd?: unknown };
+  const value = root.__financehubPendingAdd;
+  root.__financehubPendingAdd = undefined;
+  return value && typeof value === 'object' ? value as QuickAddDraft : null;
+}
+
+function onNativeAddEvent(name: string, handler: (detail: Record<string, unknown>) => void): () => void {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};
+  const listener = (event: Event) => {
+    const detail = (event as CustomEvent).detail;
+    if (detail && typeof detail === 'object') handler(detail as Record<string, unknown>);
+  };
+  window.addEventListener(name, listener);
+  return () => window.removeEventListener(name, listener);
+}
+
+/** Fires with the fields a `financehub://add` link carried. */
+export function onNativeAdd(handler: (draft: QuickAddDraft) => void): () => void {
+  return onNativeAddEvent('financehub:native-add', (detail) => handler(detail as QuickAddDraft));
+}
+
+/** Fires when a `financehub://` link could not be understood. */
+export function onNativeLinkError(handler: (message: string) => void): () => void {
+  return onNativeAddEvent('financehub:native-linkError', (detail) => {
+    const message = detail.message;
+    if (typeof message === 'string' && message) handler(message);
+  });
 }
 
 /** Home Screen quick actions ask for a view by id once the page is loaded. */

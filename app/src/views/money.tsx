@@ -17,6 +17,7 @@ import { printHtml } from '../print';
 import { bulkEditTransactions } from '../../../core/cleanup';
 import { deletePortalsForPerson, renamePortalPerson } from '../portal';
 import { PeopleAccessSection } from './peoplePortal';
+import { cleanQuickAdd, onQuickAdd, takeQuickAdd, type QuickAddDraft } from '../quickAdd';
 
 const BILL_METHODS = ['Direct Debit', 'Standing Order', 'Continuous Card Authority', 'Manual'];
 
@@ -69,6 +70,21 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
     () => knownAccountNames(ds),
     [ds.accounts, ds.people, ds.cards],
   );
+
+  // `financehub://add` (a Shortcuts action) opens this form filled in. The draft
+  // is sanitised first: a link is untrusted input.
+  useEffect(() => {
+    const apply = (draft: QuickAddDraft) => {
+      const clean = cleanQuickAdd(draft, accounts);
+      if (Object.keys(clean).length === 0) return;
+      setForm((current) => ({ ...current, ...clean }));
+      setEditing(null);
+      setAdding(true);
+    };
+    const queued = takeQuickAdd();
+    if (queued) apply(queued);
+    return onQuickAdd(apply);
+  }, [accounts]);
   const bankAccounts = useMemo(() => ds.accounts.map((a) => a.name), [ds.accounts]);
   const cardNames = useMemo(() => ds.cards.map((c) => c.name), [ds.cards]);
   const unknownNames = Array.from(new Set(ds.transactions.map((t) => t.account)))

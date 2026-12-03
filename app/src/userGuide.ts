@@ -207,6 +207,7 @@ export const USER_GUIDE: GuideEntry[] = [
       'Use History on a row to inspect the recorded before/after values and revert an edit or addition.',
       'Deleted transactions, accounts, people, cards and bills wait under Settings → Data → Deleted items; Restore brings one back and records its own audit entry.',
       'Restoring a removed account also moves its ledger rows back from the account they were shifted to, unless a row has since been put on another account.',
+      'On iPhone, a financehub://add link opens this form prefilled for a Shortcuts action: financehub://add?amount=4.20&note=Coffee&account=Current&date=2026-12-03. Only a real account, an Income or Expense type and a two-decimal amount are accepted.',
     ],
     notes: [
       'Refund treatment follows the original row type so totals are not inflated.',

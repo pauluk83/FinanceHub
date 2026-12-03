@@ -84,10 +84,12 @@ import { appendAudit, diffRecords } from '../../core/audit';
 import { buildBudgetNotifications, unreadBudgetNotifications } from '../../core/notifications';
 import { AppLockScreen } from './views/appLock';
 import {
-  isNativeShell, onNativeFile, onNativeFileError, onNativeLockChange, onNativeNavigate, onShellError,
-  readNativeVaultPassphrase, readPendingNativeFile, type NativeIncomingFile,
+  isNativeShell, onNativeAdd, onNativeFile, onNativeFileError, onNativeLinkError, onNativeLockChange,
+  onNativeNavigate, onShellError, readNativeVaultPassphrase, readPendingNativeAdd, readPendingNativeFile,
+  type NativeIncomingFile,
 } from './nativeShell';
 import { queueIncomingImport } from './incomingImport';
+import { queueQuickAdd, type QuickAddDraft } from './quickAdd';
 import { onPrintFailure } from './print';
 import { aiSettingsFromVault, withAiSettings } from './aiVault';
 import { loadAiSettings, saveAiSettings } from './aiKeyStore';
@@ -584,14 +586,22 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
       setView('import');
       notify(`Opened ${file.name} in Import`);
     };
+    const openAdd = (draft: QuickAddDraft) => {
+      queueQuickAdd(draft);
+      setView('transactions');
+    };
     const boot = readPendingNativeFile();
     if (boot) open(boot);
+    const bootAdd = readPendingNativeAdd();
+    if (bootAdd) openAdd(bootAdd);
     const offFile = onNativeFile(open);
     const offFileError = onNativeFileError(notify);
+    const offAdd = onNativeAdd(openAdd);
+    const offLinkError = onNativeLinkError(notify);
     const offNavigate = onNativeNavigate((target) => {
       if (target === 'transactions' || target === 'import' || target === 'reports') setView(target);
     });
-    return () => { offFile(); offFileError(); offNavigate(); };
+    return () => { offFile(); offFileError(); offAdd(); offLinkError(); offNavigate(); };
   }, []);
 
   useAutomaticBackup({

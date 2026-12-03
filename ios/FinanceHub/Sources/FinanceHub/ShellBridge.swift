@@ -19,8 +19,10 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     /// reach the page. Both wait here until the page has loaded.
     private static weak var shared: ShellBridge?
     private static var startupFile: URL?
+    private static var startupLink: URL?
     private static var startupView: String?
     private var pendingImport: [String: String]?
+    private var pendingAdd: [String: String]?
     private var pendingView: String?
     private var pageReady = false
 
@@ -33,6 +35,10 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
         if let file = Self.startupFile {
             Self.startupFile = nil
             receive(file)
+        }
+        if let link = Self.startupLink {
+            Self.startupLink = nil
+            open(link)
         }
         if let view = Self.startupView {
             Self.startupView = nil
@@ -50,12 +56,22 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     // MARK: - Files and quick actions
 
     /// Files, Mail and other apps hand a file over well before the page can use
-    /// it, so the text waits here until the web view has finished loading.
+    /// it, so the text waits here until the web view has finished loading. A
+    /// `financehub://` link is routed the same way.
     static func deliver(url: URL) {
+        if url.isFileURL {
+            if let shared {
+                shared.receive(url)
+            } else {
+                startupFile = url
+            }
+            return
+        }
+        guard url.scheme?.lowercased() == "financehub" else { return }
         if let shared {
-            shared.receive(url)
+            shared.open(url)
         } else {
-            startupFile = url
+            startupLink = url
         }
     }
 
@@ -88,6 +104,32 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
         flushImport()
     }
 
+    /// `financehub://add?amount=4.20&note=Coffee` — the fields a Shortcuts action
+    /// collected. Only known keys are forwarded and long values are trimmed; the
+    /// web app validates them again before filling the form.
+    func open(_ url: URL) {
+        guard url.host?.lowercased() == "add" else {
+            emit("linkError", ["message": "That FinanceHub link is not understood."])
+            return
+        }
+        var fields: [String: String] = [:]
+        let allowed: Set<String> = ["amount", "comments", "date", "account", "type"]
+        for item in URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? [] {
+            let key = item.name == "note" ? "comments" : item.name
+            let value = (item.value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard allowed.contains(key), !value.isEmpty else { continue }
+            fields[key] = String(value.prefix(200))
+        }
+        pendingAdd = fields
+        flushAdd()
+    }
+
+    private func flushAdd() {
+        guard pageReady, let fields = pendingAdd, let json = Self.jsonString(fields) else { return }
+        pendingAdd = nil
+        evaluate("(function () { var add = \(json); window.__financehubPendingAdd = add; window.dispatchEvent(new CustomEvent('financehub:native-add', { detail: add })); })();")
+    }
+
     func navigate(to view: String) {
         guard pageReady else {
             pendingView = view
@@ -101,6 +143,7 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     func pageDidLoad() {
         pageReady = true
         flushImport()
+        flushAdd()
         if let view = pendingView {
             pendingView = nil
             emit("navigate", ["view": view])

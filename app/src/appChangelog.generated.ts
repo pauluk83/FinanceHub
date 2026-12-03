@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.3",
-  "buildId": "d8ae681ccd16",
+  "buildId": "3c53620ebecc",
   "builtAt": "2026-12-03",
   "releases": [
     {
@@ -22,7 +22,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Restore deleted transactions from Settings → Data → Deleted items",
             "Offer account, person, card and bill deletes in Settings → Data → Deleted items",
             "Move an account's ledger rows back when the account is restored",
-            "Send a bank CSV from Files or Mail into the iPhone import flow, add Home Screen quick actions, and say when an account restore cannot trace its rows"
+            "Send a bank CSV from Files or Mail into the iPhone import flow, add Home Screen quick actions, and say when an account restore cannot trace its rows",
+            "Open a prefilled Add transaction form from a financehub://add link"
           ]
         }
       ]
