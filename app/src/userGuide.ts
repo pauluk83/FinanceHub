@@ -201,7 +201,7 @@ export const USER_GUIDE: GuideEntry[] = [
     title: 'Transactions',
     summary: 'Every movement in the budget, including transfer legs, refunds, categories, free-form tags and linked people or provider rows.',
     steps: [
-      'Filter by account, month or free text to find a row, then open it to edit.',
+      'The log opens on the current month and rolls over by itself; pick All months (or another month) in the month box to browse older rows, and free text searches every month whatever the box says.',
       'Add, edit or delete rows in open months; choose one category and up to eight comma-separated tags when useful.',
       'Record a transfer between your own accounts as one transfer — both legs and the balance effect are created together.',
       'Use History on a row to inspect the recorded before/after values and revert an edit or addition.',

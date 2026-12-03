@@ -40,7 +40,26 @@ const transactionTapGuard = createTapGuard();
 export function Transactions({ ds, engine, month, setMonth, update, notify }: ViewProps) {
   const [q, setQ] = useState('');
   const [account, setAccount] = useState('All');
-  const [mFilter, setMFilter] = useState('All');
+  const [monthChoice, setMonthChoice] = useState('current');
+  // The log opens on the month you are in and follows the calendar: this timer
+  // wakes just after midnight on the 1st so the default rolls over by itself.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 5);
+    // A 31-day month is longer than setTimeout's limit, so caps the wait and
+    // re-checks twice a day rather than overflowing into an immediate timer.
+    const wait = Math.min(Math.max(1000, next.getTime() - Date.now()), 12 * 60 * 60 * 1000);
+    const timer = setTimeout(() => setNow(new Date()), wait);
+    return () => clearTimeout(timer);
+  }, [now]);
+  const thisMonth = now.getMonth() + 1;
+  // A search looks through every month, so an old row is never hidden behind the
+  // default; the box still narrows the log to one month, or All months.
+  const monthFilter = q.trim()
+    ? 'All'
+    : monthChoice === 'current'
+      ? String(thisMonth)
+      : monthChoice;
   const [page, setPage] = useState(0);
   const [selectedRows, setSelectedRows] = useState<Set<number>>(() => new Set());
   const [bulkCategory, setBulkCategory] = useState('');
@@ -122,18 +141,23 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   const rows = useMemo(() => ds.transactions
     .filter((t) => {
       if (account !== 'All' && t.account !== account && !(linkedTo && commentsMention(t.comments, linkedTo))) return false;
-      if (mFilter !== 'All' && Number(t.date.slice(5, 7)) !== Number(mFilter)) return false;
+      if (monthFilter !== 'All' && Number(t.date.slice(5, 7)) !== Number(monthFilter)) return false;
       if (q && !`${t.comments} ${t.account} ${t.type} ${t.amountPence} ${t.category ?? ''} ${tagsText(t.tags)}`.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     })
-    .sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), [ds.transactions, account, linkedTo, mFilter, q]);
+    .sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), [ds.transactions, account, linkedTo, monthFilter, q]);
 
   const linkedCount = linkedTo ? rows.filter((t) => t.account !== linkedTo).length : 0;
   const linkedExpensePence = linkedTo
     ? rows.reduce((sum, t) => sum + (t.type === 'Expense' ? t.amountPence : -t.amountPence), 0)
     : 0;
 
-  useEffect(() => setPage(0), [q, account, mFilter]);
+  useEffect(() => setPage(0), [q, account, monthFilter]);
+  const logScope = q.trim()
+    ? 'every month'
+    : monthChoice === 'All'
+      ? 'all months'
+      : MONTH_LONG[thisMonth - 1];
   const categories = useMemo(() => categoryOptions(ds.transactions, ds.categories ?? []), [ds.transactions, ds.categories]);
   const category = normaliseCategory(form.category);
   const formTags = normaliseTags(form.tags);
@@ -500,7 +524,7 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
     <>
       <Section
         title="Transaction log"
-        sub={`${rows.length} of ${ds.transactions.length} rows · locked months are read-only`}
+        sub={`${rows.length} of ${ds.transactions.length} rows · ${logScope} · locked months are read-only`}
         actions={<div className="page-actions">
           <button className="btn" onClick={printLog}>Print / Save PDF</button>
           <button
@@ -529,9 +553,10 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
               return <option key={a} value={a}>{suffix ? `${a} — ${suffix}` : a}</option>;
             })}
           </select>
-          <select className="select" value={mFilter} onChange={(e) => setMFilter(e.target.value)} aria-label="Month filter">
+          <select className="select" value={monthChoice} onChange={(e) => setMonthChoice(e.target.value)} aria-label="Month filter">
+            <option value="current">This month ({MONTH_LONG[thisMonth - 1]})</option>
             <option value="All">All months</option>
-            {MONTH_LONG.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+            {MONTH_LONG.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
           </select>
         </div>
         {selectedRows.size > 0 && (

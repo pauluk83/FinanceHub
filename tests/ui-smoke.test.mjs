@@ -117,13 +117,37 @@ after(async () => {
   delete globalThis.window;
 });
 
+test('the log opens on the current month and can show every month', async () => {
+  const { Transactions } = await server.ssrLoadModule('/src/views/money.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const older = new Date(now.getFullYear(), now.getMonth() - 2, 15);
+  const olderDate = `${older.getFullYear()}-${String(older.getMonth() + 1).padStart(2, '0')}-15`;
+  const ds = dataset({
+    transactions: [
+      { row: 1, date: `${thisMonth}-05`, account: 'Current', type: 'Expense', amountPence: 500, comments: 'This month row', status: '', budgetTreatment: '' },
+      { row: 2, date: olderDate, account: 'Current', type: 'Expense', amountPence: 700, comments: 'Older row', status: '', budgetTreatment: '' },
+    ],
+  });
+  const html = render(Transactions, props(ds, { engine: buildEngine(ds) }));
+
+  assert.match(html, /This month \(/);
+  assert.match(html, /<option value="All">All months<\/option>/);
+  assert.match(html, /This month row/);
+  assert.doesNotMatch(html, /Older row/);
+});
+
 test('transaction log renders category and tag labels without the removed filters', async () => {
   const { Transactions } = await server.ssrLoadModule('/src/views/money.tsx');
   const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  // The log opens on the month you are in, so the fixture has to be in it.
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const ds = dataset({
     transactions: [{
       row: 1,
-      date: '2026-11-05',
+      date: `${thisMonth}-05`,
       account: 'Current',
       type: 'Expense',
       amountPence: 1_234,

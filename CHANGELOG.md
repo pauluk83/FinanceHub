@@ -22,6 +22,7 @@ and the build time.
 - Tick pending Starling rows by default and remove the Enable Banking section
 - Tick pending Starling rows by default and remove the Enable Banking section
 - Remove the saved filter controls from the transaction log
+- Open the transaction log on the current month and follow the calendar
 
 ## [2026.12.2] — 2 December 2026
 
