@@ -16,6 +16,9 @@ struct FinanceWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
+        // Pinch-to-zoom stays available even if the page's viewport would cap it,
+        // so text that has been scaled up can always be read.
+        configuration.ignoresViewportScaleLimits = true
 
         let bridge = context.coordinator.bridge
         configuration.userContentController.add(bridge, name: ShellBridge.handlerName)
@@ -32,6 +35,9 @@ struct FinanceWebView: UIViewRepresentable {
         webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        // A row wider than the phone can be dragged sideways instead of clipped.
+        webView.scrollView.alwaysBounceHorizontal = true
+        webView.scrollView.showsHorizontalScrollIndicator = true
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 0.04, green: 0.05, blue: 0.07, alpha: 1)
 
@@ -40,10 +46,25 @@ struct FinanceWebView: UIViewRepresentable {
         refresh.addTarget(context.coordinator, action: #selector(Coordinator.pullToRefresh), for: .valueChanged)
         webView.scrollView.refreshControl = refresh
 
+        // Follow the iPhone's text-size setting: page zoom uses the user's Dynamic
+        // Type multiplier, so bigger system text enlarges the whole page — icons
+        // and tap targets included — not just text with no explicit size.
+        FinanceWebView.applyTextScale(to: webView)
+        webView.registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: WKWebView, _) in
+            FinanceWebView.applyTextScale(to: view)
+        }
+
         context.coordinator.webView = webView
         bridge.attach(webView)
         webView.load(URLRequest(url: url))
         return webView
+    }
+
+    /// The page already scales its own type by screen width; this adds the system
+    /// setting on top, capped so the layout stays usable at the largest sizes.
+    private static func applyTextScale(to webView: WKWebView) {
+        let scaled = UIFontMetrics.default.scaledValue(for: 1)
+        webView.pageZoom = min(1.6, max(1, scaled))
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {}
