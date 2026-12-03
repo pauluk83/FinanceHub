@@ -11,13 +11,14 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var webURL: URL?
     @State private var server: LocalWebServer?
+    @State private var localToken = ""
     @State private var loadState: LoadState = .loading
     @State private var attempt = UUID()
 
     var body: some View {
         ZStack {
             if let webURL {
-                FinanceWebView(url: webURL, loadState: $loadState, lock: lock)
+                FinanceWebView(url: webURL, localToken: localToken, loadState: $loadState, lock: lock)
                     .id(attempt)
                     .ignoresSafeArea(edges: .bottom)
             } else {
@@ -61,15 +62,21 @@ struct RootView: View {
         guard webURL == nil, server == nil else { return }
         // A previous install may have cached the old bundle in WebKit's store.
         URLCache.shared.removeAllCachedResponses()
-        server = LocalWebServer.start { result in
+        var started: LocalWebServer?
+        started = LocalWebServer.start { result in
             switch result {
             case .success(let url):
+                // The page needs the server's secret before it loads, so it can
+                // use the local banking routes and nothing else can.
+                localToken = started?.clientToken ?? ""
                 webURL = url
             case .failure(let error):
                 print("FinanceHub: bundled web build unavailable — \(error.localizedDescription)")
+                localToken = ""
                 webURL = AppConfig.hostedURL
             }
         }
+        server = started
     }
 }
 

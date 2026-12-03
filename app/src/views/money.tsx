@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewProps } from '../types';
 import { createTapGuard } from '../mutationGuard';
 import { Badge, Bar, Empty, Field, Money, Section, Table } from '../components';
@@ -52,6 +52,9 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   const [loanPrefilled, setLoanPrefilled] = useState(false);
   const [autoFill, setAutoFill] = useState({ category: '', tags: '' });
   const [ruleHint, setRuleHint] = useState('');
+  const addFormRef = useRef<HTMLDivElement>(null);
+  const amountInputRef = useRef<HTMLInputElement>(null);
+  const [focusAdd, setFocusAdd] = useState(0);
   const [form, setForm] = useState({
     date: todayIso(),
     account: ds.settings.primaryAccount || ds.accounts[0]?.name || '',
@@ -63,6 +66,12 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
     category: '',
     tags: '',
   });
+
+  useEffect(() => {
+    if (!focusAdd || !adding) return;
+    addFormRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    amountInputRef.current?.focus({ preventScroll: true });
+  }, [focusAdd, adding]);
 
   const kindOf = accountClassifier(ds);
   const mainAccount = ds.settings.primaryAccount || ds.accounts[0]?.name || 'the main account';
@@ -80,6 +89,9 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
       setForm((current) => ({ ...current, ...clean }));
       setEditing(null);
       setAdding(true);
+      // The form can open well below the fold on a phone: bring it into view and
+      // put the cursor in Amount, which is what the link's sender meant to do.
+      setFocusAdd((count) => count + 1);
     };
     const queued = takeQuickAdd();
     if (queued) apply(queued);
@@ -580,7 +592,7 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
         )}
 
         {adding && (
-          <div className="inline-form">
+          <div className="inline-form" ref={addFormRef}>
             <Field label="Date"><input className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
             <Field label={form.type === 'Transfer' ? 'From account' : form.type === 'Card payment' ? 'Card' : 'Account'}>
               <select
@@ -624,7 +636,7 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
                 {cardNames.length > 0 && <option>Card payment</option>}
               </select>
             </Field>
-            <Field label="Amount (£)"><input className="input" inputMode="decimal" placeholder="0.00" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></Field>
+            <Field label="Amount (£)"><input ref={amountInputRef} className="input" inputMode="decimal" placeholder="0.00" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></Field>
             <Field label="Comments" hint="Import rules set the category from this"><input className="input" value={form.comments} onChange={(e) => { setLoanPrefilled(false); fillFromRules({ ...form, comments: e.target.value }); }} /></Field>
             <Field label="Category" hint={ruleHint || undefined}>
               <input className="input" list="transaction-categories" placeholder="e.g. Food" value={form.category} onChange={(e) => { setAutoFill({ ...autoFill, category: '' }); setRuleHint(''); setForm({ ...form, category: e.target.value }); }} />

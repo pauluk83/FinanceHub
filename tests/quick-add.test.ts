@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { cleanQuickAdd, onQuickAdd, queueQuickAdd, takeQuickAdd } from '../app/src/quickAdd.ts';
 
 test('a quick add draft is queued once and reaches an open form', () => {
@@ -37,4 +38,13 @@ test('a link cannot inject an unknown account, type, date or amount', () => {
   assert.deepEqual(cleanQuickAdd({ amount: '0' }, accounts), {}, 'a zero amount is not a transaction');
   assert.deepEqual(cleanQuickAdd({ amount: '1.234' }, accounts), {}, 'three decimals are refused rather than rounded');
   assert.equal(cleanQuickAdd({ comments: 'x'.repeat(400) }, accounts).comments?.length, 140);
+});
+
+test('the link opens the form where the sender can see it', () => {
+  // The behaviour is a ref + effect, which SSR cannot exercise; this keeps the two
+  // halves of "scroll to the form and focus Amount" from being dropped by accident.
+  const source = readFileSync(new URL('../app/src/views/money.tsx', import.meta.url), 'utf8');
+  assert.match(source, /addFormRef\.current\?\.scrollIntoView\(\{ block: 'center', behavior: 'smooth' \}\)/);
+  assert.match(source, /amountInputRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(source, /setFocusAdd\(\(count\) => count \+ 1\)/);
 });

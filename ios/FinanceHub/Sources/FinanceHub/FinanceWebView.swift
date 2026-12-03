@@ -6,6 +6,9 @@ import WebKit
 /// in the web app, so the iPhone reads the same budget as the Windows app.
 struct FinanceWebView: UIViewRepresentable {
     let url: URL
+    /// The local server's per-launch secret, handed to the page so its banking
+    /// calls can be told apart from any other app on the phone.
+    let localToken: String
     @Binding var loadState: LoadState
     let lock: AppLockModel
 
@@ -22,9 +25,12 @@ struct FinanceWebView: UIViewRepresentable {
 
         let bridge = context.coordinator.bridge
         configuration.userContentController.add(bridge, name: ShellBridge.handlerName)
+        let bootstrap = localToken.isEmpty
+            ? ShellBridge.bootstrapScript
+            : "window.__financehubLocalToken = \(ShellBridge.quoted(localToken));\n" + ShellBridge.bootstrapScript
         configuration.userContentController.addUserScript(
             WKUserScript(
-                source: ShellBridge.bootstrapScript,
+                source: bootstrap,
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
             )

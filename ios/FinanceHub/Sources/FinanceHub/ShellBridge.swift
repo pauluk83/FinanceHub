@@ -402,7 +402,7 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
 
     /// JSON-encode a Swift string so it is safe to drop into a script as a
     /// JavaScript literal.
-    private static func quoted(_ value: String) -> String {
+    static func quoted(_ value: String) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: [value]),
               let json = String(data: data, encoding: .utf8)
         else { return "\"\"" }

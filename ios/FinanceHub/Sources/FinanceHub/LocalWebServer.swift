@@ -19,6 +19,11 @@ final class LocalWebServer {
     private let listener: NWListener
     private let root: URL
     private let queue = DispatchQueue(label: "uk.financehub.app.web-server")
+
+    /// A secret for this launch only. The page gets it from the shell, and the
+    /// `/starling/` routes refuse anything else, so another app on the phone can
+    /// reach the port but not the bank calls.
+    let clientToken = UUID().uuidString
     private var completion: ((Result<URL, Error>) -> Void)?
 
     private init(listener: NWListener, root: URL, completion: @escaping (Result<URL, Error>) -> Void) {
@@ -122,10 +127,14 @@ final class LocalWebServer {
             if let chunk { data.append(chunk) }
             if let end = data.range(of: Data("\r\n\r\n".utf8)) {
                 let head = String(decoding: data[..<end.lowerBound], as: UTF8.self)
-                self.respond(to: head, on: connection)
-                return
+                let length = Self.contentLength(head)
+                let body = Data(data[end.upperBound...])
+                if body.count >= length {
+                    self.respond(to: head, body: Data(body.prefix(length)), on: connection)
+                    return
+                }
             }
-            if isComplete || error != nil || data.count > 64 * 1024 {
+            if isComplete || error != nil || data.count > 256 * 1024 {
                 connection.cancel()
                 return
             }
@@ -133,19 +142,36 @@ final class LocalWebServer {
         }
     }
 
-    private func respond(to head: String, on connection: NWConnection) {
-        let requestLine = head.split(separator: "\r\n").first.map(String.init) ?? ""
-        let parts = requestLine.split(separator: " ")
-        guard parts.count >= 2, parts[0] == "GET" || parts[0] == "HEAD" else {
+    private func respond(to head: String, body: Data, on connection: NWConnection) {
+        let lines = head.components(separatedBy: "\r\n")
+        let parts = (lines.first ?? "").split(separator: " ")
+        guard parts.count >= 2 else {
+            send(status: "400 Bad Request", body: Data(), type: "text/plain; charset=utf-8", on: connection, headOnly: true)
+            return
+        }
+        let method = String(parts[0]).uppercased()
+        let target = String(parts[1])
+        let path = target.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? "/"
+
+        if path.hasPrefix("/starling/") {
+            guard Self.header(lines, "x-financehub-token") == clientToken else {
+                sendJSON(["ok": false, "error": "The FinanceHub app rejected this request."], status: "403 Forbidden", on: connection)
+                return
+            }
+            handleStarling(path: path, query: Self.queryItems(target), method: method, body: body, on: connection)
+            return
+        }
+
+        guard method == "GET" || method == "HEAD" else {
             send(status: "405 Method Not Allowed", body: Data(), type: "text/plain; charset=utf-8", on: connection, headOnly: true)
             return
         }
-        let headOnly = parts[0] == "HEAD"
-        guard let file = resolve(String(parts[1])), let body = try? Data(contentsOf: file) else {
+        let headOnly = method == "HEAD"
+        guard let file = resolve(target), let contents = try? Data(contentsOf: file) else {
             send(status: "404 Not Found", body: Data("Not found".utf8), type: "text/plain; charset=utf-8", on: connection, headOnly: headOnly)
             return
         }
-        send(status: "200 OK", body: body, type: Self.mimeType(for: file.pathExtension), on: connection, headOnly: headOnly)
+        send(status: "200 OK", body: contents, type: Self.mimeType(for: file.pathExtension), on: connection, headOnly: headOnly)
     }
 
     /// A path inside the bundle. Client-side routes fall back to `index.html`, the
@@ -179,6 +205,227 @@ final class LocalWebServer {
         connection.send(content: payload, completion: .contentProcessed { _ in
             connection.cancel()
         })
+    }
+
+    // MARK: - Request helpers
+
+    private static func contentLength(_ head: String) -> Int {
+        guard let value = header(head.components(separatedBy: "\r\n"), "content-length"),
+              let length = Int(value), length > 0
+        else { return 0 }
+        return length
+    }
+
+    private static func header(_ lines: [String], _ name: String) -> String? {
+        for line in lines.dropFirst() {
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            if line[..<colon].trimmingCharacters(in: .whitespaces).lowercased() == name {
+                return String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+            }
+        }
+        return nil
+    }
+
+    private static func queryItems(_ target: String) -> [String: String] {
+        guard let mark = target.firstIndex(of: "?") else { return [:] }
+        var items: [String: String] = [:]
+        for pair in target[target.index(after: mark)...].split(separator: "&") {
+            let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            let key = String(parts[0]).removingPercentEncoding ?? String(parts[0])
+            let value = parts.count > 1 ? (String(parts[1]).removingPercentEncoding ?? String(parts[1])) : ""
+            items[key] = value
+        }
+        return items
+    }
+
+    private func sendJSON(_ payload: [String: Any], status: String = "200 OK", on connection: NWConnection) {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload) else {
+            connection.cancel()
+            return
+        }
+        send(status: status, body: data, type: "application/json; charset=utf-8", on: connection, headOnly: false)
+    }
+
+    private func replyJSON(_ value: Any, on connection: NWConnection) {
+        sendJSON(["ok": true, "value": value], on: connection)
+    }
+
+    private func replyError(_ message: String, on connection: NWConnection) {
+        sendJSON(["ok": false, "error": message], on: connection)
+    }
+
+    // MARK: - Starling (the same calls the Windows bridge offers)
+
+    private static let starlingAPI = "https://api.starlingbank.com/api/v2"
+
+    private func handleStarling(path: String, query: [String: String], method: String, body: Data, on connection: NWConnection) {
+        switch path {
+        case "/starling/status":
+            replyJSON(["hasToken": StarlingKeychain.hasToken, "secureStorage": true], on: connection)
+
+        case "/starling/token":
+            guard method == "POST" else { replyError("Use POST for that request.", on: connection); return }
+            let record = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+            let token = (record?["token"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard token.count >= 20, token.count <= 4096, token.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else {
+                replyError("Paste a valid Starling personal access token", on: connection)
+                return
+            }
+            guard StarlingKeychain.save(token) else {
+                replyError("The Starling token could not be saved to the Keychain.", on: connection)
+                return
+            }
+            replyJSON(["hasToken": true, "secureStorage": true], on: connection)
+
+        case "/starling/forget":
+            StarlingKeychain.delete()
+            replyJSON(["hasToken": false, "secureStorage": true], on: connection)
+
+        case "/starling/accounts":
+            guard let token = StarlingKeychain.read() else {
+                replyError("Save a Starling personal access token first", on: connection)
+                return
+            }
+            starlingGET("/accounts", token: token) { result in
+                switch result {
+                case .failure(let error):
+                    self.replyError(error.message, on: connection)
+                case .success(let payload):
+                    let accounts = ((payload as? [String: Any])?["accounts"] as? [[String: Any]] ?? []).compactMap { account -> [String: Any]? in
+                        guard let uid = account["accountUid"] as? String,
+                              let category = account["defaultCategory"] as? String ?? account["defaultCategoryUid"] as? String,
+                              let name = account["name"] as? String
+                        else { return nil }
+                        return [
+                            "accountUid": uid,
+                            "defaultCategoryUid": category,
+                            "name": name,
+                            "accountType": account["accountType"] as? String ?? "",
+                            "currency": account["currency"] as? String ?? "",
+                            "createdAt": account["createdAt"] as? String ?? "",
+                        ]
+                    }
+                    self.replyJSON(accounts, on: connection)
+                }
+            }
+
+        case "/starling/transactions":
+            let accountUid = query["accountUid"] ?? ""
+            let categoryUid = query["categoryUid"] ?? ""
+            guard UUID(uuidString: accountUid) != nil, UUID(uuidString: categoryUid) != nil else {
+                replyError("Choose a valid Starling account first", on: connection)
+                return
+            }
+            guard let min = Self.starlingDate(query["min"]), let max = Self.starlingDate(query["max"]) else {
+                replyError("Choose a valid start and end date.", on: connection)
+                return
+            }
+            if max < min { replyError("The end date must not be before the start date.", on: connection); return }
+            let formatter = Self.starlingFormatter()
+            let days = formatter.date(from: max).flatMap { end in
+                formatter.date(from: min).map { start in Calendar(identifier: .gregorian).dateComponents([.day], from: start, to: end).day ?? 0 }
+            } ?? 0
+            guard days <= 365 else {
+                replyError("Starling allows at most one year of transactions per request.", on: connection)
+                return
+            }
+            guard let token = StarlingKeychain.read() else {
+                replyError("Save a Starling personal access token first", on: connection)
+                return
+            }
+            let minStamp = "\(min)T00:00:00.000Z"
+            let maxStamp = "\(max)T23:59:59.999Z"
+            var components = URLComponents()
+            components.queryItems = [
+                URLQueryItem(name: "minTransactionTimestamp", value: minStamp),
+                URLQueryItem(name: "maxTransactionTimestamp", value: maxStamp),
+            ]
+            let path = "/feed/account/\(accountUid)/category/\(categoryUid)/transactions-between?\(components.percentEncodedQuery ?? "")"
+            starlingGET(path, token: token) { result in
+                switch result {
+                case .failure(let error):
+                    self.replyError(error.message, on: connection)
+                case .success(let payload):
+                    let items = ((payload as? [String: Any])?["feedItems"] as? [[String: Any]] ?? []).map { item -> [String: Any] in
+                        let amount = item["amount"] as? [String: Any]
+                        return [
+                            "feedItemUid": item["feedItemUid"] as? String ?? "",
+                            "status": item["status"] as? String ?? "",
+                            "direction": item["direction"] as? String ?? "",
+                            "amount": [
+                                "currency": amount?["currency"] as? String ?? "",
+                                "minorUnits": amount?["minorUnits"] as? Int ?? amount?["minorUnit"] as? Int ?? 0,
+                            ],
+                            "transactionTime": item["transactionTime"] as? String ?? "",
+                            "counterPartyName": item["counterPartyName"] as? String ?? "",
+                            "reference": item["reference"] as? String ?? "",
+                            "transactionType": item["transactionType"] as? String ?? "",
+                        ]
+                    }
+                    self.replyJSON(items, on: connection)
+                }
+            }
+
+        default:
+            sendJSON(["ok": false, "error": "Unknown banking request."], status: "404 Not Found", on: connection)
+        }
+    }
+
+    private static func starlingDate(_ value: String?) -> String? {
+        guard let value, value.range(of: "^\\d{4}-\\d{2}-\\d{2}$", options: .regularExpression) != nil else { return nil }
+        return starlingFormatter().date(from: value) == nil ? nil : value
+    }
+
+    private static func starlingFormatter() -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }
+
+    private struct StarlingFailure: Error {
+        let message: String
+    }
+
+    /// The Starling call itself. URLSession talks to Starling directly: the page
+    /// never sees the token, and there is no CORS to work around.
+    private func starlingGET(_ path: String, token: String, completion: @escaping (Result<Any, StarlingFailure>) -> Void) {
+        guard let url = URL(string: Self.starlingAPI + path) else {
+            completion(.failure(StarlingFailure(message: "The Starling request could not be built.")))
+            return
+        }
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        request.setValue("FinanceHub/\(version)", forHTTPHeaderField: "User-Agent")
+
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            if let error {
+                completion(.failure(StarlingFailure(message: error.localizedDescription)))
+                return
+            }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let payload = data.flatMap { try? JSONSerialization.jsonObject(with: $0) }
+            guard (200..<300).contains(status) else {
+                completion(.failure(StarlingFailure(message: Self.starlingMessage(status: status, payload: payload))))
+                return
+            }
+            completion(.success(payload ?? [:]))
+        }.resume()
+    }
+
+    private static func starlingMessage(status: Int, payload: Any?) -> String {
+        switch status {
+        case 401: return "Starling rejected the personal access token. Create a new token and try again."
+        case 403: return "Starling did not grant this token the account:read and transaction:read scopes."
+        case 429: return "Starling is rate-limiting this app. Wait a moment and try again."
+        case 400: return "Starling rejected the date range or account. Check the account and the open period."
+        default:
+            let detail = ((payload as? [String: Any])?["error_description"] as? String).map { " \($0.prefix(160))" } ?? ""
+            return "Starling returned HTTP \(status).\(detail)"
+        }
     }
 
     private static func mimeType(for pathExtension: String) -> String {

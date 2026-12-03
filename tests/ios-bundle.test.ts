@@ -34,3 +34,15 @@ test('the shell declares what opens it: CSVs, quick actions and financehub:// li
     assert.ok(plist.includes(title), `${title} quick action is declared`);
   }
 });
+
+test('the local server answers Starling only for the page it started', () => {
+  const server = read('ios/FinanceHub/Sources/FinanceHub/LocalWebServer.swift');
+  for (const route of ['/starling/status', '/starling/token', '/starling/forget', '/starling/accounts', '/starling/transactions']) {
+    assert.ok(server.includes(`"${route}"`), `${route} is handled`);
+  }
+  assert.match(server, /x-financehub-token/, 'the per-launch secret is required');
+  assert.match(server, /clientToken = UUID\(\)\.uuidString/, 'the secret is fresh for each launch');
+  assert.match(server, /api\.starlingbank\.com/, 'the shell calls Starling itself');
+  const keychain = read('ios/FinanceHub/Sources/FinanceHub/StarlingKeychain.swift');
+  assert.match(keychain, /kSecAttrAccessibleWhenUnlockedThisDeviceOnly/, 'the token never leaves the phone');
+});

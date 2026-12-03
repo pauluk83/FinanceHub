@@ -17,6 +17,7 @@ and the build time.
 - Move an account's ledger rows back when the account is restored
 - Send a bank CSV from Files or Mail into the iPhone import flow, add Home Screen quick actions, and say when an account restore cannot trace its rows
 - Open a prefilled Add transaction form from a financehub://add link
+- Focus the linked Add transaction form and bring the Starling feed to iPhone through the shell's local server
 
 ## [2026.12.2] — 2 December 2026
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Dataset } from '../../../../core/engine';
 import type { ViewProps } from '../../types';
 import { Badge, Field, Section } from '../../components';
@@ -8,6 +8,7 @@ import {
   normaliseStarlingAccounts, starlingFetchWindow, starlingImportRows, type StarlingAccount,
 } from '../../../../core/starling';
 import type { StageCandidate } from './staging';
+import { nativeStarlingBridge } from '../../starlingNative';
 
 type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
   ds: Dataset;
@@ -16,11 +17,15 @@ type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
 };
 
 /**
- * The desktop-only Starling personal-API feed. It owns its own token state and
- * hands reviewed rows to the import grid; it never writes to the budget itself.
+ * The Starling personal-API feed: the Windows bridge, or on iPhone the shell's
+ * local server. It owns its own token state and hands reviewed rows to the
+ * import grid; it never writes to the budget itself.
  */
 export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportError }: StarlingFeedProps) {
-  const starlingBridge = typeof window !== 'undefined' ? window.financeHubDesktop?.bank?.starling : undefined;
+  const starlingBridge = useMemo(
+    () => (typeof window !== 'undefined' ? window.financeHubDesktop?.bank?.starling : undefined) ?? nativeStarlingBridge() ?? undefined,
+    [],
+  );
   const [bankToken, setBankToken] = useState('');
   const [bankHasToken, setBankHasToken] = useState(false);
   const [bankSecure, setBankSecure] = useState(true);
@@ -171,7 +176,7 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
   return (
       <Section
         title="Starling personal feed"
-        sub="Desktop-only read-only import from your own Starling account — not Open Banking"
+        sub="Read-only import from your own Starling account — not Open Banking"
         actions={<Badge tone={bankHasToken ? 'green' : 'blue'}>{bankHasToken ? 'Token saved' : 'Setup'}</Badge>}
       >
         <div style={{ padding: 16, display: 'grid', gap: 12 }}>
@@ -184,7 +189,7 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
 
           {!bankSecure && (
             <div className="notice danger">
-              Windows secure storage is unavailable, so FinanceHub will not save a bank token. Check the Windows user profile and try again.
+              This device’s secure storage is unavailable, so FinanceHub will not save a bank token.
             </div>
           )}
 
