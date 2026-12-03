@@ -117,7 +117,7 @@ after(async () => {
   delete globalThis.window;
 });
 
-test('transaction log renders category and tag labels with both filters', async () => {
+test('transaction log renders category and tag labels without the removed filters', async () => {
   const { Transactions } = await server.ssrLoadModule('/src/views/money.tsx');
   const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
   const ds = dataset({
@@ -136,8 +136,11 @@ test('transaction log renders category and tag labels with both filters', async 
   });
   const html = render(Transactions, props(ds, { engine: buildEngine(ds) }));
 
-  assert.match(html, /aria-label="Category filter"/);
-  assert.match(html, /aria-label="Tag filter"/);
+  // Type, category, tag and the Clear button are gone from the log's toolbar.
+  assert.doesNotMatch(html, /aria-label="Type filter"/);
+  assert.doesNotMatch(html, /aria-label="Category filter"/);
+  assert.doesNotMatch(html, /aria-label="Tag filter"/);
+  assert.doesNotMatch(html, /All types|All categories|All tags/);
   assert.match(html, /<span class="badge blue">Food<\/span>/);
   assert.match(html, /weekly, Tesco/);
   // Headers carry scope="col" for screen readers, so match the label itself.

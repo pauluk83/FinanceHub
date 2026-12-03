@@ -10,7 +10,7 @@ import { isProviderEnabled, providerDisplayName } from '../providerSetup';
 import { reconcileAccountOpening } from '../../../core/accountRepairs';
 import { buildCardPaymentLegs, buildTransferLegs, findTransferPartner } from '../../../core/transfers';
 import { accountClassifier, commentsMention, knownAccountNames, linkedCommentSummary } from '../../../core/accounts';
-import { categoryOptions, normaliseCategory, normaliseTags, tagOptions, tagsText, transactionMatches } from '../../../core/categories';
+import { categoryOptions, normaliseCategory, normaliseTags, tagsText } from '../../../core/categories';
 import { mergeSuggestion, ruleFieldText, suggestForTransaction } from '../../../core/importRules';
 import { buildExcelWorkbook, buildPrintReport } from '../../../core/exporters';
 import { printHtml } from '../print';
@@ -39,10 +39,7 @@ const transactionTapGuard = createTapGuard();
 export function Transactions({ ds, engine, month, setMonth, update, notify }: ViewProps) {
   const [q, setQ] = useState('');
   const [account, setAccount] = useState('All');
-  const [type, setType] = useState('All');
   const [mFilter, setMFilter] = useState('All');
-  const [categoryFilter, setCategoryFilter] = useState('All');
-  const [tagFilter, setTagFilter] = useState('All');
   const [page, setPage] = useState(0);
   const [selectedRows, setSelectedRows] = useState<Set<number>>(() => new Set());
   const [bulkCategory, setBulkCategory] = useState('');
@@ -99,22 +96,19 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   const rows = useMemo(() => ds.transactions
     .filter((t) => {
       if (account !== 'All' && t.account !== account && !(linkedTo && commentsMention(t.comments, linkedTo))) return false;
-      if (type !== 'All' && t.type !== type) return false;
       if (mFilter !== 'All' && Number(t.date.slice(5, 7)) !== Number(mFilter)) return false;
-      if (!transactionMatches(t, { category: categoryFilter, tag: tagFilter })) return false;
       if (q && !`${t.comments} ${t.account} ${t.type} ${t.amountPence} ${t.category ?? ''} ${tagsText(t.tags)}`.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     })
-    .sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), [ds.transactions, account, linkedTo, type, mFilter, categoryFilter, tagFilter, q]);
+    .sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), [ds.transactions, account, linkedTo, mFilter, q]);
 
   const linkedCount = linkedTo ? rows.filter((t) => t.account !== linkedTo).length : 0;
   const linkedExpensePence = linkedTo
     ? rows.reduce((sum, t) => sum + (t.type === 'Expense' ? t.amountPence : -t.amountPence), 0)
     : 0;
 
-  useEffect(() => setPage(0), [q, account, type, mFilter, categoryFilter, tagFilter]);
+  useEffect(() => setPage(0), [q, account, mFilter]);
   const categories = useMemo(() => categoryOptions(ds.transactions, ds.categories ?? []), [ds.transactions, ds.categories]);
-  const tags = useMemo(() => tagOptions(ds.transactions), [ds.transactions]);
   const category = normaliseCategory(form.category);
   const formTags = normaliseTags(form.tags);
 
@@ -124,10 +118,7 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
     if (!saved) return;
     setQ(saved.query ?? '');
     setAccount(saved.account ?? 'All');
-    setType(saved.type ?? 'All');
     setMFilter(saved.month ?? 'All');
-    setCategoryFilter(saved.category ?? 'All');
-    setTagFilter(saved.tag ?? 'All');
     notify(`Applied saved filter “${name}”`);
   };
   const saveCurrentFilter = () => {
@@ -136,7 +127,7 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
     update((d) => {
       d.settings.savedFilters = {
         ...(d.settings.savedFilters ?? {}),
-        [name]: { query: q, account, type, month: mFilter, category: categoryFilter, tag: tagFilter },
+        [name]: { query: q, account, month: mFilter },
       };
     });
     setFilterName('');
@@ -221,7 +212,7 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
     const netPence = rows.reduce((sum, t) => sum + (t.type === 'Income' ? t.amountPence : -t.amountPence), 0);
     const html = buildPrintReport({
       title: 'FinanceHub transaction log',
-      subtitle: `${rows.length} rows · filters: ${account === 'All' ? 'all accounts' : account}, ${type === 'All' ? 'all types' : type}`,
+      subtitle: `${rows.length} rows · ${account === 'All' ? 'all accounts' : account}`,
       summary: [
         ['Rows', String(rows.length)],
         ['Net', gbp(netPence)],
@@ -581,24 +572,10 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
               return <option key={a} value={a}>{suffix ? `${a} — ${suffix}` : a}</option>;
             })}
           </select>
-          <select className="select" value={type} onChange={(e) => setType(e.target.value)} aria-label="Type filter">
-            <option value="All">All types</option>
-            <option value="Income">Income</option>
-            <option value="Expense">Expense</option>
-          </select>
           <select className="select" value={mFilter} onChange={(e) => setMFilter(e.target.value)} aria-label="Month filter">
             <option value="All">All months</option>
             {MONTH_LONG.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
-          <select className="select" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label="Category filter">
-            <option value="All">All categories</option>
-            {categories.map((entry) => <option key={entry} value={entry}>{entry}</option>)}
-          </select>
-          <select className="select" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} aria-label="Tag filter">
-            <option value="All">All tags</option>
-            {tags.map((entry) => <option key={entry} value={entry}>{entry}</option>)}
-          </select>
-          <button className="btn ghost" onClick={() => { setQ(''); setAccount('All'); setType('All'); setMFilter('All'); setCategoryFilter('All'); setTagFilter('All'); }}>Clear</button>
         </div>
         <div className="toolbar">
           <select className="select" value="" onChange={(e) => { if (e.target.value) applySavedFilter(e.target.value); }} aria-label="Saved filters">
