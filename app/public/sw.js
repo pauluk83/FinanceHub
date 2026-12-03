@@ -27,7 +27,6 @@ self.addEventListener('activate', (event) => {
 function isCacheableAsset(url) {
   if (url.origin !== self.location.origin) return false;
   if (url.pathname.startsWith('/api/')) return false;
-  if (url.pathname.startsWith('/bank-callback')) return false;
   return true;
 }
 

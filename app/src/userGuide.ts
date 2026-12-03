@@ -484,16 +484,14 @@ export const USER_GUIDE: GuideEntry[] = [
     summary: 'Import a bank CSV or your own Starling feed: review every row, then append — nothing posts until you confirm.',
     steps: [
       'Choose a CSV and confirm the columns and account. On iPhone, open it from Files or send it from Mail or another app with Share → FinanceHub, and it lands in this same review grid.',
-      'On Windows or iPhone, you can instead save a Starling personal access token and fetch settled transactions from the lock cutoff through today. On a phone the token sits in the iOS Keychain, and the phone itself calls Starling. Settled rows arrive ticked and pending rows unticked, and the section shows Starling’s cleared, effective and pending balances for the selected account.',
-      'On Windows you can also connect other banks through Enable Banking: save the application ID and private key, link each account with the bank in your browser, then fetch booked transactions.',
+      'On Windows or iPhone, you can instead save a Starling personal access token and fetch settled transactions from the lock cutoff through today. On a phone the token sits in the iOS Keychain, and the phone itself calls Starling. Settled and pending rows arrive ticked, and the section shows Starling’s cleared, effective and pending balances for the selected account.',
       'Review duplicate warnings and rejected rows, and fix the file before continuing.',
       'Confirm to append the rows, then reconcile the account against its statement.',
     ],
     notes: [
       'Imports never post into locked months and never silently overwrite existing rows.',
       'File size and row limits are shown before an import starts.',
-      'The Starling feed is Starling’s own personal API, not Open Banking. Its token stays in the Windows encrypted store; pending items are excluded and you can forget or revoke the token. Rows dated up to today can be added even when the As-of date lags behind; adding one moves the As-of date forward, up to today.',
-      'The Open Banking feed uses Enable Banking, an authorised provider, and only returns accounts you link yourself. Consent and bank authentication happen in your browser; the key stays in the Windows encrypted store and nothing is posted until you review it.',
+      'The Starling feed is Starling’s own personal API, not Open Banking. Its token stays in the Windows encrypted store or the iOS Keychain, pending items are included and ticked, and you can forget or revoke the token. Rows dated up to today can be added even when the As-of date lags behind; adding one moves the As-of date forward, up to today.',
     ],
   },
   {

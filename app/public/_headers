@@ -15,8 +15,6 @@
 /index.html
   Cache-Control: no-cache, must-revalidate
 
-/bank-callback.html
-  Cache-Control: no-cache, must-revalidate
 
 /manifest.webmanifest
   Cache-Control: no-cache, must-revalidate

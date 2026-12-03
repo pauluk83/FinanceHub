@@ -9,19 +9,17 @@ schedule, DSAR procedure, breach runbook, processor register, risk acceptance re
 evidence checklist. The
 owner-side Supabase and mailbox actions are in `docs/OWNER_ACTIONS.md`. A desktop-only
 Starling personal feed was added for the owner on 17 November 2026; it is not Open Banking.
-A desktop-only Open Banking feed through **Enable Banking** (an authorised AISP) was added on
-the same day for the owner's own linked accounts only; public/third-party Open Banking
-remains behind the G1–G5 gate.
+An Open Banking feed through Enable Banking was added on the same day and then removed
+again; the app now links only Starling's own personal API, and public/third-party Open
+Banking remains behind the G1–G5 gate.
 
 ## Product facts that decide applicability
 
 - Personal budgeting and record-keeping app; one user per workspace.
-- Optional Windows-only **Open Banking feed through Enable Banking** (an AISP authorised by
-the Finnish FIN-FSA): the owner registers a free *restricted production* application, links
-their own accounts through the provider's consent flow, and FinanceHub reads account and
-transaction data with a signed RS256 JWT. The application ID and private key live only in
-the OS-encrypted local store. Restricted mode returns only accounts the owner linked;
-FinanceHub is the provider's client, is not itself an AISP, and does not offer bank linking
+- No Open Banking or AISP access: an Enable Banking feed was tried and removed because that
+provider covers the EEA rather than UK banks. The only bank connection is Starling's own
+personal API, read-only, for the owner's own account; FinanceHub is not an AISP and does
+not offer bank linking
 to other people.
 - No payment initiation, no card acquiring, no money transmission and no stored card numbers.
 - Optional Windows-only **Starling personal feed**: the owner's own Starling account is
@@ -45,7 +43,7 @@ to other people.
 | CCPA/CPRA | Not currently | No California-targeted business or thresholds | Reassess before US launch |
 | GLBA | No | Not a US financial institution | Reassess only if US financial services are offered |
 | PCI DSS | No | No card data and no payments | Keep it that way; if payments are added, use a tokenized processor (for example Stripe) to reduce scope |
-| PSD2 / Open Banking | Yes, personal only, via an authorised AISP | Account-information access through Enable Banking for the owner's own linked accounts; no payment initiation | Enable Banking is the AISP and runs consent and SCA; FinanceHub is its client and is restricted to linked accounts. Public use needs the provider contract, KYB and the G1–G5 gate |
+| PSD2 / Open Banking | No | Only Starling's own personal API for the owner's own account; no AISP access and no payment initiation | Do not claim Open Banking; adding a UK AISP connection needs the provider contract, KYB and the G1–G5 gate |
 | FCA authorisation | No own authorisation | FinanceHub does not provide account-information services itself; the provider is authorised | Use only through the AISP's restricted mode for the owner's own accounts; make no FCA-approved or bank-level-security claim. Public distribution needs counsel sign-off |
 | FinCEN MSB / state money transmitter licences | No | No money transmission | Reassess if account funding or payments are added |
 | KYC / AML | No | No customer funds and no transmission | Reassess with payments; do not add account funding without a compliance programme |
@@ -68,11 +66,10 @@ to other people.
 
 KYC/AML, transaction monitoring, direct FCA authorisation, PCI DSS controls and money
 transmission are not applicable to the current owner-only budgeting tool and were not
-added. Open Banking is used only through Enable Banking's restricted production mode for
-the owner's own linked accounts: the provider holds the AISP authorisation and runs the
-consent flow, while FinanceHub only reads the data the owner linked. Extending this to
-other people would require the provider contract, KYB, the G1–G5 gate and likely agent
-registration; a checkbox or a screen in the app would not satisfy those duties.
+added. No AISP/Open Banking connection is offered: the Enable Banking feed was removed, and
+the only bank link is Starling's personal API for the owner's own account. Offering Open
+Banking to other people would require a provider contract, KYB, the G1–G5 gate and likely
+agent registration; a checkbox or a screen in the app would not satisfy those duties.
 
 ## Before public or commercial launch
 

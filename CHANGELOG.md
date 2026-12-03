@@ -19,6 +19,8 @@ and the build time.
 - Open a prefilled Add transaction form from a financehub://add link
 - Focus the linked Add transaction form and bring the Starling feed to iPhone through the shell's local server
 - Show Starling balances and list pending rows in the import grid
+- Tick pending Starling rows by default and remove the Enable Banking section
+- Tick pending Starling rows by default and remove the Enable Banking section
 
 ## [2026.12.2] — 2 December 2026
 

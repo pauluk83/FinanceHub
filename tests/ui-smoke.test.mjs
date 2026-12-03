@@ -774,8 +774,8 @@ test('the hosted import screen offers CSV only, with no bank linking', async () 
   const ds = dataset();
   const html = render(ImportView, props(ds));
 
-  // The Starling and Enable Banking feeds need the Electron bridge, so the
-  // hosted build must not advertise them at all.
+  // The Starling feed needs the Electron bridge on Windows and the shell on
+  // iPhone, so the hosted build must not advertise a bank feed at all.
   assert.match(html, /Bank CSV import/);
   assert.doesNotMatch(html, /Starling/);
   assert.doesNotMatch(html, /Open Banking/);

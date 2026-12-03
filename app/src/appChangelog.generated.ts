@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.3",
-  "buildId": "0fd463cb26d3",
+  "buildId": "8662c8c2503f",
   "builtAt": "2026-12-03",
   "releases": [
     {
@@ -25,7 +25,9 @@ export const APP_CHANGELOG: AppChangelog = {
             "Send a bank CSV from Files or Mail into the iPhone import flow, add Home Screen quick actions, and say when an account restore cannot trace its rows",
             "Open a prefilled Add transaction form from a financehub://add link",
             "Focus the linked Add transaction form and bring the Starling feed to iPhone through the shell's local server",
-            "Show Starling balances and list pending rows in the import grid"
+            "Show Starling balances and list pending rows in the import grid",
+            "Tick pending Starling rows by default and remove the Enable Banking section",
+            "Tick pending Starling rows by default and remove the Enable Banking section"
           ]
         }
       ]

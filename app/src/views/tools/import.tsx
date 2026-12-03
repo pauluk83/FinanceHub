@@ -17,7 +17,6 @@ import { normaliseTags } from '../../../../core/categories';
 import { ruleFieldText, suggestForTransaction } from '../../../../core/importRules';
 import type { StageCandidate, StageRow } from './staging';
 import { StarlingFeedSection } from './starlingFeed';
-import { OpenBankingSection } from './openBanking';
 import { onIncomingImport, takeIncomingImport } from '../../incomingImport';
 
 /** One parser for the built-in path and the column-mapping wizard. */
@@ -54,9 +53,9 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
       return {
         ...candidate,
         duplicateWith: flags[index],
-        // A pending bank row is shown but not ticked: it can still change before
-        // it settles, and the settled copy would then be a second row.
-        add: flags[index] === null && !candidate.outOfWindow && !candidate.pending,
+        // Pending bank rows are ticked like settled ones: a fetch adds them. Untick
+        // any you expect to change before they settle.
+        add: flags[index] === null && !candidate.outOfWindow,
         category: suggestion.category || undefined,
         tags: suggestion.tags.length > 0 ? suggestion.tags : undefined,
         targetAccount: suggestion.targetAccount,
@@ -273,7 +272,7 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         </div>
         {staging.some((row) => row.pending) && (
           <div style={{ padding: '0 16px' }}>
-            <div className="notice info">Pending bank rows are listed unticked: the amount or date can still change before they settle.</div>
+            <div className="notice info">Pending bank rows are ticked like settled ones. Untick any you expect to change — a pending amount or date can still move before it settles.</div>
           </div>
         )}
         {error && <div style={{ padding: 14 }}><div className="notice danger">{error}</div></div>}
@@ -470,12 +469,6 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         clearImportError={() => setError('')}
       />
 
-      <OpenBankingSection
-        ds={ds}
-        notify={notify}
-        stageCandidates={stageCandidates}
-        clearImportError={() => setError('')}
-      />
     </>
   );
 }
