@@ -7,12 +7,14 @@ enum LoadState: Equatable {
 }
 
 struct RootView: View {
+    @StateObject private var lock = AppLockModel()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var loadState: LoadState = .loading
     @State private var attempt = UUID()
 
     var body: some View {
         ZStack {
-            FinanceWebView(url: AppConfig.webAppURL, loadState: $loadState)
+            FinanceWebView(url: AppConfig.webAppURL, loadState: $loadState, lock: lock)
                 .id(attempt)
                 .ignoresSafeArea(edges: .bottom)
 
@@ -27,9 +29,89 @@ struct RootView: View {
             case .ready:
                 EmptyView()
             }
+
+            if lock.locked {
+                LockScreen(lock: lock)
+                    .transition(.opacity)
+            }
         }
         .background(Color(red: 0.04, green: 0.05, blue: 0.07))
         .preferredColorScheme(.dark)
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background: lock.didEnterBackground()
+            case .active: lock.didBecomeActive()
+            default: break
+            }
+        }
+    }
+}
+
+private struct LockScreen: View {
+    @ObservedObject var lock: AppLockModel
+
+    private var actionLabel: String {
+        switch lock.biometry {
+        case "face": return "Unlock with Face ID"
+        case "touch": return "Unlock with Touch ID"
+        default: return "Unlock with Passcode"
+        }
+    }
+
+    private var mark: String {
+        lock.biometry == "face" ? "faceid" : "lock.fill"
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: mark)
+                .font(.system(size: 42, weight: .light))
+                .foregroundStyle(.white.opacity(0.9))
+            Text("FinanceHub is locked")
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white)
+            Text("Unlock to open the budget, the credential vault and the AI section.")
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.white.opacity(0.6))
+                .padding(.horizontal, 40)
+
+            if let error = lock.error {
+                Text(error)
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
+                    .padding(.horizontal, 32)
+            }
+
+            Button(action: lock.unlock) {
+                HStack(spacing: 8) {
+                    if lock.busy {
+                        ProgressView().tint(.black)
+                    } else {
+                        Image(systemName: mark)
+                    }
+                    Text(lock.busy ? "Waiting for authentication…" : actionLabel)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.teal)
+            .disabled(lock.busy)
+            .padding(.horizontal, 32)
+            .padding(.top, 4)
+
+            if lock.hasSavedPassphrase {
+                Text("The credential vault unlocks with the same check.")
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.45))
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea())
+        .onAppear { lock.unlock() }
     }
 }
 

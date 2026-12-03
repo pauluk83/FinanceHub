@@ -7,14 +7,25 @@ import WebKit
 struct FinanceWebView: UIViewRepresentable {
     let url: URL
     @Binding var loadState: LoadState
+    let lock: AppLockModel
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(loadState: $loadState, homeURL: url)
+        Coordinator(loadState: $loadState, homeURL: url, lock: lock)
     }
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
+
+        let bridge = context.coordinator.bridge
+        configuration.userContentController.add(bridge, name: ShellBridge.handlerName)
+        configuration.userContentController.addUserScript(
+            WKUserScript(
+                source: ShellBridge.bootstrapScript,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+        )
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
@@ -30,6 +41,7 @@ struct FinanceWebView: UIViewRepresentable {
         webView.scrollView.refreshControl = refresh
 
         context.coordinator.webView = webView
+        bridge.attach(webView)
         webView.load(URLRequest(url: url))
         return webView
     }
@@ -39,11 +51,13 @@ struct FinanceWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         private let loadState: Binding<LoadState>
         private let homeURL: URL
+        let bridge: ShellBridge
         weak var webView: WKWebView?
 
-        init(loadState: Binding<LoadState>, homeURL: URL) {
+        init(loadState: Binding<LoadState>, homeURL: URL, lock: AppLockModel) {
             self.loadState = loadState
             self.homeURL = homeURL
+            self.bridge = ShellBridge(lock: lock)
         }
 
         @objc func pullToRefresh() {

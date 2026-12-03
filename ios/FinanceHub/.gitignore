@@ -3,3 +3,6 @@
 xtool/
 DerivedData/
 *.xcuserstate
+
+# xtool build-server output
+.bsp/

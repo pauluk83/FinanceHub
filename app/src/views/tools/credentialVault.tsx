@@ -5,6 +5,7 @@ import {
   createVault, legacySecrets, rotateVault, sealVault, stripLegacySecrets, unlockVault,
   VAULT_MAX_HINT, VAULT_MIN_PASSPHRASE, type VaultField, type VaultSecrets,
 } from '../../vault';
+import { forgetNativeVaultPassphrase, isNativeShell, saveNativeVaultPassphrase } from '../../nativeShell';
 
 const VAULT_PROVIDERS: { key: string; label: string; fields: { key: VaultField; label: string }[] }[] = [
   { key: 'rent', label: 'Rent', fields: [{ key: 'username', label: 'Username' }, { key: 'password', label: 'Password' }, { key: 'chargeLetterPassword', label: 'Charge letter password' }] },
@@ -57,6 +58,8 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
       const created = await createVault(passphrase, initial, hint);
       setVault(created.vault);
       setVaultSession(created.session);
+      // iPhone: keep the passphrase behind Face ID so the vault reopens with the app.
+      if (isNativeShell()) void saveNativeVaultPassphrase(passphrase);
       setDraft(initial);
       if (Object.keys(initial).length) update((dataset) => stripLegacySecrets(dataset));
       setPassphrase('');
@@ -77,6 +80,7 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
     try {
       const session = await unlockVault(vault, passphrase);
       setVaultSession(session);
+      if (isNativeShell()) void saveNativeVaultPassphrase(passphrase);
       setDraft(session.secrets);
       setPassphrase('');
       notify('Credential vault unlocked');
@@ -119,6 +123,7 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
       const rotated = await rotateVault(vaultSession, newPassphrase, draft, newHint);
       setVault(rotated.vault);
       setVaultSession(rotated.session);
+      if (isNativeShell()) void saveNativeVaultPassphrase(newPassphrase);
       setDraft(rotated.session.secrets);
       setNewPassphrase('');
       setNewConfirmation('');
@@ -145,6 +150,7 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
     if (!confirm('Delete the encrypted credential vault? The saved provider logins cannot be recovered without the passphrase.')) return;
     setVault(null);
     setVaultSession(null);
+    if (isNativeShell()) void forgetNativeVaultPassphrase();
     setDraft({});
     setPassphrase('');
     setConfirmation('');

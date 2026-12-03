@@ -76,12 +76,14 @@ import { FirstRunTour } from './tour';
 import { t } from './i18n';
 import { useLocale } from './useLocale';
 import type { EncryptedVault, UnlockedVault } from './vault';
+import { unlockVault } from './vault';
 import { readAppLock, writeAppLock } from './appLockStore';
 import { shouldAutoLock, type AppLockConfig } from './appLock';
 import { changedBudgetSections } from './budgetChangelog';
 import { appendAudit, diffRecords } from '../../core/audit';
 import { buildBudgetNotifications, unreadBudgetNotifications } from '../../core/notifications';
 import { AppLockScreen } from './views/appLock';
+import { isNativeShell, onNativeLockChange, readNativeVaultPassphrase } from './nativeShell';
 
 const PHONE_TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: '◫' },
@@ -340,6 +342,41 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   const deviceOnly = !demo && user.local;
   const [appLock, setAppLockState] = useState<AppLockConfig | null>(() => (deviceOnly ? readAppLock() : null));
   const [appLocked, setAppLocked] = useState(() => deviceOnly && Boolean(readAppLock()));
+
+  // iPhone shell: Face ID (or the device passcode) has already been answered
+  // before the web view is visible, and the Keychain holds the vault passphrase.
+  // So the vault reopens with the app, instead of asking for the passphrase.
+  const shellVaultUnlock = isNativeShell();
+  const [shellUnlockTick, setShellUnlockTick] = useState(0);
+  const vaultCiphertext = state.vault?.ciphertext ?? null;
+  useEffect(() => {
+    const vault = state.vault;
+    if (!shellVaultUnlock || vaultSession || !vault) return;
+    let live = true;
+    void readNativeVaultPassphrase().then(async (passphrase) => {
+      if (!live || !passphrase) return;
+      try {
+        const session = await unlockVault(vault, passphrase);
+        if (live) setVaultSession(session);
+      } catch {
+        // Re-encrypted with a passphrase this Keychain entry does not hold.
+      }
+    });
+    return () => { live = false; };
+  }, [shellVaultUnlock, vaultSession, vaultCiphertext, shellUnlockTick]);
+
+  // A locked shell must not leave a decrypted vault in memory behind it, and an
+  // unlock must reopen the vault without waiting for a reload.
+  useEffect(() => onNativeLockChange((lockedNow) => {
+    if (!lockedNow) {
+      setShellUnlockTick((tick) => tick + 1);
+      return;
+    }
+    setVaultSession(null);
+    setPalette(false);
+    setNavTip(null);
+    setFeedbackTab(null);
+  }), []);
   const phoneShell = usePhoneShell();
   const blocked = loaded.status === 'blocked';
   const stateRef = useRef(state);

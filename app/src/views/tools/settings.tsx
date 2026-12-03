@@ -13,6 +13,8 @@ import { MenuLayoutSection } from '../menuLayout';
 import { AiSettings } from '../aiSettings';
 import { AccountSecuritySection } from '../accountSecurity';
 import { AppLockSection } from '../appLock';
+import { NativeLockSection } from '../nativeLock';
+import { isNativeShell } from '../../nativeShell';
 import { EncryptedBackupSection } from '../backup';
 import { YearRolloverSection } from './yearRollover';
 import { UpdateCheckSection } from './updateCheck';
@@ -156,6 +158,7 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
 
       <AccountSecuritySection isLocal={isLocal} notify={notify} signOut={signOut} userEmail={userEmail} />
 
+      {isNativeShell() && <NativeLockSection notify={notify} />}
       <AppLockSection config={appLock} onChange={setAppLock} workspace={workspace} notify={notify} />
 
       <Section

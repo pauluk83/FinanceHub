@@ -89,8 +89,41 @@ reinstall is just `xtool dev run` — no USBIPD, no re-attach. Because that unit
 it keeps the distribution running; stop it (`sudo systemctl disable --now usbmuxd-relay`)
 and `wsl --shutdown` when you want WSL released.
 
+## The Face ID lock and the vault
+
+The shell locks the whole app — the budget, the credential vault and the AI section — before
+the web view is ever visible. It uses `LocalAuthentication` with
+`.deviceOwnerAuthentication`, so Face ID is the usual prompt, Touch ID is used where the phone
+has it, and the device passcode is the fallback. The lock is on by default on a phone with a
+passcode, engages the moment the app goes to the background, and also locks after an idle
+period (five minutes unless changed in Settings → App lock).
+
+Two consequences worth knowing:
+
+- The lock is the shell's, not the web PIN. The web PIN stays device-workspace-only, so it is
+  not offered in an account workspace; the Face ID lock works in every workspace.
+- The vault passphrase lives in the **Keychain** at service `uk.financehub.app.vault`, with
+  `WhenUnlockedThisDeviceOnly` and a `.userPresence` access control. Reading it needs the same
+  Face ID/passcode check as opening the app, and it is held in memory only while unlocked.
+  It is never written to the budget, sync, a backup or web storage.
+
+On a successful vault unlock (and on create or passphrase change) the web app hands the
+passphrase to the shell, which stores it; the next launch reads it back after authentication and
+reopens the vault with no second prompt. Settings → App lock has the toggles, the idle time,
+**Lock now** and **Forget the saved vault passphrase**. `NSFaceIDUsageDescription` in
+`Info.plist` must stay in place or the Face ID prompt is refused.
+
+The bridge is small and one-directional in shape: the shell injects
+`window.financehubShell.call(type, payload)` at document start (`ShellBridge.bootstrapScript`),
+replies as `{ ok, … }` or `{ ok: false, error }`, and pushes `financehub:native-locked` /
+`financehub:native-unlocked` events. The web side is `app/src/nativeShell.ts`; it is inert
+anywhere the object is absent, which is every target except this app.
+
+`xtool dev build` compiles the shell without a device. The web half only reaches the phone
+once the hosted bundle is deployed, so a lock change is a normal web release plus a reinstall.
+
 ## Changing the app
 
 The web app is the product: edits under `app/` reach the phone as soon as the hosted
 bundle is deployed. The Swift files here only need touching for native behaviour — the
-shell, the offline screen, or opening a link outside the web view.
+shell, the app lock, the offline screen, or opening a link outside the web view.

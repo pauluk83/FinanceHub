@@ -1,0 +1,123 @@
+/**
+ * The iPhone shell (ios/FinanceHub) injects `window.financehubShell` before the
+ * app boots. Everything here is inert in a browser, on Windows and on the
+ * hosted site opened in Safari, where that object does not exist.
+ *
+ * The shell owns the lock: it covers the whole web view, authenticates with Face
+ * ID, Touch ID or the iPhone passcode, and keeps the credential-vault passphrase
+ * in the Keychain behind the same check. The web app only asks for that
+ * passphrase after the shell reports itself unlocked, so the vault opens without
+ * a second passphrase prompt.
+ */
+
+export type NativeBiometry = 'face' | 'touch' | 'passcode' | 'none';
+
+export interface NativeShellStatus {
+  enabled: boolean;
+  locked: boolean;
+  biometry: NativeBiometry;
+  passphraseStored: boolean;
+  idleMinutes: number;
+}
+
+interface ShellCallPayload {
+  [key: string]: unknown;
+}
+
+interface ShellApi {
+  call?: (type: string, payload?: ShellCallPayload, timeoutMs?: number) => Promise<Record<string, unknown>>;
+}
+
+function shellApi(): ShellApi | null {
+  const root = globalThis as { financehubShell?: ShellApi };
+  const shell = root.financehubShell;
+  return shell && typeof shell.call === 'function' ? shell : null;
+}
+
+export function isNativeShell(): boolean {
+  return shellApi() !== null;
+}
+
+export function normalizeBiometry(value: unknown): NativeBiometry {
+  return value === 'face' || value === 'touch' || value === 'passcode' ? value : 'none';
+}
+
+/** Damaged or missing shell replies fall back to a lock that is off. */
+export function normalizeShellStatus(value: unknown): NativeShellStatus {
+  const record = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const idle = Number(record.idleMinutes);
+  return {
+    enabled: record.enabled === true,
+    locked: record.locked === true,
+    biometry: normalizeBiometry(record.biometry),
+    passphraseStored: record.passphraseStored === true,
+    idleMinutes: Number.isFinite(idle) && idle >= 1 ? Math.floor(idle) : 5,
+  };
+}
+
+export function lockLabel(biometry: NativeBiometry): string {
+  if (biometry === 'face') return 'Face ID';
+  if (biometry === 'touch') return 'Touch ID';
+  if (biometry === 'passcode') return 'iPhone passcode';
+  return 'Device lock';
+}
+
+async function call(type: string, payload: ShellCallPayload = {}, timeoutMs?: number): Promise<Record<string, unknown> | null> {
+  const shell = shellApi();
+  if (!shell?.call) return null;
+  try {
+    return await shell.call(type, payload, timeoutMs);
+  } catch {
+    return null;
+  }
+}
+
+export async function readNativeLockStatus(): Promise<NativeShellStatus | null> {
+  const reply = await call('status');
+  return reply ? normalizeShellStatus(reply) : null;
+}
+
+/** False when the phone has no passcode, so the lock cannot be turned on. */
+export async function setNativeLockEnabled(enabled: boolean): Promise<NativeShellStatus | null> {
+  const reply = await call('setLockEnabled', { enabled });
+  return reply ? normalizeShellStatus(reply) : null;
+}
+
+export async function setNativeIdleMinutes(minutes: number): Promise<number | null> {
+  const reply = await call('setIdleMinutes', { minutes });
+  const value = reply?.idleMinutes;
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** The Keychain passphrase, released only while the shell is unlocked. */
+export async function readNativeVaultPassphrase(): Promise<string | null> {
+  const reply = await call('readPassphrase');
+  const passphrase = reply?.passphrase;
+  return typeof passphrase === 'string' && passphrase ? passphrase : null;
+}
+
+export async function saveNativeVaultPassphrase(passphrase: string): Promise<boolean> {
+  const reply = await call('savePassphrase', { passphrase });
+  return reply?.stored === true;
+}
+
+export async function forgetNativeVaultPassphrase(): Promise<void> {
+  await call('forgetPassphrase');
+}
+
+export async function lockNativeShell(): Promise<void> {
+  await call('lock');
+}
+
+/** Fires with `true` when the shell locks, `false` when it opens. */
+export function onNativeLockChange(handler: (locked: boolean) => void): () => void {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};
+  const onLocked = () => handler(true);
+  const onUnlocked = () => handler(false);
+  window.addEventListener('financehub:native-locked', onLocked);
+  window.addEventListener('financehub:native-unlocked', onUnlocked);
+  return () => {
+    window.removeEventListener('financehub:native-locked', onLocked);
+    window.removeEventListener('financehub:native-unlocked', onUnlocked);
+  };
+}
