@@ -25,6 +25,7 @@ and the build time.
 - Open the transaction log on the current month and follow the calendar
 - Keep edits saved while sync starts and stop the startup pull replacing them
 - Remove the account target card from the dashboard
+- Keep the iPhone shell's Settings version in step with the app it bundles
 
 ## [2026.12.2] — 2 December 2026
 

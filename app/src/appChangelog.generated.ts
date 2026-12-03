@@ -31,7 +31,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Remove the saved filter controls from the transaction log",
             "Open the transaction log on the current month and follow the calendar",
             "Keep edits saved while sync starts and stop the startup pull replacing them",
-            "Remove the account target card from the dashboard"
+            "Remove the account target card from the dashboard",
+            "Keep the iPhone shell's Settings version in step with the app it bundles"
           ]
         }
       ]
