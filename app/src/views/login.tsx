@@ -9,7 +9,7 @@ import {
   signInWithProvider,
   type AuthProvider,
 } from '../auth';
-import { HOSTED_WEB } from '../runtime';
+import { BUNDLED_APP, HOSTED_WEB } from '../runtime';
 import { APP_VERSION } from '../version';
 import { APP_CHANGELOG } from '../appChangelog.generated';
 import { GITHUB_REPO_URL } from '../installer';
@@ -425,7 +425,15 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
         </div>
       )}
 
-      {mode !== 'reset' && (
+      {mode !== 'reset' && BUNDLED_APP && (
+        <div className="auth-alert auth-notice" role="status">
+          This app runs from its own copy of FinanceHub, so Google and passkey sign-in — which need the
+          website — are not offered here. Sign in with the email address and password for your FinanceHub
+          account.
+        </div>
+      )}
+
+      {mode !== 'reset' && !BUNDLED_APP && (
         <>
           <div className="auth-socials">
             <button type="button" className="auth-social" onClick={() => void handleSocial('google')} disabled={disabled}>

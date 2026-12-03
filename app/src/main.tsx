@@ -4,7 +4,7 @@ import App from './App';
 import { AppUpdatePrompt } from './views/appUpdate';
 import { hydrateBrowserStore } from './store';
 import { hydrateIdbCache } from './idbStore';
-import { HOSTED_WEB, STORE_BUILD } from './runtime';
+import { BUNDLED_APP, HOSTED_WEB, STORE_BUILD } from './runtime';
 import { recordCrash } from './crashJournal';
 import './theme.css';
 
@@ -82,11 +82,27 @@ async function start() {
   );
 }
 
+// The iPhone app serves its own copy of this build from 127.0.0.1. A service
+// worker or an HTTP cache left behind by an earlier build could answer with the
+// old bundle, so the bundled app registers nothing and clears both on boot.
+if (BUNDLED_APP) {
+  if ('serviceWorker' in navigator) {
+    void navigator.serviceWorker.getRegistrations()
+      .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
+      .catch(() => {});
+  }
+  if ('caches' in window) {
+    void caches.keys()
+      .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+      .catch(() => {});
+  }
+}
+
 // The service worker is for the hosted PWA only. Electron and the local
 // Wrangler preview (http://localhost) keep the normal network path.
-const pwaOrigin = window.location.protocol === 'https:'
+const pwaOrigin = !BUNDLED_APP && (window.location.protocol === 'https:'
   || window.location.hostname === 'localhost'
-  || window.location.hostname === '127.0.0.1';
+  || window.location.hostname === '127.0.0.1');
 if (import.meta.env.PROD && pwaOrigin && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register('/sw.js').catch(() => {

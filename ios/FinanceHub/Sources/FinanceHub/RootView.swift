@@ -56,6 +56,8 @@ struct RootView: View {
     /// to the hosted bundle so the app is still usable rather than blank.
     private func startBundledApp() {
         guard webURL == nil, server == nil else { return }
+        // A previous install may have cached the old bundle in WebKit's store.
+        URLCache.shared.removeAllCachedResponses()
         server = LocalWebServer.start { result in
             switch result {
             case .success(let url):

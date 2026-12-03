@@ -146,10 +146,14 @@ What follows from that:
 - The copied build is gitignored (about 1.3 MiB). A fresh checkout needs
   `npm run bundle:ios` before `xtool dev build`; without it the app falls back to the
   hosted URL rather than showing a blank screen.
-- Email and password sign-in works unchanged. Passkeys are bound to the hosted domain, so
-  they cannot verify from `127.0.0.1`, and a social sign-in returns to the local origin —
-  add `http://127.0.0.1:51873/` to Supabase → Authentication → URL Configuration before
-  relying on it.
+- Sign-in is email and password only. Passkeys and social sign-in are bound to the hosted
+  domain, so the login screen hides them in the app and says why instead of offering a
+  button that cannot work. (Pointing Supabase at `http://127.0.0.1:51873/` would not fix
+  passkeys, which are tied to the domain's associated apps.)
+- The app never keeps an old build: it registers no service worker, unregisters any it
+  finds and clears the Cache API on boot, the loopback server answers `no-store`, and the
+  web view loads with `reloadIgnoringLocalCacheData` after clearing `URLCache`. Push
+  notifications are therefore hosted-site only.
 - Storage is per origin. A workspace that only ever lived in the old phone shell (the
   hosted origin) does not appear in the bundled app; sign in and let cloud sync bring the
   budget back.

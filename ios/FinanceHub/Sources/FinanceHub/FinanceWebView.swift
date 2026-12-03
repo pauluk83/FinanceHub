@@ -56,7 +56,9 @@ struct FinanceWebView: UIViewRepresentable {
 
         context.coordinator.webView = webView
         bridge.attach(webView)
-        webView.load(URLRequest(url: url))
+        // Ignore anything WebKit cached earlier: a new bundle must load, not the
+        // copy from a previous install of the app.
+        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60))
         return webView
     }
 

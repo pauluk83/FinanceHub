@@ -170,7 +170,9 @@ final class LocalWebServer {
         var header = "HTTP/1.1 \(status)\r\n"
         header += "Content-Type: \(type)\r\n"
         header += "Content-Length: \(body.count)\r\n"
-        header += "Cache-Control: no-cache\r\n"
+        // The app must never render a previous bundled build from a cache.
+        header += "Cache-Control: no-store, no-cache, must-revalidate\r\n"
+        header += "Pragma: no-cache\r\n"
         header += "Connection: close\r\n\r\n"
         var payload = Data(header.utf8)
         if !headOnly { payload.append(body) }
