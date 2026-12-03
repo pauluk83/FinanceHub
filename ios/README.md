@@ -128,8 +128,35 @@ anywhere the object is absent, which is every target except this app.
 `xtool dev build` compiles the shell without a device. The web half only reaches the phone
 once the hosted bundle is deployed, so a lock change is a normal web release plus a reinstall.
 
+## The app carries its own copy of the web build
+
+`npm run bundle:ios` builds the hosted bundle and copies it to
+`Sources/FinanceHub/Resources/web`, which SwiftPM packs into the app. The shell serves that
+copy from a loopback server (`LocalWebServer.swift`) at `http://127.0.0.1:51873/`, so
+FinanceHub opens with no network and never loads `financehub-uk.pages.dev`.
+
+Loopback HTTP is used rather than `file://` or a custom URL scheme because WKWebView only
+treats those as secure contexts over http(s), and the vault, the sealed AI key, IndexedDB
+and the service worker all need one. The port is fixed so the origin is stable between
+launches; if something else holds it the server falls back to an arbitrary port instead of
+failing to open.
+
+What follows from that:
+
+- The copied build is gitignored (about 1.3 MiB). A fresh checkout needs
+  `npm run bundle:ios` before `xtool dev build`; without it the app falls back to the
+  hosted URL rather than showing a blank screen.
+- Email and password sign-in works unchanged. Passkeys are bound to the hosted domain, so
+  they cannot verify from `127.0.0.1`, and a social sign-in returns to the local origin —
+  add `http://127.0.0.1:51873/` to Supabase → Authentication → URL Configuration before
+  relying on it.
+- Storage is per origin. A workspace that only ever lived in the old phone shell (the
+  hosted origin) does not appear in the bundled app; sign in and let cloud sync bring the
+  budget back.
+
 ## Changing the app
 
-The web app is the product: edits under `app/` reach the phone as soon as the hosted
-bundle is deployed. The Swift files here only need touching for native behaviour — the
-shell, the app lock, the offline screen, or opening a link outside the web view.
+The web app is the product: edits under `app/` reach the phone after `npm run bundle:ios`
+and a rebuild, since the app serves its own copy. The Swift files here only need touching
+for native behaviour — the shell, the app lock, the local server, the offline screen, or
+opening a link outside the web view.

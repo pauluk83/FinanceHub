@@ -17,6 +17,11 @@ let package = Package(
     targets: [
         .target(
             name: "FinanceHub",
+            // The copied web build (`npm run bundle:ios`). It is gitignored, so a
+            // fresh checkout needs the command before the app can be built.
+            resources: [
+                .copy("Resources/web"),
+            ],
             swiftSettings: [
                 // The UIKit delegates below are only ever called on the main thread,
                 // but Swift 6's default strict concurrency makes that unverifiable.

@@ -9,25 +9,29 @@ enum LoadState: Equatable {
 struct RootView: View {
     @StateObject private var lock = AppLockModel()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var webURL: URL?
+    @State private var server: LocalWebServer?
     @State private var loadState: LoadState = .loading
     @State private var attempt = UUID()
 
     var body: some View {
         ZStack {
-            FinanceWebView(url: AppConfig.webAppURL, loadState: $loadState, lock: lock)
-                .id(attempt)
-                .ignoresSafeArea(edges: .bottom)
+            if let webURL {
+                FinanceWebView(url: webURL, loadState: $loadState, lock: lock)
+                    .id(attempt)
+                    .ignoresSafeArea(edges: .bottom)
+            } else {
+                LoadingView()
+            }
 
             switch loadState {
-            case .loading:
-                LoadingView()
+            case .loading, .ready:
+                EmptyView()
             case .failed(let message):
                 OfflineView(message: message) {
                     loadState = .loading
                     attempt = UUID()
                 }
-            case .ready:
-                EmptyView()
             }
 
             if lock.locked {
@@ -37,11 +41,28 @@ struct RootView: View {
         }
         .background(Color(red: 0.04, green: 0.05, blue: 0.07))
         .preferredColorScheme(.dark)
+        .task { startBundledApp() }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background: lock.didEnterBackground()
             case .active: lock.didBecomeActive()
             default: break
+            }
+        }
+    }
+
+    /// The app ships its own copy of the web build and serves it from the phone.
+    /// If that copy is missing (a checkout without `npm run bundle:ios`), fall back
+    /// to the hosted bundle so the app is still usable rather than blank.
+    private func startBundledApp() {
+        guard webURL == nil, server == nil else { return }
+        server = LocalWebServer.start { result in
+            switch result {
+            case .success(let url):
+                webURL = url
+            case .failure(let error):
+                print("FinanceHub: bundled web build unavailable — \(error.localizedDescription)")
+                webURL = AppConfig.hostedURL
             }
         }
     }

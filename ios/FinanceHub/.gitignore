@@ -6,3 +6,6 @@ DerivedData/
 
 # xtool build-server output
 .bsp/
+
+# copied by npm run bundle:ios
+Sources/FinanceHub/Resources/web/
