@@ -581,17 +581,30 @@ test('settings keeps only its own controls, not record or sign-in editors', asyn
 test('deleted transactions are restored from Settings, not the transaction log', async () => {
   const { SettingsView } = await server.ssrLoadModule('/src/views/tools/index.ts');
   const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
-  const audit = [{
-    id: 'audit_deleted_1', at: '2026-11-30T09:00:00.000Z', section: 'transactions', action: 'delete', key: '99',
-    label: '2026-11-29 · Current · Expense £12.34 · Coffee', after: null,
-    before: { row: 99, date: '2026-11-29', account: 'Current', type: 'Expense', amountPence: 1_234, comments: 'Coffee' },
-  }];
+  const audit = [
+    {
+      id: 'audit_deleted_tx', at: '2026-11-30T09:00:00.000Z', section: 'transactions', action: 'delete', key: '99',
+      label: '2026-11-29 · Current · Expense £12.34 · Coffee', after: null,
+      before: { row: 99, date: '2026-11-29', account: 'Current', type: 'Expense', amountPence: 1_234, comments: 'Coffee' },
+    },
+    { id: 'audit_deleted_account', at: '2026-11-30T09:00:00.000Z', section: 'accounts', action: 'delete', key: 'Zeta account', label: 'Zeta account', after: null, before: { name: 'Zeta account' } },
+    { id: 'audit_deleted_person', at: '2026-11-30T09:00:00.000Z', section: 'people', action: 'delete', key: 'Zoe', label: 'Zoe Person', after: null, before: { shortName: 'Zoe' } },
+    { id: 'audit_deleted_card', at: '2026-11-30T09:00:00.000Z', section: 'cards', action: 'delete', key: 'Zeta card', label: 'Zeta card', after: null, before: { name: 'Zeta card' } },
+    { id: 'audit_deleted_bill', at: '2026-11-30T09:00:00.000Z', section: 'bills', action: 'delete', key: 'Zeta bill', label: 'Zeta bill', after: null, before: { name: 'Zeta bill' } },
+    { id: 'audit_restored', at: '2026-11-30T08:00:00.000Z', section: 'cards', action: 'delete', key: 'Gone card', label: 'Gone card', after: null, restoredAt: '2026-11-30T09:30:00.000Z', before: { name: 'Gone card' } },
+  ];
   const ds = dataset({ dataset: { audit } });
   const html = render(SettingsView, props(ds, { engine: buildEngine(ds) }));
 
   assert.match(html, /Deleted items/);
-  assert.match(html, /1 deleted transaction can be restored/);
-  assert.match(html, /Coffee/);
+  assert.match(html, /5 deleted records can be restored/, 'an already restored entry is not offered again');
+  for (const label of ['Coffee', 'Zeta account', 'Zoe Person', 'Zeta card', 'Zeta bill']) {
+    assert.match(html, new RegExp(label), `${label} is listed`);
+  }
+  assert.doesNotMatch(html, /Gone card/);
+  for (const kind of ['Transaction', 'Account', 'Person', 'Card', 'Bill']) {
+    assert.match(html, new RegExp(`badge neutral[^>]*>${kind}<`), `${kind} deletes carry their section badge`);
+  }
   assert.match(html, />Restore</);
 });
 

@@ -477,7 +477,9 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
     update((d) => { d.transactions = d.transactions.filter((x) => !drop.has(x.row)); });
     if (editing !== null && drop.has(editing)) { setEditing(null); setAdding(false); }
     if (historyRow !== null && drop.has(historyRow)) setHistoryRow(null);
-    notify(partner ? 'Transfer deleted — both legs removed' : 'Transaction deleted');
+    notify(partner
+      ? 'Transfer deleted — both legs removed. Restore both in Settings → Data → Deleted items.'
+      : 'Transaction deleted. Restore it in Settings → Data → Deleted items.');
   };
 
   const revertEntry = (entry: AuditEntry) => {
@@ -790,7 +792,7 @@ export function Accounts({ ds, engine, year, month, update, notify }: ViewProps)
       d.accounts = d.accounts.filter((a) => a.name !== name);
       if (isPrimary) d.settings.primaryAccount = destination;
     });
-    notify(`${name} removed${used ? ` — ledger moved to ${destination}` : ''}`);
+    notify(`${name} removed${used ? ` — ledger moved to ${destination}` : ''}. Restore it in Settings → Data → Deleted items.`);
   };
   return (
     <>
@@ -875,6 +877,7 @@ export function Cards({ ds, engine, year, month, update, notify }: ViewProps) {
     if (used > 0) return notify(`${name} has ${used} transactions — deactivate instead`);
     if (!confirm(`Remove ${name}?`)) return;
     update((d) => { d.cards = d.cards.filter((c) => c.name !== name); });
+    notify(`${name} removed. Restore it in Settings → Data → Deleted items.`);
   };
   return (
     <>
@@ -946,7 +949,7 @@ export function People({ ds, engine, year, month, update, notify, userId, worksp
     if (used > 0 && !confirm(`${name} has ${used} ledger rows. Removing the person leaves those rows in the transaction log but they will no longer count towards anyone. Remove ${name}?`)) return;
     update((d) => { d.people = d.people.filter((p) => p.shortName !== name); });
     deletePortalsForPerson(userId, name);
-    notify(`${name} removed${used ? ` — ${used} ledger rows kept` : ''}`);
+    notify(`${name} removed${used ? ` — ${used} ledger rows kept` : ''}. Restore it in Settings → Data → Deleted items.`);
   };
   return (
     <>
@@ -1127,7 +1130,7 @@ export function Bills({ ds, engine, year, month, update, notify, go }: ViewProps
       d.billChanges = d.billChanges.filter((change) => change.bill !== name);
     });
     setChange((current) => (current.bill === name ? { ...current, bill: '' } : current));
-    notify(`${name} deleted`);
+    notify(`${name} deleted. Restore it in Settings → Data → Deleted items.`);
   };
   const planAmount = (bill: typeof ds.bills[number]) => yearChange(bill.name)?.amountOverridePence ?? engine.billAmount(bill, year, 1);
   const planDueDay = (bill: typeof ds.bills[number]) => yearChange(bill.name)?.dueDayOverride ?? bill.dueDay;

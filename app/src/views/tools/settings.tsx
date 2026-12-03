@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { ViewProps } from '../../types';
 import { Badge, Empty, Field, Section, Table } from '../../components';
 import { dateTimeUk, download, todayIso, toCsv } from '../../format';
-import { deletedTransactions, revertAuditEntry, type AuditEntry } from '../../../../core/audit';
+import { deletedRecords, revertAuditEntry, sectionLabel, type AuditEntry } from '../../../../core/audit';
 import { clearState } from '../../store';
 import { stripLegacySecrets } from '../../vault';
 import { decodeBackupDataset } from '../../backup';
@@ -37,7 +37,7 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
   const [settingsPane, setSettingsPane] = useState<SettingsPane>('account');
   const activeSettingsPane = SETTINGS_PANES.find((pane) => pane.id === settingsPane) ?? SETTINGS_PANES[0];
   const primaryAccount = ds.settings.primaryAccount || ds.accounts[0]?.name || '';
-  const deleted = deletedTransactions(ds);
+  const deleted = deletedRecords(ds);
   /**
    * Restore a deleted transaction from its audit copy. The preview clone keeps a
    * refusal (an already-restored entry, a missing saved copy) from touching the
@@ -314,18 +314,20 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
       <Section
         title="Deleted items"
         sub={deleted.length
-          ? `${deleted.length} deleted transaction${deleted.length === 1 ? '' : 's'} can be restored`
-          : 'Deleted transactions you can bring back'}
+          ? `${deleted.length} deleted record${deleted.length === 1 ? '' : 's'} can be restored`
+          : 'Deleted transactions, accounts, people, cards and bills you can bring back'}
       >
         {deleted.length === 0 ? (
-          <Empty>No deleted transactions.</Empty>
+          <Empty>No deleted records.</Empty>
         ) : (
           <div className="list">
             {deleted.map((entry) => (
               <div className="list-row" key={entry.id}>
                 <div style={{ minWidth: 0 }}>
                   <div className="title">{entry.label}</div>
-                  <div className="sub">Deleted {dateTimeUk(entry.at)}</div>
+                  <div className="sub">
+                    <Badge>{sectionLabel(entry.section)}</Badge> Deleted {dateTimeUk(entry.at)}
+                  </div>
                 </div>
                 <button className="btn ghost sm" onClick={() => restoreDeleted(entry)}>Restore</button>
               </div>

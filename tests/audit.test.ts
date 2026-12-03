@@ -5,6 +5,7 @@ import {
   appendAudit,
   auditEntries,
   auditFieldChanges,
+  deletedRecords,
   deletedTransactions,
   diffRecords,
   recordHistory,
@@ -159,4 +160,37 @@ test('both legs of a deleted transfer are restored atomically', () => {
   assert.equal(revertAuditEntry(dataset, entries[0].id, at).ok, true);
   assert.equal(dataset.transactions.filter((transaction) => transaction.budgetTreatment === 'Transfer').length, 2);
   assert.equal(deletedTransactions(dataset).length, 0);
+});
+
+test('deleted accounts, people, cards and bills wait in one list and restore', () => {
+  const before = base();
+  before.accounts.push({ name: 'Old account', targetPence: 0, openingPence: 0, sortOrder: 2, active: true });
+  before.people = [{ shortName: 'Sam', fullName: 'Sam Test' } as unknown as Dataset['people'][number]];
+  before.cards = [{ name: 'Old card', limitPence: 1000, openingPence: 0, sortOrder: 1, active: true }];
+  before.bills = [{
+    name: 'Old bill', amountPence: 500, dueDay: 3, linkedSheet: '', frequency: 'Monthly',
+    latestBalancePence: 0, latestPaymentPence: 0, sortOrder: 1, active: true,
+    effectiveFrom: '', paymentMethod: 'Direct Debit', baseAmountPence: 500, baseDueDay: 3,
+  }];
+  const after = structuredClone(before);
+  after.accounts = after.accounts.filter((account) => account.name !== 'Old account');
+  after.people = [];
+  after.cards = [];
+  after.bills = [];
+
+  const entries = diffRecords(before, after, at);
+  assert.deepEqual(entries.map((entry) => entry.section).sort(), ['accounts', 'bills', 'cards', 'people']);
+
+  const dataset = structuredClone(after);
+  appendAudit(dataset, entries);
+  assert.equal(deletedRecords(dataset).length, 4, 'every delete is listed, not just transactions');
+
+  for (const entry of entries) {
+    assert.equal(revertAuditEntry(dataset, entry.id, at).ok, true, `${entry.section} restores`);
+  }
+  assert.equal(dataset.accounts.some((account) => account.name === 'Old account'), true);
+  assert.equal(dataset.people.some((person) => person.shortName === 'Sam'), true);
+  assert.equal(dataset.cards.some((card) => card.name === 'Old card'), true);
+  assert.equal(dataset.bills.some((bill) => bill.name === 'Old bill'), true);
+  assert.equal(deletedRecords(dataset).length, 0);
 });

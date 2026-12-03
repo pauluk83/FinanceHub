@@ -155,10 +155,20 @@ export function recordHistory(dataset: Dataset, section: AuditSection, key: stri
   return auditEntries(dataset).filter((entry) => entry.section === section && entry.key === key);
 }
 
+export function sectionLabel(section: AuditSection): string {
+  return SECTION_LABELS[section];
+}
+
+/**
+ * Every delete that has not been undone yet, across the record collections, so
+ * one Settings list can restore a transaction, account, person, card or bill.
+ */
+export function deletedRecords(dataset: Dataset): AuditEntry[] {
+  return auditEntries(dataset).filter((entry) => entry.action === 'delete' && !entry.restoredAt);
+}
+
 export function deletedTransactions(dataset: Dataset): AuditEntry[] {
-  return auditEntries(dataset).filter((entry) =>
-    entry.section === 'transactions' && entry.action === 'delete' && !entry.restoredAt,
-  );
+  return deletedRecords(dataset).filter((entry) => entry.section === 'transactions');
 }
 
 function revertOne(dataset: Dataset, entry: AuditEntry, at: string): AuditResult {

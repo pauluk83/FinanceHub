@@ -13,6 +13,7 @@ and the build time.
 - Save report PDFs on Windows with printToPDF and a filename instead of the dialog's PDF printer, and check the saved export and PDF in Electron
 - Drop the transaction log's Trash, Export CSV and Export Excel buttons
 - Restore deleted transactions from Settings → Data → Deleted items
+- Offer account, person, card and bill deletes in Settings → Data → Deleted items
 
 ## [2026.12.2] — 2 December 2026
 
