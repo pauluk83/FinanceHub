@@ -42,6 +42,9 @@ struct RootView: View {
         .background(Color(red: 0.04, green: 0.05, blue: 0.07))
         .preferredColorScheme(.dark)
         .task { startBundledApp() }
+        // A CSV opened from Files or sent from another app's share sheet arrives
+        // here; the bridge reads it and passes the text to the import flow.
+        .onOpenURL { url in ShellBridge.deliver(url: url) }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background: lock.didEnterBackground()

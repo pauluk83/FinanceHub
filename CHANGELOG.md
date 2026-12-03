@@ -15,6 +15,7 @@ and the build time.
 - Restore deleted transactions from Settings → Data → Deleted items
 - Offer account, person, card and bill deletes in Settings → Data → Deleted items
 - Move an account's ledger rows back when the account is restored
+- Send a bank CSV from Files or Mail into the iPhone import flow, add Home Screen quick actions, and say when an account restore cannot trace its rows
 
 ## [2026.12.2] — 2 December 2026
 

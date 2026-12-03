@@ -90,6 +90,8 @@ struct FinanceWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             webView.scrollView.refreshControl?.endRefreshing()
             loadState.wrappedValue = .ready
+            // A shared CSV or a quick action can arrive before the page is ready.
+            bridge.pageDidLoad()
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

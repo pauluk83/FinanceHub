@@ -482,7 +482,7 @@ export const USER_GUIDE: GuideEntry[] = [
     title: 'Import',
     summary: 'Import a bank CSV or your own Starling feed: review every row, then append — nothing posts until you confirm.',
     steps: [
-      'Choose a CSV and confirm the columns and account.',
+      'Choose a CSV and confirm the columns and account. On iPhone, open it from Files or send it from Mail or another app with Share → FinanceHub, and it lands in this same review grid.',
       'On Windows, you can instead save a Starling personal access token and fetch settled transactions from the lock cutoff through today.',
       'On Windows you can also connect other banks through Enable Banking: save the application ID and private key, link each account with the bank in your browser, then fetch booked transactions.',
       'Review duplicate warnings and rejected rows, and fix the file before continuing.',

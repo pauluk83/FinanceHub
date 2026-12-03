@@ -83,7 +83,11 @@ import { changedBudgetSections } from './budgetChangelog';
 import { appendAudit, diffRecords } from '../../core/audit';
 import { buildBudgetNotifications, unreadBudgetNotifications } from '../../core/notifications';
 import { AppLockScreen } from './views/appLock';
-import { isNativeShell, onNativeLockChange, onShellError, readNativeVaultPassphrase } from './nativeShell';
+import {
+  isNativeShell, onNativeFile, onNativeFileError, onNativeLockChange, onNativeNavigate, onShellError,
+  readNativeVaultPassphrase, readPendingNativeFile, type NativeIncomingFile,
+} from './nativeShell';
+import { queueIncomingImport } from './incomingImport';
 import { onPrintFailure } from './print';
 import { aiSettingsFromVault, withAiSettings } from './aiVault';
 import { loadAiSettings, saveAiSettings } from './aiKeyStore';
@@ -570,6 +574,25 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   useEffect(() => onShellError(notify), []);
   // Same for the Windows PDF writer, which answers long after the click.
   useEffect(() => onPrintFailure(notify), []);
+
+  // A CSV sent from Files, Mail or another app's share sheet, plus the Home Screen
+  // quick actions, arrive through the iPhone shell. A cold start parks the file on
+  // the window, so it is collected here before the Import view mounts.
+  useEffect(() => {
+    const open = (file: NativeIncomingFile) => {
+      queueIncomingImport(file);
+      setView('import');
+      notify(`Opened ${file.name} in Import`);
+    };
+    const boot = readPendingNativeFile();
+    if (boot) open(boot);
+    const offFile = onNativeFile(open);
+    const offFileError = onNativeFileError(notify);
+    const offNavigate = onNativeNavigate((target) => {
+      if (target === 'transactions' || target === 'import' || target === 'reports') setView(target);
+    });
+    return () => { offFile(); offFileError(); offNavigate(); };
+  }, []);
 
   useAutomaticBackup({
     userId: user.id,

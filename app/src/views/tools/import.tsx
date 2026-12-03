@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ViewProps } from '../../types';
 import { Badge, Empty, Field, Section, Table } from '../../components';
 import { dateTimeUk, dateUk, gbp, todayIso } from '../../format';
@@ -18,6 +18,7 @@ import { ruleFieldText, suggestForTransaction } from '../../../../core/importRul
 import type { StageCandidate, StageRow } from './staging';
 import { StarlingFeedSection } from './starlingFeed';
 import { OpenBankingSection } from './openBanking';
+import { onIncomingImport, takeIncomingImport } from '../../incomingImport';
 
 /** One parser for the built-in path and the column-mapping wizard. */
 const parseCsv = (text: string, delimiter: CsvDelimiter = ',') => parseDelimited(text, delimiter);
@@ -82,17 +83,19 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
     }));
     notify('Rule suggestions applied in the review grid — nothing has been added yet');
   };
-  const onFile = async (file: File | undefined) => {
-    if (!file) return;
-    setFileName(file.name);
+  /**
+   * One staging path for a picked file and a CSV the iPhone app was opened with,
+   * so a shared file reaches the same review grid as one chosen in the browser.
+   */
+  const stageText = (name: string, text: string) => {
+    setFileName(name);
     setError('');
-    const fileProblem = csvFileProblem(file.size);
-    if (fileProblem) {
+    const sizeProblem = csvFileProblem(text.length);
+    if (sizeProblem) {
       setStaging([]);
-      setError(fileProblem);
+      setError(sizeProblem);
       return;
     }
-    const text = await file.text();
     const rowProblem = csvRowProblem(countCsvRows(text));
     if (rowProblem) {
       setStaging([]);
@@ -118,8 +121,28 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
       ...row,
       outOfWindow: importOutOfWindow(row.date, ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
     }));
-    stageCandidates(candidates, file.name);
+    stageCandidates(candidates, name);
   };
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    const fileProblem = csvFileProblem(file.size);
+    if (fileProblem) {
+      setFileName(file.name);
+      setStaging([]);
+      setError(fileProblem);
+      return;
+    }
+    stageText(file.name, await file.text());
+  };
+
+  // A CSV sent from the iPhone share sheet or opened from Files. It was queued
+  // before this view mounted, so collect that copy and stay listening.
+  useEffect(() => {
+    const queued = takeIncomingImport();
+    if (queued) stageText(queued.name, queued.text);
+    return onIncomingImport((file) => stageText(file.name, file.text));
+  }, [ds, account]);
 
   const applyMapping = () => {
     if (!rawGrid || !profileDraft) return;

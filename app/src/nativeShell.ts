@@ -150,6 +150,65 @@ export async function printNativeHtml(html: string, filename = 'financehub-repor
   return false;
 }
 
+/** A CSV the shell was opened with, from Files, Mail or a share sheet. */
+export interface NativeIncomingFile {
+  name: string;
+  text: string;
+}
+
+function normalizeIncomingFile(value: unknown): NativeIncomingFile | null {
+  const record = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const text = typeof record.text === 'string' ? record.text : '';
+  if (!text.trim()) return null;
+  const name = typeof record.name === 'string' && record.name.trim() ? record.name : 'shared.csv';
+  return { name, text };
+}
+
+/**
+ * The shell parks a shared CSV on the window until the app collects it, so a
+ * cold start (Files → Open in FinanceHub) is not lost while React boots.
+ */
+export function readPendingNativeFile(): NativeIncomingFile | null {
+  if (typeof window === 'undefined') return null;
+  const root = window as unknown as { __financehubPendingImport?: unknown };
+  const file = normalizeIncomingFile(root.__financehubPendingImport);
+  root.__financehubPendingImport = undefined;
+  return file;
+}
+
+/** Fires when the shell hands over a CSV while the app is already running. */
+export function onNativeFile(handler: (file: NativeIncomingFile) => void): () => void {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};
+  const listener = (event: Event) => {
+    const file = normalizeIncomingFile((event as CustomEvent).detail);
+    if (file) handler(file);
+  };
+  window.addEventListener('financehub:native-file', listener);
+  return () => window.removeEventListener('financehub:native-file', listener);
+}
+
+/** Fires with the shell's own reason when a shared file could not be read. */
+export function onNativeFileError(handler: (message: string) => void): () => void {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};
+  const listener = (event: Event) => {
+    const message = (event as CustomEvent).detail?.message;
+    if (typeof message === 'string' && message) handler(message);
+  };
+  window.addEventListener('financehub:native-fileError', listener);
+  return () => window.removeEventListener('financehub:native-fileError', listener);
+}
+
+/** Home Screen quick actions ask for a view by id once the page is loaded. */
+export function onNativeNavigate(handler: (view: string) => void): () => void {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};
+  const listener = (event: Event) => {
+    const view = (event as CustomEvent).detail?.view;
+    if (typeof view === 'string' && view) handler(view);
+  };
+  window.addEventListener('financehub:native-navigate', listener);
+  return () => window.removeEventListener('financehub:native-navigate', listener);
+}
+
 /** Fires with `true` when the shell locks, `false` when it opens. */
 export function onNativeLockChange(handler: (locked: boolean) => void): () => void {
   if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};

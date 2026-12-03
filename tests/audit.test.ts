@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Dataset, Tx } from '../core/engine.ts';
 import {
+  AUDIT_LIMIT,
   appendAudit,
   auditEntries,
   auditFieldChanges,
@@ -238,4 +239,61 @@ test('restoring an account with no moved rows keeps its plain message', () => {
   const result = revertAuditEntry(dataset, entries[0].id, at);
   assert.equal(result.ok, true);
   assert.equal(result.message, 'Restored Empty.');
+});
+
+test('a restored account says plainly when the audit history lost its moves', () => {
+  const before = base();
+  before.accounts.push({ name: 'Old', targetPence: 0, openingPence: 0, sortOrder: 2, active: true });
+  const after = structuredClone(before);
+  after.accounts = after.accounts.filter((account) => account.name !== 'Old');
+  const entries = diffRecords(before, after, at);
+  const accountEntry = entries[0];
+
+  const dataset = structuredClone(after);
+  const filler: typeof entries = Array.from({ length: AUDIT_LIMIT - 1 }, (_, index) => ({
+    id: `audit_filler_${index}`,
+    at,
+    section: 'transactions' as const,
+    action: 'update' as const,
+    key: String(index + 10),
+    label: `Row ${index + 10}`,
+    before: { row: index + 10, account: 'Current', amountPence: 100 },
+    after: { row: index + 10, account: 'Current', amountPence: 200 },
+  }));
+  dataset.audit = [accountEntry, ...filler];
+  assert.equal(auditEntries(dataset).length, AUDIT_LIMIT, 'the history is at its cap');
+
+  const result = revertAuditEntry(dataset, accountEntry.id, at);
+  assert.equal(result.ok, true);
+  assert.match(result.message, /could not be traced back because the audit history no longer holds the account moves/);
+});
+
+test('moves that are traced still warn when the history is full', () => {
+  const before = base();
+  before.accounts.push({ name: 'Old', targetPence: 0, openingPence: 0, sortOrder: 2, active: true });
+  before.transactions[0].account = 'Old';
+  const after = structuredClone(before);
+  after.accounts = after.accounts.filter((account) => account.name !== 'Old');
+  after.transactions[0].account = 'Current';
+  const entries = diffRecords(before, after, at);
+  const accountEntry = entries.find((entry) => entry.section === 'accounts')!;
+
+  const dataset = structuredClone(after);
+  const filler: typeof entries = Array.from({ length: AUDIT_LIMIT - 2 }, (_, index) => ({
+    id: `audit_filler_${index}`,
+    at,
+    section: 'cards' as const,
+    action: 'update' as const,
+    key: `Card ${index}`,
+    label: `Card ${index}`,
+    before: { name: `Card ${index}`, limitPence: 100 },
+    after: { name: `Card ${index}`, limitPence: 200 },
+  }));
+  dataset.audit = [accountEntry, ...entries.filter((entry) => entry !== accountEntry), ...filler];
+  assert.equal(auditEntries(dataset).length, AUDIT_LIMIT, 'the history is at its cap');
+
+  const result = revertAuditEntry(dataset, accountEntry.id, at);
+  assert.equal(result.ok, true);
+  assert.match(result.message, /moved 1 ledger row back/);
+  assert.match(result.message, /Older moves may have been left on their account/);
 });

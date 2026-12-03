@@ -15,9 +15,29 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     private weak var webView: WKWebView?
     private let lock: AppLockModel
 
+    /// The live bridge, so a file or quick action the system hands the app can
+    /// reach the page. Both wait here until the page has loaded.
+    private static weak var shared: ShellBridge?
+    private static var startupFile: URL?
+    private static var startupView: String?
+    private var pendingImport: [String: String]?
+    private var pendingView: String?
+    private var pageReady = false
+
+    static let maxImportBytes = 12 * 1024 * 1024
+
     init(lock: AppLockModel) {
         self.lock = lock
         super.init()
+        Self.shared = self
+        if let file = Self.startupFile {
+            Self.startupFile = nil
+            receive(file)
+        }
+        if let view = Self.startupView {
+            Self.startupView = nil
+            navigate(to: view)
+        }
         lock.onLockChanged = { [weak self] locked in
             self?.emit(locked ? "locked" : "unlocked", ["passphraseStored": self?.lock.hasSavedPassphrase ?? false])
         }
@@ -25,6 +45,74 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
 
     func attach(_ webView: WKWebView) {
         self.webView = webView
+    }
+
+    // MARK: - Files and quick actions
+
+    /// Files, Mail and other apps hand a file over well before the page can use
+    /// it, so the text waits here until the web view has finished loading.
+    static func deliver(url: URL) {
+        if let shared {
+            shared.receive(url)
+        } else {
+            startupFile = url
+        }
+    }
+
+    static func requestNavigation(_ view: String) {
+        if let shared {
+            shared.navigate(to: view)
+        } else {
+            startupView = view
+        }
+    }
+
+    func receive(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else {
+            emit("fileError", ["message": "That file could not be read."])
+            return
+        }
+        guard data.count <= Self.maxImportBytes else {
+            emit("fileError", ["message": "That file is larger than 12 MB. Export a shorter date range."])
+            return
+        }
+        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else {
+            emit("fileError", ["message": "That file has no readable text."])
+            return
+        }
+        pendingImport = ["name": url.lastPathComponent, "text": text]
+        flushImport()
+    }
+
+    func navigate(to view: String) {
+        guard pageReady else {
+            pendingView = view
+            return
+        }
+        emit("navigate", ["view": view])
+    }
+
+    /// Called when the web view finishes loading, which is the first moment the
+    /// page can receive a queued file or quick action.
+    func pageDidLoad() {
+        pageReady = true
+        flushImport()
+        if let view = pendingView {
+            pendingView = nil
+            emit("navigate", ["view": view])
+        }
+    }
+
+    private func flushImport() {
+        guard pageReady, let file = pendingImport, let json = Self.jsonString(file) else { return }
+        pendingImport = nil
+        // Park the file on the window as well as firing the event: the app collects
+        // whichever arrives, and a cold start cannot miss it.
+        evaluate("(function () { var file = \(json); window.__financehubPendingImport = file; window.dispatchEvent(new CustomEvent('financehub:native-file', { detail: file })); })();")
     }
 
     /// Runs before the page's own scripts, so `window.financehubShell` exists by

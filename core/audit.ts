@@ -267,13 +267,21 @@ export function revertAuditEntry(dataset: Dataset, id: string, at = new Date().t
   const movedRows = entry.section === 'accounts' && entry.action === 'delete'
     ? restoreAccountRows(dataset, entry.key, at)
     : 0;
-  const base = group.length > 1 ? 'Reverted both legs of the transfer.' : results[0]?.message ?? 'Change reverted.';
-  return {
-    ok: true,
-    message: movedRows
-      ? `${base.replace(/\.$/, '')} and moved ${movedRows} ledger row${movedRows === 1 ? '' : 's'} back.`
-      : base,
-  };
+  // The moves live in the audit history, which is capped. Once it is full, the
+  // oldest removals are gone, so say plainly when rows could not be traced.
+  const historyCapped = auditEntries(dataset).length >= AUDIT_LIMIT;
+  let message = group.length > 1 ? 'Reverted both legs of the transfer.' : results[0]?.message ?? 'Change reverted.';
+  if (entry.section === 'accounts' && entry.action === 'delete') {
+    if (movedRows) {
+      message = `${message.replace(/\.$/, '')} and moved ${movedRows} ledger row${movedRows === 1 ? '' : 's'} back.`;
+    }
+    if (historyCapped) {
+      message += movedRows
+        ? ' Older moves may have been left on their account: the full audit history no longer holds them.'
+        : ' Its ledger rows could not be traced back because the audit history no longer holds the account moves.';
+    }
+  }
+  return { ok: true, message };
 }
 
 export function auditFieldChanges(entry: AuditEntry): AuditFieldChange[] {
