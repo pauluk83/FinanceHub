@@ -76,7 +76,7 @@ import { FirstRunTour } from './tour';
 import { t } from './i18n';
 import { useLocale } from './useLocale';
 import type { EncryptedVault, UnlockedVault } from './vault';
-import { unlockVault } from './vault';
+import { sealVault, unlockVault } from './vault';
 import { readAppLock, writeAppLock } from './appLockStore';
 import { shouldAutoLock, type AppLockConfig } from './appLock';
 import { changedBudgetSections } from './budgetChangelog';
@@ -84,6 +84,8 @@ import { appendAudit, diffRecords } from '../../core/audit';
 import { buildBudgetNotifications, unreadBudgetNotifications } from '../../core/notifications';
 import { AppLockScreen } from './views/appLock';
 import { isNativeShell, onNativeLockChange, readNativeVaultPassphrase } from './nativeShell';
+import { aiSettingsFromVault, withAiSettings } from './aiVault';
+import { loadAiSettings, saveAiSettings } from './aiKeyStore';
 
 const PHONE_TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: '◫' },
@@ -619,6 +621,25 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     if (blocked) return;
     setState((prev) => ({ ...prev, vault }));
   };
+
+  // iPhone: an AI key saved before the vault held it moves into the vault on the
+  // first unlock, so Face ID — not a device-only copy — is what opens the AI
+  // section. The device copy is cleared so the gate cannot be bypassed.
+  useEffect(() => {
+    if (!isNativeShell() || !vaultSession || !state.vault) return;
+    if (aiSettingsFromVault(vaultSession)) return;
+    let live = true;
+    void loadAiSettings(user.id).then(async (stored) => {
+      if (!live || !stored.apiKey) return;
+      const secrets = withAiSettings(vaultSession.secrets, stored);
+      const sealed = await sealVault(vaultSession, secrets);
+      if (!live) return;
+      setVault(sealed);
+      setVaultSession({ ...vaultSession, secrets });
+      await saveAiSettings(user.id, { apiKey: '', model: stored.model });
+    });
+    return () => { live = false; };
+  }, [vaultSession, state.vault, user.id]);
 
   const manualSync = () => {
     if (blocked || user.local || !sync.enabled || sync.phase === 'syncing') return;

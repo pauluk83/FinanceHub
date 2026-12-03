@@ -113,6 +113,12 @@ reopens the vault with no second prompt. Settings → App lock has the toggles, 
 **Lock now** and **Forget the saved vault passphrase**. `NSFaceIDUsageDescription` in
 `Info.plist` must stay in place or the Face ID prompt is refused.
 
+The AI key follows the same gate. Settings → AI writes it into the vault's `ai` entry, the
+assistant reads it only from an unlocked vault, and a key saved by an earlier build on the
+iPhone is moved into the vault on the first unlock — the device-only copy is cleared, so it
+cannot be used without the Face ID unlock. While the shell is locked there is no key to send
+with, which is what keeps the AI section behind the lock.
+
 The bridge is small and one-directional in shape: the shell injects
 `window.financehubShell.call(type, payload)` at document start (`ShellBridge.bootstrapScript`),
 replies as `{ ok, … }` or `{ ok: false, error }`, and pushes `financehub:native-locked` /

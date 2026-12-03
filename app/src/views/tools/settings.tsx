@@ -245,7 +245,7 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
       </div>
 
       <div className="settings-pane" hidden={settingsPane !== 'ai'}>
-      <AiSettings userId={userId} vaultSession={vaultSession} notify={notify} />
+      <AiSettings userId={userId} vault={vault} vaultSession={vaultSession} setVault={setVault} setVaultSession={setVaultSession} notify={notify} />
       </div>
 
       <div className="settings-pane" hidden={settingsPane !== 'budget'}>

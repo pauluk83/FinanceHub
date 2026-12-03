@@ -1,10 +1,11 @@
 import type { Dataset, Engine } from '../../core/engine';
 
 /**
- * The AI assistant talks to OpenRouter with the owner's own key. The key is a
- * device setting, never a budget field: it is kept with the rest of the app's
- * local settings (see aiKeyStore.ts), so the chat opens without the credential
- * vault and the key never reaches the document, a backup or sync.
+ * The AI assistant talks to OpenRouter with the owner's own key. The key lives
+ * in the encrypted credential vault (see aiVault.ts), so it is only readable
+ * while the vault is unlocked — Face ID on the iPhone — and it never enters the
+ * budget document, a backup or sync beyond the vault ciphertext. A device-only
+ * record in aiKeyStore.ts remains the fallback for a workspace with no vault.
  */
 export const AI_DEFAULT_MODEL = 'openrouter/free';
 export const AI_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';

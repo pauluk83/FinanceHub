@@ -10,6 +10,7 @@ import {
   type AiAction,
 } from '../ai';
 import { useAiSettings } from '../aiKeyStore';
+import { aiSettingsFromVault } from '../aiVault';
 
 type ChatEntry = {
   role: 'user' | 'assistant';
@@ -34,8 +35,15 @@ function actionSummary(action: AiAction): string {
   return `Add ${action.kind.toLowerCase()} “${action.description}” — ${gbp(action.amountPence)} on ${action.date} from ${action.account}`;
 }
 
-export function AssistantView({ ds, engine, year, month, update, notify, userId, go }: ViewProps) {
-  const { settings, loading } = useAiSettings(userId);
+export function AssistantView({ ds, engine, year, month, update, notify, userId, go, vault, vaultSession }: ViewProps) {
+  const device = useAiSettings(userId);
+  // With a vault, the key lives in it, so the chat has nothing to send with until
+  // the vault is unlocked. Only a workspace with no vault uses the device record.
+  const fromVault = aiSettingsFromVault(vaultSession);
+  const settings = vault
+    ? fromVault ?? { apiKey: '', model: device.settings.model }
+    : device.settings;
+  const loading = vault ? false : device.loading;
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
