@@ -9,7 +9,7 @@
  *
  *   npm run smoke:packaged
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './app-changelog.mjs';
@@ -35,6 +35,20 @@ async function waitForStore(timeoutMs = 40000) {
     await new Promise((resolve) => setTimeout(resolve, 750));
   }
   return false;
+}
+
+/**
+ * Electron on Windows leaves its renderer and utility processes behind when only
+ * the launcher is killed, and those keep release/win-unpacked locked, which makes
+ * the next installer build fail with EBUSY. Kill the whole tree.
+ */
+function killTree(child) {
+  if (process.platform === 'win32' && child.pid) {
+    try {
+      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    } catch { /* the fallback below still tries */ }
+  }
+  try { child.kill(); } catch { /* already gone */ }
 }
 
 async function main() {
@@ -82,7 +96,7 @@ async function main() {
       console.log('PASS  packaged renderer carries the production CSP without a wildcard');
     }
   } finally {
-    app.kill();
+    killTree(app);
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   if (!process.exitCode) console.log('packaged smoke passed');

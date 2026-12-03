@@ -9,6 +9,7 @@ const print = read('app/src/print.ts');
 const shell = read('app/src/nativeShell.ts');
 const bridge = read('ios/FinanceHub/Sources/FinanceHub/ShellBridge.swift');
 const renderer = read('ios/FinanceHub/Sources/FinanceHub/HtmlPdfRenderer.swift');
+const app = read('app/src/App.tsx');
 
 test('every export goes through the shell instead of a blob download in the app', () => {
   // WKWebView has no download manager: an <a download> there saves an empty file.
@@ -23,6 +24,25 @@ test('print builds a real PDF in the shell rather than calling window.print()', 
   assert.match(print, /printNativeHtml\(html, filename\)/);
   assert.match(shell, /call\('print'/);
   assert.match(renderer, /createPDF\(configuration: pdf\)/);
+});
+
+test('a failed save or PDF reaches the app as a message', async () => {
+  const messages: string[] = [];
+  (globalThis as { financehubShell?: unknown }).financehubShell = {
+    call: async () => ({ saved: false }),
+  };
+  const { onShellError, saveNativeFile, printNativeHtml } = await import('../app/src/nativeShell.ts');
+  const off = onShellError((message) => messages.push(message));
+  assert.equal(await saveNativeFile('financehub-transactions.csv', 'a,b'), false);
+  assert.equal(await printNativeHtml('<p>report</p>'), false);
+  off();
+  (globalThis as { financehubShell?: unknown }).financehubShell = undefined;
+  assert.deepEqual(messages, [
+    'Could not save financehub-transactions.csv. The file was not written.',
+    'The report PDF could not be created.',
+  ]);
+  // App.tsx ties the handler to the toast that every other failure uses.
+  assert.match(app, /useEffect\(\(\) => onShellError\(notify\), \[\]\)/);
 });
 
 test('the shell writes the file and offers it, rather than replying without content', () => {

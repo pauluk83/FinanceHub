@@ -83,7 +83,7 @@ import { changedBudgetSections } from './budgetChangelog';
 import { appendAudit, diffRecords } from '../../core/audit';
 import { buildBudgetNotifications, unreadBudgetNotifications } from '../../core/notifications';
 import { AppLockScreen } from './views/appLock';
-import { isNativeShell, onNativeLockChange, readNativeVaultPassphrase } from './nativeShell';
+import { isNativeShell, onNativeLockChange, onShellError, readNativeVaultPassphrase } from './nativeShell';
 import { aiSettingsFromVault, withAiSettings } from './aiVault';
 import { loadAiSettings, saveAiSettings } from './aiKeyStore';
 
@@ -563,6 +563,10 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     setToast(message);
     window.setTimeout(() => setToast((current) => (current === message ? null : current)), 2800);
   };
+
+  // The iPhone shell writes exports and report PDFs itself, so a failure there
+  // can only come back through here; without it the button looks inert.
+  useEffect(() => onShellError(notify), []);
 
   useAutomaticBackup({
     userId: user.id,

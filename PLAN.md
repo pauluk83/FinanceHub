@@ -3,8 +3,13 @@
 Local-first household budget: a Windows app (Electron + React) and a hosted web build
 (Cloudflare Pages + Supabase), sharing one calculation engine and one budget document.
 
-Current release **2026.12.2**, suite **667/667**, `tsc` clean,
-`release:check` 9/9. Live at <https://financehub-uk.pages.dev/>.
+Current release **2026.12.3**, suite **690/690**, `tsc` clean, `release:check` 9/9
+except live parity, which waits on deploying 2026.12.3. Live at
+<https://financehub-uk.pages.dev/>.
+
+The `ios/` WKWebView shell is built outside `npm run release`: `npm run bundle:ios`
+rebuilds the web bundle it carries, and xtool on WSL builds the app. Nothing in the
+release command versions, builds or publishes it.
 
 This file holds what is still to do and the rules that constrain it. It does not keep a
 delivery history: that is `CHANGELOG.md` (application changelog, shown in-app and on the

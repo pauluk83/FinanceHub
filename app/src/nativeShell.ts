@@ -109,6 +109,27 @@ export async function lockNativeShell(): Promise<void> {
   await call('lock');
 }
 
+type ShellErrorHandler = (message: string) => void;
+
+let shellErrorHandler: ShellErrorHandler | null = null;
+
+/**
+ * Exports and PDFs are written by the shell, so a failure there never reaches
+ * the page on its own. The app registers its toast here so a failed save says
+ * so instead of looking like the button did nothing.
+ */
+export function onShellError(handler: ShellErrorHandler): () => void {
+  shellErrorHandler = handler;
+  return () => {
+    if (shellErrorHandler === handler) shellErrorHandler = null;
+  };
+}
+
+function reportShellError(message: string) {
+  if (shellErrorHandler) shellErrorHandler(message);
+  else if (typeof console !== 'undefined') console.warn(message);
+}
+
 /**
  * An export (CSV, JSON, XLS, ICS) written by the shell. WKWebView has no
  * download manager, so a blob URL download there produces an empty file; this
@@ -116,13 +137,17 @@ export async function lockNativeShell(): Promise<void> {
  */
 export async function saveNativeFile(filename: string, content: string, mime = 'text/plain'): Promise<boolean> {
   const reply = await call('saveFile', { filename, text: content, mime }, 60_000);
-  return reply?.saved === true;
+  if (reply?.saved === true) return true;
+  reportShellError(`Could not save ${filename}. The file was not written.`);
+  return false;
 }
 
 /** Renders report HTML to a PDF in the shell and offers it to save, share or print. */
 export async function printNativeHtml(html: string, filename = 'financehub-report.pdf'): Promise<boolean> {
   const reply = await call('print', { html, filename }, 120_000);
-  return reply?.saved === true;
+  if (reply?.saved === true) return true;
+  reportShellError('The report PDF could not be created.');
+  return false;
 }
 
 /** Fires with `true` when the shell locks, `false` when it opens. */
