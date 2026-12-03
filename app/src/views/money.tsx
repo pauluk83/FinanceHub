@@ -2,8 +2,8 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ViewProps } from '../types';
 import { createTapGuard } from '../mutationGuard';
 import { Badge, Bar, Empty, Field, Money, Section, Table } from '../components';
-import { dateUk, dateTimeUk, download, gbp, gbpBlank, MONTH_LONG, parseMoney, pct, todayIso, toCsv } from '../format';
-import { auditFieldChanges, deletedTransactions, formatAuditValue, recordHistory, revertAuditEntry, type AuditEntry } from '../../../core/audit';
+import { dateUk, dateTimeUk, gbp, gbpBlank, MONTH_LONG, parseMoney, pct, todayIso } from '../format';
+import { auditFieldChanges, formatAuditValue, recordHistory, revertAuditEntry, type AuditEntry } from '../../../core/audit';
 import { advanceAsOfToLatestTransaction } from '../../../core/engine';
 import { billSheetsFor, LINK_SHEET_PROVIDER_KEYS, providerKeyForSheetName } from '../billSheets';
 import { isProviderEnabled, providerDisplayName } from '../providerSetup';
@@ -12,7 +12,7 @@ import { buildCardPaymentLegs, buildTransferLegs, findTransferPartner } from '..
 import { accountClassifier, commentsMention, knownAccountNames, linkedCommentSummary } from '../../../core/accounts';
 import { categoryOptions, normaliseCategory, normaliseTags, tagsText } from '../../../core/categories';
 import { mergeSuggestion, ruleFieldText, suggestForTransaction } from '../../../core/importRules';
-import { buildExcelWorkbook, buildPrintReport } from '../../../core/exporters';
+import { buildPrintReport } from '../../../core/exporters';
 import { printHtml } from '../print';
 import { bulkEditTransactions } from '../../../core/cleanup';
 import { deletePortalsForPerson, renamePortalPerson } from '../portal';
@@ -48,7 +48,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [historyRow, setHistoryRow] = useState<number | null>(null);
-  const [showTrash, setShowTrash] = useState(false);
   const [loanPrefilled, setLoanPrefilled] = useState(false);
   const [autoFill, setAutoFill] = useState({ category: '', tags: '' });
   const [ruleHint, setRuleHint] = useState('');
@@ -172,42 +171,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   };
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const history = historyRow === null ? [] : recordHistory(ds, 'transactions', String(historyRow));
-  const deleted = deletedTransactions(ds);
-
-  const exportRows = () => {
-    download('financehub-transactions.csv', toCsv([
-      ['Date', 'Account', 'Type', 'Amount', 'Comments', 'Category', 'Tags', 'Treatment', 'Status', 'Cleared'],
-      ...rows.map((t) => [t.date, t.account, t.type, (t.amountPence / 100).toFixed(2), t.comments, t.category ?? '', tagsText(t.tags), t.budgetTreatment, t.status, t.cleared ? 'Yes' : '']),
-    ]));
-    notify(`Exported ${rows.length} transactions`);
-  };
-
-  const exportExcel = () => {
-    download(
-      'financehub-transactions.xls',
-      buildExcelWorkbook([{
-        name: 'Transactions',
-        rows: [
-          ['Date', 'Account', 'Type', 'Amount', 'Comments', 'Category', 'Tags', 'Treatment', 'Status', 'Cleared'],
-          ...rows.map((t) => [
-            t.date,
-            t.account,
-            t.type,
-            t.amountPence / 100,
-            t.comments,
-            t.category ?? '',
-            tagsText(t.tags),
-            t.budgetTreatment,
-            t.status,
-            t.cleared ? 'Yes' : '',
-          ]),
-        ],
-      }]),
-      'application/vnd.ms-excel',
-    );
-    notify(`Exported ${rows.length} transactions to Excel`);
-  };
-
   const printLog = () => {
     const netPence = rows.reduce((sum, t) => sum + (t.type === 'Income' ? t.amountPence : -t.amountPence), 0);
     const html = buildPrintReport({
@@ -540,11 +503,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
         title="Transaction log"
         sub={`${rows.length} of ${ds.transactions.length} rows · locked months are read-only`}
         actions={<div className="page-actions">
-          <button className="btn" onClick={() => setShowTrash((open) => !open)}>
-            Trash{deleted.length ? ` (${deleted.length})` : ''}
-          </button>
-          <button className="btn" onClick={exportRows}>Export CSV</button>
-          <button className="btn" onClick={exportExcel}>Export Excel</button>
           <button className="btn" onClick={printLog}>Print / Save PDF</button>
           <button
             className="btn primary"
@@ -753,29 +711,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
                   {!entry.revertedAt && !entry.restoredAt && (
                     <button className="btn ghost sm" onClick={() => revertEntry(entry)}>Revert</button>
                   )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {showTrash && (
-          <div className="panel" style={{ margin: 12 }}>
-            <header className="panel-head">
-              <div>
-                <h2>Recently deleted</h2>
-                <p>Deleted transactions stay here until restored. Locked months still reject changes.</p>
-              </div>
-              <button className="btn ghost sm" onClick={() => setShowTrash(false)}>Close</button>
-            </header>
-            <div className="list">
-              {deleted.length === 0 && <Empty>No deleted transactions.</Empty>}
-              {deleted.map((entry) => (
-                <div className="list-row" key={entry.id}>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="title">{entry.label}</div>
-                    <div className="sub">Deleted {dateTimeUk(entry.at)}</div>
-                  </div>
-                  <button className="btn ghost sm" onClick={() => revertEntry(entry)}>Restore</button>
                 </div>
               ))}
             </div>

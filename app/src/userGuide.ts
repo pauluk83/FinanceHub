@@ -201,11 +201,11 @@ export const USER_GUIDE: GuideEntry[] = [
     title: 'Transactions',
     summary: 'Every movement in the budget, including transfer legs, refunds, categories, free-form tags and linked people or provider rows.',
     steps: [
-      'Filter by account, month, type, category, tag or free text to find a row, then open it to edit.',
+      'Filter by account, month or free text to find a row, then open it to edit.',
       'Add, edit or delete rows in open months; choose one category and up to eight comma-separated tags when useful.',
       'Record a transfer between your own accounts as one transfer — both legs and the balance effect are created together.',
       'Use History on a row to inspect the recorded before/after values and revert an edit or addition.',
-      'Deleted rows stay in Trash until restored; restoring a deleted row creates a new audit entry.',
+      'A delete is recorded in the row history, but there is no deleted-rows list: recover a mistaken delete from a backup.',
     ],
     notes: [
       'Refund treatment follows the original row type so totals are not inflated.',

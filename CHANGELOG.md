@@ -11,6 +11,7 @@ and the build time.
 - Trim the transaction log's type, category and tag filters, and save exports and report PDFs through the iPhone shell so they are no longer empty
 - Show a message when an export or report PDF fails in the iPhone app instead of leaving the button silent
 - Save report PDFs on Windows with printToPDF and a filename instead of the dialog's PDF printer, and check the saved export and PDF in Electron
+- Drop the transaction log's Trash, Export CSV and Export Excel buttons
 
 ## [2026.12.2] — 2 December 2026
 

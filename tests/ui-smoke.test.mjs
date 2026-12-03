@@ -141,6 +141,8 @@ test('transaction log renders category and tag labels without the removed filter
   assert.doesNotMatch(html, /aria-label="Category filter"/);
   assert.doesNotMatch(html, /aria-label="Tag filter"/);
   assert.doesNotMatch(html, /All types|All categories|All tags/);
+  // The log's own Trash, CSV and Excel buttons are gone too.
+  assert.doesNotMatch(html, />Trash|>Export CSV<|>Export Excel</);
   assert.match(html, /<span class="badge blue">Food<\/span>/);
   assert.match(html, /weekly, Tesco/);
   // Headers carry scope="col" for screen readers, so match the label itself.
