@@ -24,6 +24,19 @@ test('the copy script builds the hosted bundle rather than the desktop one', () 
   assert.doesNotMatch(script, /build:web:store/);
 });
 
+test('the shell reports the same version as the app it bundles', () => {
+  // iOS Settings reads these keys, so they follow package.json rather than a
+  // hand-set 1.0 that no longer matches the web build inside the app.
+  const pkg = JSON.parse(read('package.json'));
+  const plist = read('ios/FinanceHub/Info.plist');
+  for (const key of ['CFBundleShortVersionString', 'CFBundleVersion']) {
+    const match = plist.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`));
+    assert.ok(match, `${key} is declared`);
+    assert.equal(match[1], pkg.version, `${key} matches package.json`);
+  }
+  assert.match(script, /CFBundleShortVersionString/, 'bundle:ios stamps the plist');
+});
+
 test('the shell declares what opens it: CSVs, quick actions and financehub:// links', () => {
   const plist = read('ios/FinanceHub/Info.plist');
   assert.match(plist, /CFBundleURLSchemes/);

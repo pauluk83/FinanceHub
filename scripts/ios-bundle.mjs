@@ -7,7 +7,7 @@
  * vault and the AI section keep working, and a release only has to be copied in
  * with `npm run bundle:ios` before the app is rebuilt.
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
@@ -38,6 +38,25 @@ cpSync(SITE, TARGET, {
   // `_headers` is a Cloudflare Pages file and means nothing inside the app.
   filter: (source) => !source.split(/[\\/]/).pop().startsWith('_headers'),
 });
+
+// Settings shows the shell's own bundle version, not the web app's, so stamp the
+// plist from package.json here: every rebuild then agrees with the served build.
+const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const PLIST = join(ROOT, 'ios', 'FinanceHub', 'Info.plist');
+const plist = readFileSync(PLIST, 'utf8');
+const stamped = plist
+  .replace(
+    /(<key>CFBundleShortVersionString<\/key>\s*<string>)[^<]*(<\/string>)/,
+    `$1${version}$2`,
+  )
+  .replace(/(<key>CFBundleVersion<\/key>\s*<string>)[^<]*(<\/string>)/, `$1${version}$2`);
+if (!plist.includes('<key>CFBundleShortVersionString</key>') || !plist.includes('<key>CFBundleVersion</key>')) {
+  fail('Info.plist is missing CFBundleShortVersionString or CFBundleVersion');
+}
+if (stamped !== plist) {
+  writeFileSync(PLIST, stamped);
+  console.log(`bundle:ios — Info.plist version stamped ${version}`);
+}
 
 let bytes = 0;
 function measure(path) {
