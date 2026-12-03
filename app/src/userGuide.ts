@@ -206,6 +206,7 @@ export const USER_GUIDE: GuideEntry[] = [
       'Record a transfer between your own accounts as one transfer — both legs and the balance effect are created together.',
       'Use History on a row to inspect the recorded before/after values and revert an edit or addition.',
       'Deleted transactions, accounts, people, cards and bills wait under Settings → Data → Deleted items; Restore brings one back and records its own audit entry.',
+      'Restoring a removed account also moves its ledger rows back from the account they were shifted to, unless a row has since been put on another account.',
     ],
     notes: [
       'Refund treatment follows the original row type so totals are not inflated.',

@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.3",
-  "buildId": "be6fe8b3bc38",
+  "buildId": "4405acc76320",
   "builtAt": "2026-12-03",
   "releases": [
     {
@@ -20,7 +20,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Save report PDFs on Windows with printToPDF and a filename instead of the dialog's PDF printer, and check the saved export and PDF in Electron",
             "Drop the transaction log's Trash, Export CSV and Export Excel buttons",
             "Restore deleted transactions from Settings → Data → Deleted items",
-            "Offer account, person, card and bill deletes in Settings → Data → Deleted items"
+            "Offer account, person, card and bill deletes in Settings → Data → Deleted items",
+            "Move an account's ledger rows back when the account is restored"
           ]
         }
       ]

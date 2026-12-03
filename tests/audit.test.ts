@@ -194,3 +194,48 @@ test('deleted accounts, people, cards and bills wait in one list and restore', (
   assert.equal(dataset.bills.some((bill) => bill.name === 'Old bill'), true);
   assert.equal(deletedRecords(dataset).length, 0);
 });
+
+test('restoring a removed account moves its ledger rows back', () => {
+  const before = base();
+  before.accounts.push({ name: 'Old', targetPence: 0, openingPence: 0, sortOrder: 2, active: true });
+  before.accounts.push({ name: 'Savings', targetPence: 0, openingPence: 0, sortOrder: 3, active: true });
+  before.transactions[0].account = 'Old';
+  before.transactions.push({ ...structuredClone(TX), row: 2, account: 'Old', comments: 'Bus' });
+  before.transactions.push({ ...structuredClone(TX), row: 3, account: 'Old', comments: 'Moved on' });
+
+  const after = structuredClone(before);
+  after.accounts = after.accounts.filter((account) => account.name !== 'Old');
+  after.transactions.forEach((transaction) => { if (transaction.account === 'Old') transaction.account = 'Current'; });
+
+  const entries = diffRecords(before, after, at);
+  const accountEntry = entries.find((entry) => entry.section === 'accounts');
+  assert.ok(accountEntry, 'the removal is recorded as an account delete');
+
+  const dataset = structuredClone(after);
+  appendAudit(dataset, entries);
+  // Row 3 has been put on another account since the removal; the restore must not drag it back.
+  dataset.transactions.find((transaction) => transaction.row === 3)!.account = 'Savings';
+
+  const result = revertAuditEntry(dataset, accountEntry.id, at);
+  assert.equal(result.ok, true);
+  assert.match(result.message, /moved 2 ledger rows back/);
+  assert.equal(dataset.accounts.some((account) => account.name === 'Old'), true, 'the account is back');
+  assert.equal(dataset.transactions.find((transaction) => transaction.row === 1)?.account, 'Old');
+  assert.equal(dataset.transactions.find((transaction) => transaction.row === 2)?.account, 'Old');
+  assert.equal(dataset.transactions.find((transaction) => transaction.row === 3)?.account, 'Savings', 'a later move stands');
+  assert.equal(dataset.transactions.length, 3, 'no row is duplicated');
+});
+
+test('restoring an account with no moved rows keeps its plain message', () => {
+  const before = base();
+  before.accounts.push({ name: 'Empty', targetPence: 0, openingPence: 0, sortOrder: 2, active: true });
+  const after = structuredClone(before);
+  after.accounts = after.accounts.filter((account) => account.name !== 'Empty');
+  const entries = diffRecords(before, after, at);
+  const dataset = structuredClone(after);
+  appendAudit(dataset, entries);
+
+  const result = revertAuditEntry(dataset, entries[0].id, at);
+  assert.equal(result.ok, true);
+  assert.equal(result.message, 'Restored Empty.');
+});

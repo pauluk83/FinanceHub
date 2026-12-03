@@ -14,6 +14,7 @@ and the build time.
 - Drop the transaction log's Trash, Export CSV and Export Excel buttons
 - Restore deleted transactions from Settings → Data → Deleted items
 - Offer account, person, card and bill deletes in Settings → Data → Deleted items
+- Move an account's ledger rows back when the account is restored
 
 ## [2026.12.2] — 2 December 2026
 

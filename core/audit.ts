@@ -207,6 +207,28 @@ function revertOne(dataset: Dataset, entry: AuditEntry, at: string): AuditResult
 }
 
 /**
+ * Removing an account moves its ledger rows to another account, recorded as one
+ * account update per row. Restoring the account puts those rows back where they
+ * were, but only when a row still sits on the account the removal chose and no
+ * later edit moved it again.
+ */
+function restoreAccountRows(dataset: Dataset, name: string, at: string): number {
+  let moved = 0;
+  for (const entry of auditEntries(dataset)) {
+    if (entry.section !== 'transactions' || entry.action !== 'update' || entry.revertedAt) continue;
+    const from = entry.before?.account;
+    const to = entry.after?.account;
+    if (from !== name || typeof to !== 'string' || to === name) continue;
+    const transaction = dataset.transactions.find((candidate) => Number(candidate.row) === Number(entry.key));
+    if (!transaction || transaction.account !== to) continue;
+    transaction.account = name;
+    entry.revertedAt = at;
+    moved += 1;
+  }
+  return moved;
+}
+
+/**
  * Reverse one audit entry against the live dataset. A transfer entry carries a
  * groupId; both legs are reversed together so a restore cannot leave one leg
  * of a transfer behind. The caller must run this through the normal update
@@ -241,7 +263,17 @@ export function revertAuditEntry(dataset: Dataset, id: string, at = new Date().t
     (dataset as unknown as Record<string, unknown>)[section] = (trial as unknown as Record<string, unknown>)[section];
   }
   dataset.audit = trial.audit;
-  return { ok: true, message: group.length > 1 ? 'Reverted both legs of the transfer.' : results[0]?.message ?? 'Change reverted.' };
+
+  const movedRows = entry.section === 'accounts' && entry.action === 'delete'
+    ? restoreAccountRows(dataset, entry.key, at)
+    : 0;
+  const base = group.length > 1 ? 'Reverted both legs of the transfer.' : results[0]?.message ?? 'Change reverted.';
+  return {
+    ok: true,
+    message: movedRows
+      ? `${base.replace(/\.$/, '')} and moved ${movedRows} ledger row${movedRows === 1 ? '' : 's'} back.`
+      : base,
+  };
 }
 
 export function auditFieldChanges(entry: AuditEntry): AuditFieldChange[] {
