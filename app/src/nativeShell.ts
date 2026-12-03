@@ -109,6 +109,22 @@ export async function lockNativeShell(): Promise<void> {
   await call('lock');
 }
 
+/**
+ * An export (CSV, JSON, XLS, ICS) written by the shell. WKWebView has no
+ * download manager, so a blob URL download there produces an empty file; this
+ * hands the text to the shell, which writes it and offers the share sheet.
+ */
+export async function saveNativeFile(filename: string, content: string, mime = 'text/plain'): Promise<boolean> {
+  const reply = await call('saveFile', { filename, text: content, mime }, 60_000);
+  return reply?.saved === true;
+}
+
+/** Renders report HTML to a PDF in the shell and offers it to save, share or print. */
+export async function printNativeHtml(html: string, filename = 'financehub-report.pdf'): Promise<boolean> {
+  const reply = await call('print', { html, filename }, 120_000);
+  return reply?.saved === true;
+}
+
 /** Fires with `true` when the shell locks, `false` when it opens. */
 export function onNativeLockChange(handler: (locked: boolean) => void): () => void {
   if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};

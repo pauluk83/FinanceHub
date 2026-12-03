@@ -1,3 +1,5 @@
+import { isNativeShell, saveNativeFile } from './nativeShell.ts';
+
 const money = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const gbp = (pence: number | null | undefined, opts: { sign?: boolean } = {}) => {
@@ -46,6 +48,12 @@ export const parseMoney = (input: string): number => {
 };
 
 export const download = (filename: string, content: string, type = 'text/csv;charset=utf-8') => {
+  // WKWebView has no download manager, so an <a download> on a blob URL saves an
+  // empty file. The iPhone shell writes the text itself and offers the share sheet.
+  if (isNativeShell()) {
+    void saveNativeFile(filename, content, type);
+    return;
+  }
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import WebKit
 
 /// The one bridge between the hosted FinanceHub bundle and the iPhone shell.
@@ -160,6 +161,37 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
             lock.forgetPassphrase()
             reply(id, ["stored": false])
 
+        case "saveFile":
+            // Exports: CSV, JSON, XLS and ICS. Writing the text here is what stops
+            // the empty file a blob download leaves behind in WKWebView.
+            guard let filename = body["filename"] as? String,
+                  let text = body["text"] as? String,
+                  let url = writeTempFile(name: filename, data: Data(text.utf8))
+            else {
+                reply(id, [:], ok: false, error: "The export could not be saved.")
+                return
+            }
+            presentShareSheet(url)
+            reply(id, ["saved": true, "file": url.lastPathComponent])
+
+        case "print":
+            guard let html = body["html"] as? String else {
+                reply(id, [:], ok: false, error: "The report had no content.")
+                return
+            }
+            let filename = body["filename"] as? String ?? "financehub-report.pdf"
+            HtmlPdfRenderer.render(html) { [weak self] data in
+                Task { @MainActor in
+                    guard let self else { return }
+                    guard let data, let url = self.writeTempFile(name: filename, data: data) else {
+                        self.reply(id, [:], ok: false, error: "The PDF could not be created.")
+                        return
+                    }
+                    self.presentShareSheet(url)
+                    self.reply(id, ["saved": true, "file": url.lastPathComponent])
+                }
+            }
+
         case "lock":
             lock.lockNow()
             reply(id, ["locked": lock.locked])
@@ -167,6 +199,40 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
         default:
             reply(id, [:], ok: false, error: "Unknown FinanceHub shell request.")
         }
+    }
+
+    private func writeTempFile(name: String, data: Data) -> URL? {
+        let cleaned = name
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: "\\", with: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent(cleaned.isEmpty ? "financehub-export" : cleaned)
+        do {
+            try data.write(to: file, options: .atomic)
+            return file
+        } catch {
+            return nil
+        }
+    }
+
+    /// The share sheet is how Files, AirDrop, Mail and Print are reached from a
+    /// WKWebView, which has neither a download manager nor a print dialog.
+    private func presentShareSheet(_ url: URL) {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        guard let root = scene?.keyWindow?.rootViewController
+            ?? scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController
+        else { return }
+        var top = root
+        while let presented = top.presentedViewController { top = presented }
+        let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let popover = controller.popoverPresentationController {
+            popover.sourceView = top.view
+            popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+            popover.permittedArrowDirections = []
+        }
+        top.present(controller, animated: true)
     }
 
     private func idleMinutes() -> Int {
