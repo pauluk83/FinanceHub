@@ -8,6 +8,8 @@ import {
   planSettingsSync,
   readRemoteDocument,
   retryDelay,
+  stateDigest,
+  stateEditedSinceSync,
   type SyncMeta,
   type SyncOutboxItem,
 } from '../core/sync-client.ts';
@@ -108,6 +110,24 @@ test('an unchanged state does not create another outbox operation', () => {
     deviceId: 'windows-1',
     baseRev: 4,
   }), items);
+});
+
+test('a document saved after the last sync is detected by its digest', () => {
+  const synced: SyncMeta = { rev: 4, cursor: 12, lastSyncedAt: '2026-11-06T10:00:00.000Z', stateHash: stateDigest({ budget: 1 }) };
+  assert.equal(stateEditedSinceSync({ budget: 1 }, synced), false);
+  assert.equal(stateEditedSinceSync({ budget: 1, rules: [{ pattern: 'TESCO' }] }, synced), true);
+  assert.equal(stateEditedSinceSync({ budget: 1 }, { rev: 0, cursor: 0 }), false);
+});
+
+test('the digest ignores object key order but not the document length', () => {
+  assert.equal(stateDigest({ a: 1, b: 2 }), stateDigest({ b: 2, a: 1 }));
+  assert.notEqual(stateDigest({ a: 1 }), stateDigest({ a: 12 }));
+});
+
+test('sync metadata written before the digest falls back to the save time', () => {
+  const legacy: SyncMeta = { rev: 4, cursor: 12, lastSyncedAt: '2026-11-06T10:00:00.000Z' };
+  assert.equal(stateEditedSinceSync({ savedAt: '2026-11-06T09:00:00.000Z' }, legacy), false);
+  assert.equal(stateEditedSinceSync({ savedAt: '2026-11-06T11:00:00.000Z' }, legacy), true);
 });
 
 test('retry delay grows exponentially and is capped', () => {

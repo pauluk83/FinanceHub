@@ -17,6 +17,8 @@ export interface SyncMeta {
   rev: number;
   cursor: number;
   lastSyncedAt?: string;
+  /** Digest of the document that last reached the server. */
+  stateHash?: string;
 }
 
 export interface RemoteDocument<T> {
@@ -51,6 +53,36 @@ export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   const record = value as Record<string, unknown>;
   return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(',')}}`;
+}
+
+/**
+ * Stable digest of a canonical document. It records which state the server
+ * already holds, so an edit saved while the engine was starting is not
+ * mistaken for one that was synced. The length is part of the value, so two
+ * documents of different sizes can never share a digest.
+ */
+export function stateDigest(value: unknown): string {
+  const text = typeof value === 'string' ? value : canonicalJson(value);
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${(hash >>> 0).toString(16)}:${text.length}`;
+}
+
+/**
+ * True when a stored document holds edits that never reached the server.
+ * Metadata written before the digest existed falls back to the save time.
+ */
+export function stateEditedSinceSync(
+  state: { savedAt?: unknown } | null | undefined,
+  meta: SyncMeta,
+): boolean {
+  if (!state || meta.rev <= 0) return false;
+  if (meta.stateHash) return stateDigest(state) !== meta.stateHash;
+  const savedAt = typeof state.savedAt === 'string' ? state.savedAt : '';
+  return !meta.lastSyncedAt || savedAt > meta.lastSyncedAt;
 }
 
 /** Keys that must never carry a plaintext value into a cloud document. */

@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.3",
-  "buildId": "ca96c5b1b701",
+  "buildId": "b235718f179d",
   "builtAt": "2026-12-03",
   "releases": [
     {
@@ -29,7 +29,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Tick pending Starling rows by default and remove the Enable Banking section",
             "Tick pending Starling rows by default and remove the Enable Banking section",
             "Remove the saved filter controls from the transaction log",
-            "Open the transaction log on the current month and follow the calendar"
+            "Open the transaction log on the current month and follow the calendar",
+            "Keep edits saved while sync starts and stop the startup pull replacing them"
           ]
         }
       ]

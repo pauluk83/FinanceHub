@@ -9,6 +9,8 @@ import {
   planSettingsSync,
   readRemoteDocument,
   retryDelay,
+  stateDigest,
+  stateEditedSinceSync,
   summarizeConflicts,
   toStoredConflict,
   CONFLICT_LIMIT,
@@ -79,6 +81,7 @@ function normalizeMeta(value: unknown): SyncMeta {
     rev: Math.max(0, Math.floor(finite(record.rev))),
     cursor: Math.max(0, finite(record.cursor)),
     ...(typeof record.lastSyncedAt === 'string' ? { lastSyncedAt: record.lastSyncedAt } : {}),
+    ...(typeof record.stateHash === 'string' ? { stateHash: record.stateHash } : {}),
   };
 }
 
@@ -224,6 +227,7 @@ export class CloudSyncEngine {
   async initialize(localState: AppState): Promise<void> {
     this.localState = localState;
     this.load();
+    this.queueEditedSinceSync();
     this.phase = this.outbox.length ? 'pending' : 'idle';
     this.emit();
 
@@ -251,7 +255,7 @@ export class CloudSyncEngine {
    */
   setLocalState(localState: AppState): void {
     this.localState = localState;
-    if (!this.ready || this.stopped) return;
+    if (this.stopped) return;
 
     const signature = canonicalJson(localState);
     if (this.lastRemoteSignature === signature) return;
@@ -270,7 +274,9 @@ export class CloudSyncEngine {
     this.phase = 'pending';
     this.message = undefined;
     this.emit();
-    this.schedule(500);
+    // Before the first pull settles there is no sync to schedule yet;
+    // `initialize` starts the push itself once that pull returns.
+    if (this.ready) this.schedule(500);
   }
 
   wake(): void {
@@ -384,6 +390,26 @@ export class CloudSyncEngine {
     this.conflicts = normalizeConflicts(readJson<unknown>(conflictsKey(this.userId), null));
   }
 
+  /**
+   * An edit saved while the engine was still starting never reached the
+   * outbox. Queue it before the first pull, so a newer server copy becomes a
+   * kept conflict instead of silently replacing it.
+   */
+  private queueEditedSinceSync(): void {
+    const state = this.localState;
+    if (!state || this.outbox.length || !stateEditedSinceSync(state, this.meta)) return;
+    const next = enqueueOutbox({
+      items: this.outbox,
+      state,
+      recordId: this.userId,
+      deviceId: this.deviceId,
+      baseRev: this.meta.rev,
+    });
+    if (next === this.outbox) return;
+    this.outbox = next;
+    this.saveOutbox();
+  }
+
   private saveMeta(): void {
     if (!writeJson(metaKey(this.userId), this.meta)) {
       this.storageError = 'Sync progress could not be saved on this device.';
@@ -448,10 +474,12 @@ export class CloudSyncEngine {
   }
 
   private applyRemote(remote: RemoteDocument<AppState>): void {
-    const changed = !this.localState || canonicalJson(remote.state) !== canonicalJson(this.localState);
+    const signature = canonicalJson(remote.state);
+    const changed = !this.localState || signature !== canonicalJson(this.localState);
     this.meta.rev = Math.max(this.meta.rev, remote.rev);
     this.meta.lastSyncedAt = new Date().toISOString();
-    this.lastRemoteSignature = canonicalJson(remote.state);
+    this.meta.stateHash = stateDigest(signature);
+    this.lastRemoteSignature = signature;
     this.localState = remote.state;
     this.saveMeta();
     if (changed) this.onRemote(remote.state);
@@ -479,10 +507,12 @@ export class CloudSyncEngine {
         this.phase = 'synced';
         this.emit();
         break;
-      case 'ack':
+      case 'ack': {
+        const signature = canonicalJson(plan.remote.state);
         this.meta.rev = Math.max(this.meta.rev, plan.remote.rev);
         this.meta.lastSyncedAt = new Date().toISOString();
-        this.lastRemoteSignature = canonicalJson(plan.remote.state);
+        this.meta.stateHash = stateDigest(signature);
+        this.lastRemoteSignature = signature;
         this.localState = plan.remote.state;
         this.outbox = [];
         this.saveMeta();
@@ -490,6 +520,7 @@ export class CloudSyncEngine {
         this.phase = 'synced';
         this.emit();
         break;
+      }
       case 'conflict':
         this.recordConflict(plan.pending, plan.remote);
         this.applyRemote(plan.remote);
@@ -524,10 +555,12 @@ export class CloudSyncEngine {
     const status = data && typeof data === 'object' ? (data as Record<string, unknown>).status : null;
     if (status === 'applied' || status === 'duplicate') {
       const response = data as Record<string, unknown>;
+      const signature = canonicalJson(item.state);
       this.meta.rev = Math.max(this.meta.rev, Math.floor(finite(response.rev, item.baseRev)));
       this.meta.cursor = Math.max(this.meta.cursor, finite(response.sync_seq));
       this.meta.lastSyncedAt = new Date().toISOString();
-      this.lastRemoteSignature = canonicalJson(item.state);
+      this.meta.stateHash = stateDigest(signature);
+      this.lastRemoteSignature = signature;
       this.localState = item.state;
       this.outbox = [];
       this.saveMeta();
