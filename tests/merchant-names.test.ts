@@ -78,17 +78,32 @@ test('unknown lines are left exactly as the bank wrote them', () => {
   assert.equal(normaliseMerchantName(''), '');
 });
 
-test('every dictionary entry seeds an editable rule, in first-match order', () => {
+test('each shop seeds one rule, not one per spelling', () => {
   const seeds = merchantRuleSeeds();
   assert.ok(seeds.length > 50, `expected the dictionary in the rules, got ${seeds.length}`);
+  const names = seeds.map((seed) => seed.name);
+  assert.equal(new Set(names).size, names.length, 'no shop or person appears twice');
   for (const seed of seeds) {
-    assert.match(seed.pattern, /^[a-z0-9&' .-]+$/, `pattern reads as typed: ${seed.pattern}`);
-    assert.ok(seed.name, seed.pattern);
+    assert.ok(seed.pattern.trim(), seed.name);
+    assert.ok(['contains', 'regex', 'equals'].includes(seed.operator), seed.name);
   }
-  const tescoFuel = seeds.findIndex((seed) => seed.pattern === 'tesco pfs');
-  const tesco = seeds.findIndex((seed) => seed.pattern === 'tesco');
+  const tescoFuel = seeds.findIndex((seed) => seed.name === 'Tesco Fuel');
+  const tesco = seeds.findIndex((seed) => seed.name === 'Tesco');
   assert.ok(tescoFuel >= 0 && tescoFuel < tesco, 'the filling station is seeded before the supermarket');
   assert.ok(seeds.some((seed) => seed.operator === 'equals' && seed.name === 'Dan'));
+});
+
+test('one regex covers every spelling a bank uses', () => {
+  const seeds = merchantRuleSeeds();
+  const coffees = seeds.find((seed) => seed.name === 'McDonald\'s');
+  assert.equal(coffees?.operator, 'regex');
+  assert.ok(coffees && coffees.pattern.length < 120, 'the pattern stays inside the length limit');
+  const rules = applyMerchantRules([]);
+  for (const description of ['McDonalds 826033', "MCDONALD'S", 'Mcdonaldods', 'mc donalds']) {
+    assert.equal(suggestForTransaction(rules, { description }).name, "McDonald's", description);
+  }
+  const single = seeds.find((seed) => seed.name === 'Greggs');
+  assert.equal(single?.operator, 'contains');
 });
 
 test('seeded rules say the same thing as the dictionary', () => {
@@ -104,6 +119,20 @@ test('seeded rules say the same thing as the dictionary', () => {
     assert.equal(suggestForTransaction(rules, { description }).name, name, description);
   }
   assert.equal(suggestForTransaction(rules, { description: 'Andrew' }).name, '', 'a name inside a longer word is not a person');
+});
+
+test('the earlier one-rule-per-spelling seeds fold into the single shop rule', () => {
+  const spread = applyMerchantRules([]);
+  const seeded = spread.filter((rule) => rule.name === 'Co-op');
+  assert.equal(seeded.length, 1, 'one Co-op rule');
+  assert.equal(seeded[0].operator, 'regex');
+
+  const old = applyMerchantRules([
+    { id: 'rule_1', field: 'description', operator: 'contains', pattern: 'co op', priority: 10, name: 'Co-op', category: 'Food', tags: ['convenience'], enabled: true },
+    { id: 'rule_2', field: 'description', operator: 'contains', pattern: 'coop', priority: 20, name: 'Co-op', category: 'Food', tags: ['convenience'], enabled: true },
+  ]);
+  assert.equal(old.filter((rule) => rule.name === 'Co-op').length, 1, 'the pair collapses to one rule');
+  assert.equal(old.filter((rule) => String(rule.pattern) === 'co op').length, 0, 'the old spellings are gone');
 });
 
 test('seeding runs once and leaves an existing rule’s priority and category alone', () => {

@@ -808,6 +808,15 @@ const DATA_FIXES: { id: string; apply: (dataset: Dataset) => void }[] = [
       dataset.importRules = applyMerchantRules(dataset.importRules ?? []);
     },
   },
+  {
+    // The first seeding wrote one rule per spelling, so a shop the bank names
+    // five ways filled five rows. This folds those into the single rule per shop
+    // and leaves every rule the owner has edited alone.
+    id: 'merchant-rules-one-per-shop-2026-12-05',
+    apply: (dataset) => {
+      dataset.importRules = applyMerchantRules(dataset.importRules ?? []);
+    },
+  },
 ];
 
 export function applyDataFixes(state: AppState): AppState {

@@ -13,6 +13,7 @@ and the build time.
 - Match refund rows to their merchant so refunds are categorised too
 - Seed the merchant dictionary into Import rules so every name, category, tag and pattern can be amended
 - The Import rules sheet is the only naming authority during import review
+- One import rule per shop, with the near-identical spellings folded into it
 
 ## [2026.12.3] — 3 December 2026
 

@@ -43,7 +43,7 @@ interface MerchantEntry extends MerchantProfile {
 export interface MerchantRuleSeed {
   /** Matched against the normalised description. */
   pattern: string;
-  operator: 'contains' | 'equals';
+  operator: 'contains' | 'equals' | 'regex';
   name: string;
   category: string;
   tags: string[];
@@ -137,9 +137,12 @@ const PEOPLE = ['Dan', 'Lee', 'Kim', 'Steve', 'Callum', 'Rowan', 'Sue', 'Russell
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** `pure gym` matches "PURE GYM" and "PUREGYM"; `^…\\b` keeps it a whole word. */
+/** `pure gym` matches "PURE GYM" and "PUREGYM"; spacing is free. */
+const phraseSource = (phrase: string) => phrase.trim().split(/\s+/).map(escapeRegex).join('\\s*');
+
+/** `^…\\b` keeps a phrase a whole word at the start of the line. */
 function phrasePattern(phrase: string, exact: boolean): RegExp {
-  const body = phrase.trim().split(/\s+/).map(escapeRegex).join('\\s*');
+  const body = phraseSource(phrase);
   return new RegExp(exact ? `^${body}$` : `^${body}\\b`, 'i');
 }
 
@@ -205,21 +208,23 @@ export function normaliseMerchantName(description: unknown): string {
 }
 
 /**
- * Every dictionary entry as a rule the owner can see and edit. Merchants match
- * on a phrase, in dictionary order; people match the whole line.
+ * One rule per shop, not one per spelling: a shop with a single name is a plain
+ * `contains`, and a shop the bank spells several ways is one `regex` covering
+ * those spellings, so the sheet stays readable and editable. People match the
+ * whole line.
  */
 export function merchantRuleSeeds(): MerchantRuleSeed[] {
   const seeds: MerchantRuleSeed[] = [];
   for (const merchant of MERCHANTS) {
-    for (const phrase of merchant.phrases) {
-      seeds.push({
-        pattern: phrase,
-        operator: 'contains',
-        name: merchant.name,
-        category: merchant.category,
-        tags: [...merchant.tags],
-      });
-    }
+    seeds.push({
+      pattern: merchant.phrases.length === 1
+        ? merchant.phrases[0]
+        : `^(?:${merchant.phrases.map(phraseSource).join('|')})\\b`,
+      operator: merchant.phrases.length === 1 ? 'contains' : 'regex',
+      name: merchant.name,
+      category: merchant.category,
+      tags: [...merchant.tags],
+    });
   }
   for (const person of PEOPLE) {
     seeds.push({ pattern: person.toLowerCase(), operator: 'equals', name: person, category: '', tags: [] });
@@ -228,12 +233,32 @@ export function merchantRuleSeeds(): MerchantRuleSeed[] {
 }
 
 /**
+ * The spellings an earlier build seeded as separate rules. They say exactly what
+ * the single rule per shop now says, so they are folded away rather than left in
+ * the sheet beside it. Only a rule with the seeded name is removed, so an edited
+ * one is never lost.
+ */
+const SUPERSEDED_PHRASES = new Map<string, string>(
+  MERCHANTS
+    .filter((merchant) => merchant.phrases.length > 1)
+    .flatMap((merchant) => merchant.phrases.map((phrase) => [phrase, merchant.name] as [string, string])),
+);
+
+/**
  * Adds the dictionary to a rule list, once: a pattern that is already there is
  * left alone (only its missing name is filled in), and a new rule always lands
  * after the existing ones, so the owner's own priorities still win.
  */
 export function applyMerchantRules(rules: readonly ImportRule[]): ImportRule[] {
-  const next = rules.map((rule) => ({ ...rule }));
+  const next = rules
+    .filter((rule) => {
+      if (rule.field !== 'description' || rule.operator !== 'contains') return true;
+      const pattern = String(rule.pattern ?? '').trim().toLowerCase();
+      if (!SUPERSEDED_PHRASES.has(pattern)) return true;
+      // Only the spelling the seeding wrote: an edited name keeps its rule.
+      return SUPERSEDED_PHRASES.get(pattern) !== rule.name;
+    })
+    .map((rule) => ({ ...rule }));
   let priority = Math.max(0, ...next.map((rule) => Number(rule.priority) || 0));
   for (const seed of merchantRuleSeeds()) {
     const pattern = seed.pattern.toLowerCase();

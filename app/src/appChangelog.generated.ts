@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.5",
-  "buildId": "c2ef50c2d6a1",
+  "buildId": "3c71a562e708",
   "builtAt": "2026-12-05",
   "releases": [
     {
@@ -19,7 +19,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Normalise merchant names on import and fill Comments, Category and Tags",
             "Match refund rows to their merchant so refunds are categorised too",
             "Seed the merchant dictionary into Import rules so every name, category, tag and pattern can be amended",
-            "The Import rules sheet is the only naming authority during import review"
+            "The Import rules sheet is the only naming authority during import review",
+            "One import rule per shop, with the near-identical spellings folded into it"
           ]
         }
       ]
