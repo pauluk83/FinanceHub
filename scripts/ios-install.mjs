@@ -16,8 +16,9 @@
  * "Trust This Computer?" dialog — so this script re-pairs and waits for that tap
  * instead of blaming the lock screen.
  *
- * Waits the script controls are capped at 30 seconds (FINANCEHUB_TIMEOUT
- * overrides); the install transfers themselves are allowed longer.
+ * Speed: every wait polls once a second instead of sleeping in fixed blocks, and
+ * each install attempt is killed as soon as it stops producing output
+ * (FINANCEHUB_STALL, default 20s) rather than sitting on a long timeout.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
@@ -26,7 +27,10 @@ import { join } from 'node:path';
 
 const BUNDLE_ID = 'uk.financehub.app';
 const TIMEOUT_SECONDS = Number(process.env.FINANCEHUB_TIMEOUT ?? 30);
-const INSTALL_TIMEOUT = 150;
+/** Silence that means a transfer has stalled rather than being slow. */
+const STALL_SECONDS = Number(process.env.FINANCEHUB_STALL ?? 20);
+/** Hard ceiling per install attempt. */
+const INSTALL_CAP_SECONDS = Number(process.env.FINANCEHUB_INSTALL_TIMEOUT ?? 90);
 
 const flags = new Set(process.argv.slice(2));
 const skipBundle = flags.has('--skip-bundle');
@@ -71,8 +75,11 @@ function detectDistro() {
 
 const DISTRO = detectDistro();
 
-function wsl(script) {
-  const result = spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' });
+function wsl(script, timeoutSeconds = 15) {
+  const result = spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], {
+    encoding: 'utf8',
+    timeout: (timeoutSeconds + 10) * 1000,
+  });
   return `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
 }
 
@@ -99,7 +106,17 @@ function attachedInWsl() {
   // usbmuxd keeps a detached phone in its list until it reconnects, so trust
   // the Windows side first and then require a real UDID from WSL.
   if (!/attached/i.test(appleDevice())) return false;
-  return /[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}/.test(wsl('timeout 10 idevice_id -l 2>&1'));
+  return /[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}/.test(wsl('idevice_id -l 2>&1', 8));
+}
+
+/** Polls `check` once a second until it passes or the budget runs out. */
+function waitFor(check, seconds) {
+  const deadline = Date.now() + seconds * 1000;
+  for (;;) {
+    if (check()) return true;
+    if (Date.now() >= deadline) return false;
+    pause(1);
+  }
 }
 
 /** Runs the elevated helper and returns its transcript. */
@@ -160,13 +177,16 @@ The elevated attach did not finish. If you dismissed the prompt, run it again an
 choose Yes; otherwise check the cable.`);
     return false;
   }
+  if (!/RESULT: ATTACHED/i.test(transcript)) {
+    console.error(`
+The iPhone is not connected: usbipd found no Apple USB device to attach. Plug the
+phone in with a data-capable cable, unlock it, and run this again.`);
+    return false;
+  }
 
-  for (let waited = 0; waited < TIMEOUT_SECONDS; waited += 2) {
-    if (attachedInWsl()) {
-      console.log('The phone is attached.');
-      return true;
-    }
-    pause(2);
+  if (waitFor(attachedInWsl, TIMEOUT_SECONDS)) {
+    console.log('The phone is attached.');
+    return true;
   }
 
   console.error(`
@@ -184,12 +204,20 @@ Windows attached the phone but WSL still cannot see it. Run:
  */
 function pairPhone() {
   step('pairing with the phone');
-  const validate = () => wsl(`timeout ${Math.min(15, TIMEOUT_SECONDS)} idevicepair validate 2>&1`);
+  const validate = () => wsl('idevicepair validate 2>&1', 10);
+  const trusted = () => /SUCCESS/i.test(validate());
+  const visible = () => /[0-9A-Fa-f]{8}-/.test(wsl('idevice_id -l 2>&1', 8));
 
-  let reply = validate();
-  if (/SUCCESS/i.test(reply)) {
+  if (trusted()) {
     console.log('This computer is already trusted.');
     return true;
+  }
+
+  if (!visible()) {
+    console.error(`
+WSL cannot see the phone, so there is nothing to pair with. Check the cable and the
+usbipd attachment (npm run ios:install does this for you) and try again.`);
+    return false;
   }
 
   // A stale USB session reports InvalidHostID even with a valid pairing record.
@@ -197,16 +225,12 @@ function pairPhone() {
   // so heal that here instead of asking for a WSL usbmuxd restart.
   console.log('The host session is stale; re-attaching the phone to reset it.');
   const reset = attachElevated();
-  if (reset.status === 0) {
-    pause(3);
-    reply = validate();
-    if (/SUCCESS/i.test(reply)) {
-      console.log('Trusted again after the USB reset.');
-      return true;
-    }
+  if (reset.status === 0 && waitFor(trusted, 8)) {
+    console.log('Trusted again after the USB reset.');
+    return true;
   }
 
-  const pair = wsl(`timeout ${Math.min(20, TIMEOUT_SECONDS)} idevicepair pair 2>&1`);
+  const pair = wsl('idevicepair pair 2>&1', 20);
   if (/trust dialog/i.test(pair)) {
     console.log('The iPhone is asking whether to trust this computer — tap Trust and enter the passcode.');
   } else if (/SUCCESS/i.test(pair)) {
@@ -215,16 +239,28 @@ function pairPhone() {
     console.log('Asking the iPhone to trust this computer…');
   }
 
-  for (let waited = 0; waited < TIMEOUT_SECONDS; waited += 3) {
-    pause(3);
+  // Poll once a second so the moment the tap lands we carry on.
+  const deadline = Date.now() + TIMEOUT_SECONDS * 1000;
+  let askedAgain = 0;
+  let reply = pair;
+  const trustedNow = () => {
     reply = validate();
-    if (/SUCCESS/i.test(reply)) {
+    return /SUCCESS/i.test(reply);
+  };
+  for (;;) {
+    if (waitFor(trustedNow, 1)) {
       console.log('Trusted — continuing.');
       return true;
     }
-    // Keep asking while the dialog is up; the tap can take a moment.
-    if (/trust dialog/i.test(reply)) wsl(`timeout 10 idevicepair pair 2>&1`);
+    if (Date.now() >= deadline) break;
+    // Re-ask every few seconds while the dialog is up, without spamming it.
+    if (Date.now() - askedAgain > 5000) {
+      askedAgain = Date.now();
+      reply = wsl('idevicepair pair 2>&1', 10);
+    }
+    process.stdout.write('.');
   }
+  process.stdout.write('\n');
 
   console.error(`
 The iPhone did not accept this computer's pairing. Its last reply was:
@@ -241,7 +277,7 @@ then tap Trust when the dialog appears.
 }
 
 function isInstalled() {
-  return wsl(`timeout 15 ideviceinstaller -l 2>&1`).includes(BUNDLE_ID);
+  return wsl('ideviceinstaller -l 2>&1', 12).includes(BUNDLE_ID);
 }
 
 function makeIpa() {
@@ -253,27 +289,75 @@ function makeIpa() {
     'cd /tmp/financehub-ipa',
     'zip -qry /tmp/FinanceHub.ipa Payload',
   ].join(' && ');
-  const result = spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' });
-  return (result.status ?? 1) === 0;
+  return (spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' }).status ?? 1) === 0;
+}
+
+/**
+ * Runs a WSL command while watching its output, and kills it the moment it goes
+ * quiet for longer than STALL_SECONDS — a stalled AFC write would otherwise
+ * block for minutes. Dots show it is still alive.
+ */
+function runWatched(script) {
+  return new Promise((resolve) => {
+    const child = spawn('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script]);
+    const started = Date.now();
+    let output = '';
+    let lastOutput = started;
+    let settled = false;
+
+    const finish = (reason) => {
+      if (settled) return;
+      settled = true;
+      clearInterval(ticker);
+      try { child.kill('SIGKILL'); } catch { /* already gone */ }
+      process.stdout.write('\n');
+      resolve({ output: output.trim(), reason, seconds: (Date.now() - started) / 1000 });
+    };
+
+    const ticker = setInterval(() => {
+      const now = Date.now();
+      if (now - lastOutput > STALL_SECONDS * 1000) finish('stalled');
+      else if (now - started > INSTALL_CAP_SECONDS * 1000) finish('timed out');
+      else process.stdout.write('.');
+    }, 1000);
+
+    const collect = (chunk) => {
+      output += chunk;
+      lastOutput = Date.now();
+    };
+    child.stdout.on('data', collect);
+    child.stderr.on('data', collect);
+    child.on('close', () => finish('finished'));
+    child.on('error', (error) => {
+      output += String(error);
+      finish('failed');
+    });
+  });
 }
 
 /** Tries the .ipa first, then xtool's CoreDevice installer, then the raw .app. */
-function installApp() {
-  const hasIpa = makeIpa();
+async function installApp() {
+  const cap = `timeout ${INSTALL_CAP_SECONDS}s`;
   const attempts = [];
-  if (hasIpa) {
-    attempts.push(['ipa', `timeout ${INSTALL_TIMEOUT} ideviceinstaller -i /tmp/FinanceHub.ipa 2>&1 | tail -6`]);
+  if (makeIpa()) {
+    attempts.push(['ipa', `${cap} ideviceinstaller -i /tmp/FinanceHub.ipa 2>&1`]);
   } else {
     console.log('Could not package the .ipa (zip missing?); trying the other paths.');
   }
-  attempts.push(['xtool', `cd ${appDir} && timeout ${INSTALL_TIMEOUT} xtool dev run --usb 2>&1 | tail -8`]);
-  attempts.push(['app', `cd ${appDir} && timeout ${INSTALL_TIMEOUT} ideviceinstaller -i xtool/FinanceHub.app 2>&1 | tail -6`]);
+  attempts.push(['xtool', `cd ${appDir} && ${cap} xtool dev run --usb 2>&1`]);
+  attempts.push(['app', `cd ${appDir} && ${cap} ideviceinstaller -i xtool/FinanceHub.app 2>&1`]);
 
   for (const [name, script] of attempts) {
     step(`installing (${name})`);
-    const result = spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' });
-    const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
-    if (output) console.log(output.split(/\r?\n/).map((line) => `  ${line}`).join('\n'));
+    const result = await runWatched(script);
+    const tail = result.output.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(-6);
+    for (const line of tail) console.log(`  ${line}`);
+    if (result.reason !== 'finished') {
+      console.log(`  ${name} ${result.reason} after ${result.seconds.toFixed(0)}s; moving on.`);
+      // A killed wsl.exe can leave the WSL-side installer holding the device.
+      wsl("pkill -f 'ideviceinstaller' ; pkill -f 'xtool dev run' ; true", 8);
+      pause(1);
+    }
     if (isInstalled()) {
       console.log(`Installed with ${name}.`);
       return name;
@@ -283,57 +367,61 @@ function installApp() {
   return null;
 }
 
-if (!skipBundle) {
-  step('bundling the hosted web build into the app');
-  if (run('npm', ['run', 'bundle:ios']) !== 0) process.exit(1);
-}
+async function main() {
+  if (!skipBundle) {
+    step('bundling the hosted web build into the app');
+    if (run('npm', ['run', 'bundle:ios']) !== 0) process.exit(1);
+  }
 
-if (!skipBuild) {
-  step('building the iPhone app');
-  const build = spawnSync(
-    'wsl.exe',
-    ['-d', DISTRO, '--', 'bash', '-lc', `cd ${appDir} && xtool dev build`],
-    { stdio: 'inherit' },
-  );
-  if ((build.status ?? 1) !== 0) process.exit(build.status ?? 1);
-}
+  if (!skipBuild) {
+    step('building the iPhone app');
+    const build = spawnSync(
+      'wsl.exe',
+      ['-d', DISTRO, '--', 'bash', '-lc', `cd ${appDir} && xtool dev build`],
+      { stdio: 'inherit' },
+    );
+    if ((build.status ?? 1) !== 0) process.exit(build.status ?? 1);
+  }
 
-if (!connectPhone()) process.exit(1);
-if (!pairPhone()) process.exit(1);
+  if (!connectPhone()) process.exit(1);
+  if (!pairPhone()) process.exit(1);
 
-const method = installApp();
-if (!method) {
-  console.error(`
+  const method = await installApp();
+  if (!method) {
+    console.error(`
 None of the install paths completed. The phone stayed trusted for pairing, so the
 transfer itself is failing — check free storage on the iPhone and try again.`);
-  process.exit(1);
-}
-
-if (launch) {
-  step('launching');
-  const launched = spawnSync(
-    'wsl.exe',
-    ['-d', DISTRO, '--', 'bash', '-lc', `idevicedebug run ${BUNDLE_ID}`],
-    { stdio: 'inherit' },
-  );
-  if ((launched.status ?? 1) !== 0) {
-    console.log('Could not launch automatically — open FinanceHub from the Home Screen.');
+    process.exit(1);
   }
-}
 
-if (shot) {
-  step('screenshot');
-  const localShot = join(tmpdir(), 'financehub-ios.png');
-  const capture = spawnSync(
-    'wsl.exe',
-    ['-d', DISTRO, '--', 'bash', '-lc', `idevicescreenshot ${tempDir}/financehub-ios.png`],
-    { stdio: 'inherit' },
-  );
-  if ((capture.status ?? 1) === 0 && existsSync(localShot)) {
-    console.log(`Saved ${localShot}`);
-  } else {
-    console.log('The screenshot could not be taken (the phone may have locked again).');
+  if (launch) {
+    step('launching');
+    const launched = spawnSync(
+      'wsl.exe',
+      ['-d', DISTRO, '--', 'bash', '-lc', `idevicedebug run ${BUNDLE_ID}`],
+      { stdio: 'inherit' },
+    );
+    if ((launched.status ?? 1) !== 0) {
+      console.log('Could not launch automatically — open FinanceHub from the Home Screen.');
+    }
   }
+
+  if (shot) {
+    step('screenshot');
+    const localShot = join(tmpdir(), 'financehub-ios.png');
+    const capture = spawnSync(
+      'wsl.exe',
+      ['-d', DISTRO, '--', 'bash', '-lc', `idevicescreenshot ${tempDir}/financehub-ios.png`],
+      { stdio: 'inherit' },
+    );
+    if ((capture.status ?? 1) === 0 && existsSync(localShot)) {
+      console.log(`Saved ${localShot}`);
+    } else {
+      console.log('The screenshot could not be taken (the phone may have locked again).');
+    }
+  }
+
+  console.log(`\nInstalled with ${method}.`);
 }
 
-console.log(`\nInstalled with ${method}.`);
+await main();
