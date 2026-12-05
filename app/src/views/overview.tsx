@@ -367,7 +367,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
           sub={`Resolved for ${MONTH_LONG[month - 1]} — paid automatically on the due date`}
           actions={<><ExplainButton label="Explain bills" onClick={() => setExplanation(explainMonth(ds, engine, year, month, 'bills'))} /><button className="btn ghost sm" onClick={() => go('bills')}>View bills</button></>}
         >
-          <Table className="ledger-table-start" head={['Bill', 'Due', 'Countdown', 'Method', 'Amount', '']} numHead={[4]}>
+          <Table className="dash-bills-table ledger-table-start" head={['Bill', 'Due', 'Countdown', 'Method', 'Amount', '']} numHead={[4]}>
             {d.bills.map((b) => {
               const days = daysUntil(b.dueDate, today);
               const tone = b.paid ? 'green' : days < 0 ? 'red' : days <= 7 ? 'amber' : 'neutral';
@@ -383,6 +383,28 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
               );
             })}
           </Table>
+          <div className="row-cards dash-bills-cards">
+            {d.bills.map((b) => {
+              const days = daysUntil(b.dueDate, today);
+              const tone = b.paid ? 'green' : days < 0 ? 'red' : days <= 7 ? 'amber' : 'neutral';
+              return (
+                <article className="row-card" key={b.name}>
+                  <header>
+                    <strong className="row-card-name">{b.name}</strong>
+                    <strong className="row-card-amount">{gbp(b.amountPence)}</strong>
+                  </header>
+                  <div className="row-card-meta">
+                    <span>Due {dateUk(b.dueDate)}</span>
+                    <Badge tone={tone}>{b.paid ? 'Paid' : countdownLabel(days)}</Badge>
+                    <span>{b.paymentMethod || '—'}</span>
+                  </div>
+                  <div className="row-card-actions">
+                    <ExplainButton label="Explain" onClick={() => setExplanation(explainBill(ds, engine, year, month, b.name))} />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
           {d.bills.length === 0 && <Empty>No bills scheduled for this month.</Empty>}
         </Section>
 

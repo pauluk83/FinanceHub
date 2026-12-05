@@ -277,6 +277,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   backdrop-filter: blur(10px);
 }
 .topbar-left { min-width: 0; }
+.back-button { margin-bottom: 2px; }
 .view-title { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: 0.1px; }
 .view-sub { margin: 1px 0 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 9px; }
@@ -1426,7 +1427,8 @@ tr.locked td { color: var(--muted); }
 
 @media (max-width: 720px) {
   .bills-table, .accounts-table, .cards-table,
-  .dash-accounts-table, .dash-cards-table { display: none; }
+  .dash-accounts-table, .dash-cards-table,
+  .bill-changes-table, .dash-bills-table { display: none; }
   .row-cards { display: grid; gap: 10px; padding: 12px; }
   .row-card {
     display: grid;
@@ -1449,6 +1451,7 @@ tr.locked td { color: var(--muted); }
   .row-card-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: var(--phone-small); }
   .row-card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .row-card-actions .btn { flex: 1 1 auto; }
+  .row-card-note { margin: 0; color: var(--muted); font-size: var(--phone-small); }
   .row-card-check { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
   .palette-head { padding: 6px 8px; }
 }

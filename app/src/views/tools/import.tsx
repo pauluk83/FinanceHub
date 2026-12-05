@@ -16,7 +16,7 @@ import { batchLockedMonths, commitImportBatch, undoImportBatch } from '../../../
 import { classifyAccount } from '../../../../core/accounts';
 import { normaliseTags } from '../../../../core/categories';
 import { ruleFieldText, suggestForTransaction } from '../../../../core/importRules';
-import type { StageCandidate, StageRow } from './staging';
+import { mergeStagedRows, type StageCandidate, type StageRow } from './staging';
 import { StarlingFeedSection } from './starlingFeed';
 import { onIncomingImport, takeIncomingImport } from '../../incomingImport';
 
@@ -42,10 +42,10 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
   const outsideCount = staging.filter((r) => r.outOfWindow).length;
   const ready = staging.filter((r) => r.add && !r.outOfWindow);
 
-  const stageCandidates = (candidates: StageCandidate[], source: string) => {
+  const stageCandidates = (candidates: StageCandidate[], source: string, mode: 'replace' | 'merge' = 'replace', refreshStarling = false) => {
     const existing = ds.transactions.filter((t) => t.autoBill !== true);
     const flags = detectDuplicates(existing, candidates);
-    setStaging(candidates.map((candidate, index) => {
+    const prepared = candidates.map((candidate, index) => {
       const suggestion = suggestForTransaction(ds.importRules ?? [], {
         description: candidate.description,
         account,
@@ -70,8 +70,9 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         ruleId: suggestion.rule?.id,
         ruleLabel: suggestion.rule ? ruleFieldText(suggestion.rule) : undefined,
       };
-    }));
-    setFileName(source);
+    });
+    setStaging((current) => (mode === 'merge' ? mergeStagedRows(current, prepared, { refreshStarling }) : prepared));
+    setFileName((current) => (mode === 'merge' && current ? current : source));
   };
 
   const applySuggestions = () => {

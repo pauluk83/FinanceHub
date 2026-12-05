@@ -17,6 +17,7 @@ and the build time.
 - iPhone: native amount pad, receipt scanning with OCR, and a card ledger on phones
 - Receipt scans are read for their figures only: no photo is kept, and old receipt ids are stripped
 - Phone: one card per bill, account and card; a menu that clears the keyboard with Back and Home; iPhone alerts; Starling checks settled and pending on open; PIP and UC start unticked; the dashboard duplicate warning is gone
+- Phone: one card per bill, account and card; a menu that clears the keyboard with Back and Home; iPhone alerts; Starling checks settled and pending on open; PIP and UC start unticked; the dashboard duplicate warning is gone
 
 ## [2026.12.3] — 3 December 2026
 

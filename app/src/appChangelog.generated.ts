@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.5",
-  "buildId": "534a79e36c86",
+  "buildId": "343801eb125a",
   "builtAt": "2026-12-05",
   "releases": [
     {
@@ -23,6 +23,7 @@ export const APP_CHANGELOG: AppChangelog = {
             "One import rule per shop, with the near-identical spellings folded into it",
             "iPhone: native amount pad, receipt scanning with OCR, and a card ledger on phones",
             "Receipt scans are read for their figures only: no photo is kept, and old receipt ids are stripped",
+            "Phone: one card per bill, account and card; a menu that clears the keyboard with Back and Home; iPhone alerts; Starling checks settled and pending on open; PIP and UC start unticked; the dashboard duplicate warning is gone",
             "Phone: one card per bill, account and card; a menu that clears the keyboard with Back and Home; iPhone alerts; Starling checks settled and pending on open; PIP and UC start unticked; the dashboard duplicate warning is gone"
           ]
         }

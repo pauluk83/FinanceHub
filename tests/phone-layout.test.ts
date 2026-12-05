@@ -42,23 +42,27 @@ test('a phone shows ledger cards and never the wide table', () => {
 
 test('bills, accounts and cards are one card per row on a phone', () => {
   assert.match(ledgerCss, /\.bills-table, \.accounts-table, \.cards-table,/);
-  assert.match(ledgerCss, /\.dash-accounts-table, \.dash-cards-table \{ display: none; \}/);
+  assert.match(ledgerCss, /\.dash-accounts-table, \.dash-cards-table,\s*\.bill-changes-table, \.dash-bills-table \{ display: none; \}/);
   assert.match(ledgerCss, /\.row-cards \{ display: grid; gap: 10px; padding: 12px; \}/);
   assert.match(ledgerCss, /\.row-card \{/);
   const money = readFileSync(new URL('../app/src/views/money.tsx', import.meta.url), 'utf8');
   assert.match(money, /className="bills-table ledger-table-start"/);
   assert.match(money, /className="accounts-table ledger-table-start"/);
   assert.match(money, /className="cards-table ledger-table-start"/);
-  assert.equal((money.match(/className="row-cards/g) ?? []).length, 3, 'bills, accounts and cards each have a card list');
+  assert.match(money, /className="bill-changes-table ledger-table-start"/);
+  assert.equal((money.match(/className="row-cards/g) ?? []).length, 4, 'bills, accounts, cards and bill changes each have a card list');
   const overview = readFileSync(new URL('../app/src/views/overview.tsx', import.meta.url), 'utf8');
   assert.match(overview, /className="dash-accounts-table"/);
   assert.match(overview, /className="dash-cards-table"/);
+  assert.match(overview, /className="dash-bills-table ledger-table-start"/);
 });
 
 test('the dashboard no longer repeats the duplicate warning, and the menu closes on iOS', () => {
   const overview = readFileSync(new URL('../app/src/views/overview.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(overview, /duplicate groups|Review in Data health/);
   const app = readFileSync(new URL('../app/src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /Back to the previous section/);
+  assert.match(app, /pushViewHistory/);
   assert.match(app, /window\.visualViewport/);
   assert.match(app, /palette-head/);
   assert.match(app, /aria-label="Back to the page"/);

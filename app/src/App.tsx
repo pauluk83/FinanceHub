@@ -3,6 +3,7 @@ import { buildEngine } from '../../core/engine';
 import { availableYears } from '../../core/yearRollover';
 import { syncBillTransactions } from '../../core/billTransactions';
 import { syncProviderPaymentsFromBills } from '../../core/providerBillLink';
+import { pushViewHistory } from './viewHistory';
 import type { Dataset, MonthLock } from '../../core/engine';
 import {
   LOCAL_USER_ID,
@@ -326,6 +327,25 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
       : null,
   );
   const [view, setView] = useState(() => (state.dataset.accounts.length === 0 && state.dataset.transactions.length === 0 ? 'setup' : 'dashboard'));
+  const viewRef = useRef(view);
+  const [viewHistory, setViewHistory] = useState<string[]>([]);
+  useEffect(() => { viewRef.current = view; }, [view]);
+  /** A user move between sections; one Back press returns to where they were. */
+  const navigate = (next: string) => {
+    const previous = viewRef.current;
+    if (next !== previous) {
+      setViewHistory((history) => pushViewHistory(history, previous, next));
+      viewRef.current = next;
+    }
+    setView(next);
+  };
+  const goBack = () => {
+    const previous = viewHistory[viewHistory.length - 1];
+    if (!previous) return;
+    setViewHistory((history) => history.slice(0, -1));
+    viewRef.current = previous;
+    setView(previous);
+  };
   const [navTip, setNavTip] = useState<{ label: string; text: string; top: number; left: number } | null>(null);
   const [month, setMonth] = useState(() => Number(state.dataset.settings.asOfDate.slice(5, 7)) || 11);
   // The year being viewed is separate from the configured target year, so
@@ -755,7 +775,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     theme: state.theme,
     setTheme,
     notify,
-    go: setView,
+    go: navigate,
     userId: user.id,
     userEmail: localAccount?.email ?? user.email,
     isLocal: user.local,
@@ -905,7 +925,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
                 <button
                   key={item.id}
                   className={`nav-item ${view === item.id ? 'active' : ''}`}
-                  onClick={() => { setView(item.id); hideNavTip(); }}
+                  onClick={() => { navigate(item.id); hideNavTip(); }}
                   onMouseEnter={(event) => showNavTip(event, item.label, item.tip)}
                   onMouseLeave={hideNavTip}
                   onFocus={(event) => showNavTip(event, item.label, item.tip)}
@@ -966,6 +986,9 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
         <a className="skip-link" href="#main">{t('a11y.skip')}</a>
         <header className="topbar">
           <div className="topbar-left">
+            {viewHistory.length > 0 && (
+              <button className="btn ghost sm back-button" type="button" onClick={goBack} aria-label="Back to the previous section">← Back</button>
+            )}
             <h1 className="view-title">{current.label}</h1>
             <p className="view-sub">{SUBTITLES[view] ?? 'FinanceHub'}</p>
           </div>
@@ -1022,7 +1045,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
             <button
               className="btn ghost"
               type="button"
-              onClick={() => setView('alerts')}
+              onClick={() => navigate('alerts')}
               title={`${notificationUnread} unread bill or balance alert${notificationUnread === 1 ? '' : 's'}`}
               aria-label={`Notifications${notificationUnread ? `, ${notificationUnread} unread` : ''}`}
             >
@@ -1052,7 +1075,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
           {demo && (
             <div className="notice info demo-banner" role="status">
               <span><strong>Demo workspace.</strong> Sample data only — nothing is saved to your account.</span>
-              <button className="btn ghost sm" onClick={() => setView('setup')}>Open guided setup</button>
+              <button className="btn ghost sm" onClick={() => navigate('setup')}>Open guided setup</button>
             </div>
           )}
           {recoveryNotice && (
@@ -1085,7 +1108,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
               key={tab.id}
               type="button"
               className={`mobile-tab ${view === tab.id ? 'active' : ''}`}
-              onClick={() => setView(tab.id)}
+              onClick={() => navigate(tab.id)}
               aria-current={view === tab.id ? 'page' : undefined}
             >
               <span className="mobile-tab-icon" aria-hidden>{tab.icon}</span>
@@ -1114,7 +1137,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
             <div className="palette-head">
               <button className="btn ghost sm" type="button" onClick={() => setPalette(false)} aria-label="Back to the page">← Back</button>
               <span className="palette-head-label">Jump to</span>
-              <button className="btn ghost sm" type="button" onClick={() => { setPalette(false); setQuery(''); setView('dashboard'); }}>⌂ Home</button>
+              <button className="btn ghost sm" type="button" onClick={() => { setPalette(false); setQuery(''); navigate('dashboard'); }}>⌂ Home</button>
               <button className="btn ghost sm" type="button" onClick={() => setPalette(false)} aria-label="Close the menu">✕</button>
             </div>
             <input
@@ -1125,8 +1148,8 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter') return;
-                if (filtered[0]) setView(filtered[0].id);
-                else if (searchResults[0]) setView(searchResults[0].view);
+                if (filtered[0]) navigate(filtered[0].id);
+                else if (searchResults[0]) navigate(searchResults[0].view);
                 else return;
                 setPalette(false);
                 setQuery('');
@@ -1137,7 +1160,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
                 <button
                   key={item.id}
                   className={`palette-item ${index === 0 ? 'active' : ''}`}
-                  onClick={() => { setView(item.id); setPalette(false); setQuery(''); }}
+                  onClick={() => { navigate(item.id); setPalette(false); setQuery(''); }}
                 >
                   <span>{item.label}</span>
                   <span className="group">{MONTH_LONG[month - 1]}</span>
@@ -1152,7 +1175,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
                 <button
                   key={result.id}
                   className="palette-item"
-                  onClick={() => { setView(result.view); setPalette(false); setQuery(''); }}
+                  onClick={() => { navigate(result.view); setPalette(false); setQuery(''); }}
                 >
                   <span>{result.title}</span>
                   <span className="group">{result.kind} · {result.detail}</span>

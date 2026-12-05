@@ -1472,6 +1472,13 @@ export function Bills({ ds, engine, year, month, update, notify, go }: ViewProps
     notify(change.mode === 'stop' ? `Stopped ${change.bill} from ${dateUk(change.from)}` : 'Bill change added');
   };
 
+  /** Remove a dated change by its saved position; `update` hands us a clone. */
+  const removeBillChange = (changeToRemove: (typeof ds.billChanges)[number]) => {
+    const index = ds.billChanges.indexOf(changeToRemove);
+    if (index < 0) return;
+    update((d) => { d.billChanges.splice(index, 1); });
+  };
+
   return (
     <>
       <Section
@@ -1866,7 +1873,7 @@ export function Bills({ ds, engine, year, month, update, notify, go }: ViewProps
       </Section>
 
       <Section title={planning ? `Bill changes for ${year}` : 'Bill changes'} sub="Latest matching override wins; same From/To month is a one-off. A dated change is the way to alter one month without rewriting the bill's base amount.">
-        <Table className="ledger-table-start" head={['Bill', 'From', 'To', 'Amount', 'Due override', 'Type', 'Note', '']} numHead={[3]}>
+        <Table className="bill-changes-table ledger-table-start" head={['Bill', 'From', 'To', 'Amount', 'Due override', 'Type', 'Note', '']} numHead={[3]}>
           {ds.billChanges.filter((c) => !planning || ((!c.appliesFrom || c.appliesFrom <= planEnd) && (!c.appliesTo || c.appliesTo >= planStart))).map((c, i) => (
             <tr key={`${c.bill}-${c.appliesFrom}-${c.appliesTo}-${i}`}>
               <td>{c.bill}</td>
@@ -1876,17 +1883,30 @@ export function Bills({ ds, engine, year, month, update, notify, go }: ViewProps
               <td className="muted">{c.dueDateOverride ? dateUk(c.dueDateOverride) : typeof c.dueDayOverride === 'number' ? `Day ${c.dueDayOverride}` : '—'}</td>
               <td className="muted small">{c.skip ? `Removed for ${year}` : c.changeType || '—'}</td>
               <td className="muted small">{c.note || '—'}</td>
-              <td><button className="btn ghost sm" onClick={() => {
-                // `update` hands the mutator a cloned dataset, so this row's object
-                // is not the clone's object and an identity filter would match
-                // nothing. Remove it by its position in the saved list instead.
-                const index = ds.billChanges.indexOf(c);
-                if (index < 0) return;
-                update((d) => { d.billChanges.splice(index, 1); });
-              }}>Remove</button></td>
+              <td><button className="btn ghost sm" onClick={() => removeBillChange(c)}>Remove</button></td>
             </tr>
           ))}
         </Table>
+        <div className="row-cards bill-changes-cards">
+          {ds.billChanges.filter((c) => !planning || ((!c.appliesFrom || c.appliesFrom <= planEnd) && (!c.appliesTo || c.appliesTo >= planStart))).map((c, i) => (
+            <article className="row-card" key={`${c.bill}-${c.appliesFrom}-${c.appliesTo}-${i}`}>
+              <header>
+                <strong className="row-card-name">{c.bill}</strong>
+                <strong className="row-card-amount">{c.amountOverridePence === null ? '—' : gbp(c.amountOverridePence)}</strong>
+              </header>
+              <div className="row-card-meta">
+                <span>{dateUk(c.appliesFrom)}</span>
+                <span>{c.appliesTo ? `to ${dateUk(c.appliesTo)}` : 'no end date'}</span>
+                <span>{c.dueDateOverride ? `Due ${dateUk(c.dueDateOverride)}` : typeof c.dueDayOverride === 'number' ? `Day ${c.dueDayOverride}` : 'Same due date'}</span>
+                <span>{c.skip ? `Removed for ${year}` : c.changeType || '—'}</span>
+              </div>
+              {c.note && <p className="row-card-note">{c.note}</p>}
+              <div className="row-card-actions">
+                <button className="btn ghost sm" onClick={() => removeBillChange(c)}>Remove</button>
+              </div>
+            </article>
+          ))}
+        </div>
         {ds.billChanges.length === 0 && <Empty>No bill changes yet. Add one below for a one-off month or a dated range.</Empty>}
         <div className="inline-form">
           <Field label="Bill">

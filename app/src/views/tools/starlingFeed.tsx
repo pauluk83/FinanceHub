@@ -13,7 +13,7 @@ import { nativeStarlingBridge } from '../../starlingNative';
 
 type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
   ds: Dataset;
-  stageCandidates: (candidates: StageCandidate[], source: string) => void;
+  stageCandidates: (candidates: StageCandidate[], source: string, mode?: 'replace' | 'merge', refreshStarling?: boolean) => void;
   clearImportError: () => void;
 };
 
@@ -155,11 +155,11 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
     selected: StarlingAccount,
     range: { min: string; max: string; problem: string | null },
     source: 'auto' | 'manual',
-  ) => {
-    if (!starlingBridge) return;
+  ): Promise<boolean> => {
+    if (!starlingBridge) return false;
     if (range.problem) {
       setBankError(range.problem);
-      return;
+      return false;
     }
     setBankBusy(true);
     setBankError('');
@@ -172,7 +172,7 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
       });
       if (!result.ok) {
         setBankError(result.error ?? 'Starling transactions could not be loaded.');
-        return;
+        return false;
       }
       const rows = starlingImportRows(result.value);
       const candidates = rows.map((row) => ({
@@ -186,7 +186,9 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
       }));
       const pendingCount = rows.filter((row) => row.pending).length;
       void loadBalance(selected.accountUid);
-      stageCandidates(candidates, `Starling — ${selected.name}`);
+      // Merge, never replace: a CSV (or an edit) already in the review grid is
+      // the owner's work, and a pull that finds nothing must leave it alone.
+      if (rows.length > 0) stageCandidates(candidates, `Starling — ${selected.name}`, 'merge', true);
       clearImportError();
       const afterAsOf = rows.filter((row) => row.date > ds.settings.asOfDate).length;
       // An automatic check stays quiet when there is nothing new; a manual fetch
@@ -196,8 +198,10 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
           ? 'No Starling transactions in this range'
           : `${rows.length} Starling transaction${rows.length === 1 ? '' : 's'} loaded — review before adding${pendingCount > 0 ? ` (${pendingCount} pending)` : ''}${afterAsOf > 0 ? ` (${afterAsOf} after your As-of date of ${dateUk(ds.settings.asOfDate)})` : ''}`);
       }
+      return true;
     } catch {
       setBankError('Starling transactions could not be loaded.');
+      return false;
     } finally {
       setBankBusy(false);
     }
@@ -237,15 +241,19 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
     if (pulledAccounts.current.has(bankAccountUid)) return;
     const selected = bankAccounts.find((entry) => entry.accountUid === bankAccountUid);
     if (!selected) return;
-    pulledAccounts.current.add(bankAccountUid);
     const run = checkRun.current + 1;
     checkRun.current = run;
     setChecking(true);
+    // Claim the account before the request so a re-render cannot start a second
+    // check; a failure gives it back for the next attempt.
+    pulledAccounts.current.add(bankAccountUid);
     void pullFeed(
       selected,
       starlingLatestWindow(ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
       'auto',
-    ).finally(() => {
+    ).then((ok) => {
+      if (!ok) pulledAccounts.current.delete(bankAccountUid);
+    }).finally(() => {
       if (checkRun.current === run) setChecking(false);
     });
   }, [starlingBridge, bankHasToken, bankAccountUid, bankAccounts]);
