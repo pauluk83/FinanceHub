@@ -360,19 +360,21 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
             }
 
         case "scanReceipt":
-            scanReceipt { [weak self] reading, problem in
+            scanReceipt { [weak self] reading, cancelled, problem in
                 Task { @MainActor in
                     guard let self else { return }
+                    if cancelled {
+                        self.reply(id, ["cancelled": true])
+                        return
+                    }
                     guard let reading else {
                         self.reply(id, [:], ok: false, error: problem ?? "The receipt was not read.")
                         return
                     }
                     self.reply(id, [
-                        "receiptId": reading.id,
                         "amount": reading.amount,
                         "date": reading.date,
                         "merchant": reading.merchant,
-                        "text": reading.text,
                     ])
                 }
             }
@@ -392,14 +394,16 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
         host.present(AmountKeypadViewController(initial: initial, completion: completion), animated: true)
     }
 
-    private func scanReceipt(completion: @escaping (ReceiptReading?, String?) -> Void) {
+    private func scanReceipt(completion: @escaping (ReceiptReading?, Bool, String?) -> Void) {
         guard let host = topViewController else {
-            completion(nil, "FinanceHub could not open the camera.")
+            completion(nil, false, "FinanceHub could not open the camera.")
             return
         }
-        let scanner = ReceiptScanner { reading in completion(reading, nil) }
+        let scanner = ReceiptScanner { reading, cancelled in
+            completion(reading, cancelled, reading == nil && !cancelled ? "The slip could not be read." : nil)
+        }
         if !scanner.start(from: host) {
-            completion(nil, "This device cannot scan documents.")
+            completion(nil, false, "This device cannot scan documents.")
         }
     }
 

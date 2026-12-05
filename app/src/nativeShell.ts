@@ -229,25 +229,19 @@ export async function openNativeAmountKeypad(value: string): Promise<string | nu
 }
 
 export interface NativeReceiptReading {
-  /** The photo's id in the shell's receipt store. */
-  id: string;
   amount: string;
   date: string;
   merchant: string;
-  text: string;
-}
-
-/** The photo behind a scanned row, served by the shell's loopback server. */
-export function nativeReceiptUrl(id: string): string {
-  return `/receipts/${encodeURIComponent(id)}.jpg`;
 }
 
 /**
- * Scans a receipt in the shell (document camera + Vision), returning the total,
- * the date and the shop it could read. Throws with the shell's own reason when
- * the scan is cancelled, unreadable or unsupported.
+ * Scans a receipt in the shell (document camera + Vision) and returns the total,
+ * the date and the shop it could read. The photo is read once and discarded, so
+ * there is no file to back up, sync or clean up. Returns null when the camera is
+ * closed without a scan; throws with the shell's own reason when the slip is
+ * unreadable or the device cannot scan.
  */
-export async function scanNativeReceipt(): Promise<NativeReceiptReading> {
+export async function scanNativeReceipt(): Promise<NativeReceiptReading | null> {
   const shell = shellApi();
   if (!shell?.call) throw new Error('Receipt scanning is only available in the iPhone app.');
   let reply: Record<string, unknown>;
@@ -256,14 +250,12 @@ export async function scanNativeReceipt(): Promise<NativeReceiptReading> {
   } catch (error) {
     throw new Error(error instanceof Error && error.message ? error.message : 'The receipt was not read.');
   }
-  const id = reply.receiptId;
-  if (typeof id !== 'string' || !id) throw new Error('The receipt was not read.');
+  // Closing the camera is not a failure; the form keeps what it had.
+  if (reply.cancelled === true) return null;
   return {
-    id,
     amount: typeof reply.amount === 'string' ? reply.amount : '',
     date: typeof reply.date === 'string' ? reply.date : '',
     merchant: typeof reply.merchant === 'string' ? reply.merchant : '',
-    text: typeof reply.text === 'string' ? reply.text : '',
   };
 }
 

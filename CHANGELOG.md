@@ -15,6 +15,7 @@ and the build time.
 - The Import rules sheet is the only naming authority during import review
 - One import rule per shop, with the near-identical spellings folded into it
 - iPhone: native amount pad, receipt scanning with OCR, and a card ledger on phones
+- Receipt scans are read for their figures only: no photo is kept, and old receipt ids are stripped
 
 ## [2026.12.3] — 3 December 2026
 

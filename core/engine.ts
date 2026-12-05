@@ -56,8 +56,6 @@ export interface Tx {
   importBatchId?: string;
   /** Set on a merged duplicate: the row that now carries its amount. */
   mergedIntoRow?: number;
-  /** A scanned receipt photo this row was entered from (iPhone shell only). */
-  receiptId?: string;
   /** The duplicate's amount before the merge, kept only for an exact undo. */
   mergedFromPence?: number;
   mergedAt?: string;

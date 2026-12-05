@@ -1,5 +1,6 @@
 import type { Dataset } from '../../core/engine';
 import { isCalendarDate } from '../../core/dates.ts';
+import { stripReceiptIds } from '../../core/receipts.ts';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -137,10 +138,14 @@ export function decodeBackupDataset(value: unknown): Dataset | null {
   if (!everyRecord(incomeSchedules.pip) || !everyRecord(incomeSchedules.uc)) return null;
   if (findUnsafeUrlField(parsed)) return null;
 
-  return structuredClone({
+  const dataset = structuredClone({
     ...parsed,
     monthLocks: parsed.monthLocks ?? {},
     changelog: Array.isArray(parsed.changelog) ? parsed.changelog : [],
     audit: Array.isArray(parsed.audit) ? parsed.audit : [],
   }) as unknown as Dataset;
+  // A backup made by the build that kept receipt photos carries ids that point at
+  // files this build never stores, so restoring it must not bring them back.
+  stripReceiptIds(dataset);
+  return dataset;
 }

@@ -8,6 +8,7 @@ import { baselineFor, recalculate, recordBill, type LedgerSpec } from '../../cor
 import { newRuleId, suggestForTransaction } from '../../core/importRules';
 import { describeMerchant, applyMerchantRules } from '../../core/merchantNames';
 import { normaliseCategory, normaliseTags } from '../../core/categories';
+import { stripReceiptIds } from '../../core/receipts';
 
 const OVO_SPEC: LedgerSpec = {
   rowsKey: 'statement',
@@ -815,6 +816,15 @@ const DATA_FIXES: { id: string; apply: (dataset: Dataset) => void }[] = [
     id: 'merchant-rules-one-per-shop-2026-12-05',
     apply: (dataset) => {
       dataset.importRules = applyMerchantRules(dataset.importRules ?? []);
+    },
+  },
+  {
+    // The iPhone build that kept receipt photos wrote their id onto the row. The
+    // scan is read and thrown away now, so the id points at nothing; dropping it
+    // stops a restored or synced row carrying a receipt that cannot exist.
+    id: 'receipt-ids-2026-12-05',
+    apply: (dataset) => {
+      stripReceiptIds(dataset);
     },
   },
 ];

@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.5",
-  "buildId": "36c832536f80",
+  "buildId": "e83bbb2c6139",
   "builtAt": "2026-12-05",
   "releases": [
     {
@@ -21,7 +21,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Seed the merchant dictionary into Import rules so every name, category, tag and pattern can be amended",
             "The Import rules sheet is the only naming authority during import review",
             "One import rule per shop, with the near-identical spellings folded into it",
-            "iPhone: native amount pad, receipt scanning with OCR, and a card ledger on phones"
+            "iPhone: native amount pad, receipt scanning with OCR, and a card ledger on phones",
+            "Receipt scans are read for their figures only: no photo is kept, and old receipt ids are stripped"
           ]
         }
       ]

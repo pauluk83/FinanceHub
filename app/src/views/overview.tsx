@@ -110,7 +110,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
         </div>
         <div className="hero-side">
           <Badge tone={d.current.locked ? 'amber' : 'green'}>{d.current.locked ? '🔒 Month locked' : '● Open month'}</Badge>
-          <div className="muted">Savings rate <strong>{pct(ytd.savingsRate)}</strong></div>
+          <div className="muted">Year-to-date savings rate <strong>{pct(ytd.savingsRate)}</strong></div>
           <div className="muted">{pct(yearProgress, 0)} of the year elapsed</div>
           <div className="saved-meta">
             <span>Data as of <strong>{dateUk(ds.settings.asOfDate)}</strong></span>
@@ -155,7 +155,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
 
       {duplicateReview.length > 0 && (
         <div className="notice info" role="status">
-          <div>
+          <div className="notice-copy">
             <strong>{duplicateReview.length} duplicate {duplicateReview.length === 1 ? 'group' : 'groups'} · {duplicateRows} rows</strong>
             <span>These rows share a date, account, type and amount. They stay in the ledger untouched; review them in Data health before changing anything.</span>
           </div>

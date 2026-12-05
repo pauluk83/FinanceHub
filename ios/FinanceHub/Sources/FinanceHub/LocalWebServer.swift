@@ -162,23 +162,6 @@ final class LocalWebServer {
             return
         }
 
-        // A scanned receipt, so the row that carries it can show the picture.
-        // Only a name the store itself wrote is ever resolved.
-        if path.hasPrefix("/receipts/") {
-            let headOnly = method == "HEAD"
-            guard method == "GET" || headOnly else {
-                send(status: "405 Method Not Allowed", body: Data(), type: "text/plain; charset=utf-8", on: connection, headOnly: true)
-                return
-            }
-            let name = String(path.dropFirst("/receipts/".count))
-            guard let file = ReceiptStore.file(named: name), let contents = try? Data(contentsOf: file) else {
-                send(status: "404 Not Found", body: Data("Not found".utf8), type: "text/plain; charset=utf-8", on: connection, headOnly: headOnly)
-                return
-            }
-            send(status: "200 OK", body: contents, type: "image/jpeg", on: connection, headOnly: headOnly)
-            return
-        }
-
         guard method == "GET" || method == "HEAD" else {
             send(status: "405 Method Not Allowed", body: Data(), type: "text/plain; charset=utf-8", on: connection, headOnly: true)
             return

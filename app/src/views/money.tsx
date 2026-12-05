@@ -18,7 +18,7 @@ import { bulkEditTransactions } from '../../../core/cleanup';
 import { deletePortalsForPerson, renamePortalPerson } from '../portal';
 import { PeopleAccessSection } from './peoplePortal';
 import { cleanQuickAdd, onQuickAdd, takeQuickAdd, type QuickAddDraft } from '../quickAdd';
-import { isNativeShell, nativeReceiptUrl, openNativeAmountKeypad, scanNativeReceipt } from '../nativeShell';
+import { isNativeShell, openNativeAmountKeypad, scanNativeReceipt } from '../nativeShell';
 
 const BILL_METHODS = ['Direct Debit', 'Standing Order', 'Continuous Card Authority', 'Manual'];
 
@@ -68,7 +68,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [historyRow, setHistoryRow] = useState<number | null>(null);
-  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [loanPrefilled, setLoanPrefilled] = useState(false);
   const [autoFill, setAutoFill] = useState({ category: '', tags: '' });
   const [ruleHint, setRuleHint] = useState('');
@@ -85,7 +84,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
     treatment: '',
     category: '',
     tags: '',
-    receiptId: '',
   });
 
   useEffect(() => {
@@ -247,7 +245,7 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   // A saved entry starts clean so the next description is judged on its own
   // merits instead of inheriting the last category.
   const resetFormAfterSave = () => {
-    setForm({ ...form, amount: '', comments: '', category: '', tags: '', receiptId: '' });
+    setForm({ ...form, amount: '', comments: '', category: '', tags: '' });
     setAutoFill({ category: '', tags: '' });
     setRuleHint('');
   };
@@ -357,7 +355,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
         updated.budgetTreatment = form.treatment;
         updated.category = category;
         updated.tags = formTags;
-        updated.receiptId = form.receiptId || undefined;
         if (kindOf(originalAccount) === 'unknown' && kindOf(form.account) !== 'unknown') {
           d.changelog = d.changelog ?? [];
           (d.changelog as any[]).unshift({
@@ -427,7 +424,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
         budgetTreatment: form.treatment,
         category,
         tags: formTags,
-        receiptId: form.receiptId || undefined,
       });
     });
     resetFormAfterSave();
@@ -455,7 +451,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
       treatment: paired ? 'Transfer' : t.budgetTreatment,
       category: t.category ?? '',
       tags: tagsText(t.tags),
-      receiptId: t.receiptId ?? '',
     });
     setEditing(t.row);
     setAdding(true);
@@ -541,21 +536,28 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
       keypadOpen.current = false;
     }
   };
-  /** A scanned receipt fills the amount, date and shop; the photo stays on the row. */
+  /**
+   * A scanned receipt fills the amount, date and shop. The photo is read in the
+   * shell and thrown away, so only these figures reach the row.
+   */
   const scanReceiptIntoForm = async () => {
     try {
       const reading = await scanNativeReceipt();
+      if (!reading) return;
+      if (!reading.amount && !reading.date && !reading.merchant) {
+        notify('Nothing on the slip could be read — enter it by hand');
+        return;
+      }
       const next = {
         ...form,
         amount: reading.amount || form.amount,
         date: /^\d{4}-\d{2}-\d{2}$/.test(reading.date) ? reading.date : form.date,
         comments: form.comments.trim() ? form.comments : reading.merchant,
-        receiptId: reading.id,
       };
       fillFromRules(next);
       notify(reading.amount
         ? `Receipt read — ${gbp(Math.round(Number(reading.amount) * 100))}${reading.merchant ? ` at ${reading.merchant}` : ''}`
-        : 'Receipt attached — check the amount before saving');
+        : 'Receipt read — check the amount before saving');
     } catch (error) {
       notify(error instanceof Error && error.message ? error.message : 'The receipt was not read');
     }
@@ -676,15 +678,8 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
             </Field>
             <Field label="Comments" hint="Import rules set the category from this"><input className="input" value={form.comments} onChange={(e) => { setLoanPrefilled(false); fillFromRules({ ...form, comments: e.target.value }); }} /></Field>
             {native && (
-              <Field label="Receipt" hint={form.receiptId ? 'Attached to this row' : 'Scan a slip to fill the amount' }>
-                <div className="receipt-field">
-                  <button className="btn" type="button" onClick={() => { void scanReceiptIntoForm(); }}>Scan receipt</button>
-                  {form.receiptId && (
-                    <button type="button" className="receipt-thumb-button" onClick={() => setReceiptPreview(form.receiptId)} aria-label="View the scanned receipt">
-                      <img className="receipt-thumb" src={nativeReceiptUrl(form.receiptId)} alt="Scanned receipt" />
-                    </button>
-                  )}
-                </div>
+              <Field label="Receipt" hint="Fills the total, date and shop — the photo is not kept">
+                <button className="btn" type="button" onClick={() => { void scanReceiptIntoForm(); }}>Scan receipt</button>
               </Field>
             )}
             <Field label="Category" hint={ruleHint || undefined}>
@@ -744,9 +739,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
                 <Badge tone={t.type === 'Income' ? 'green' : 'neutral'}>{t.type}</Badge>
                 {t.category && <Badge tone="blue">{t.category}</Badge>}
                 {(t.tags ?? []).map((tag) => <Fragment key={tag}><Badge tone="amber">{tag}</Badge></Fragment>)}
-                {t.receiptId && native && (
-                  <button type="button" className="receipt-chip" onClick={() => setReceiptPreview(t.receiptId ?? null)}>Receipt</button>
-                )}
               </div>
               <div className="tx-card-actions">
                 <button className="btn ghost sm" onClick={() => setHistoryRow(t.row)}>History</button>
@@ -778,14 +770,7 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
               </td>
               <td><Badge tone={t.type === 'Income' ? 'green' : 'neutral'}>{t.type}</Badge></td>
               <td className={`num ${t.type === 'Income' ? 'amount pos' : 'amount neg'}`}>{t.type === 'Income' ? '+' : '−'}{gbp(t.amountPence)}</td>
-              <td className="muted">
-                {t.comments || '—'}
-                {t.receiptId && native && (
-                  <button type="button" className="receipt-thumb-button" onClick={() => setReceiptPreview(t.receiptId ?? null)} aria-label="View the scanned receipt">
-                    <img className="receipt-thumb" src={nativeReceiptUrl(t.receiptId)} alt="Scanned receipt" loading="lazy" />
-                  </button>
-                )}
-              </td>
+              <td className="muted">{t.comments || '—'}</td>
               <td>{t.category ? <Badge tone="blue">{t.category}</Badge> : <span className="faint">—</span>}</td>
               <td className="muted small">{(t.tags ?? []).length ? t.tags!.join(', ') : '—'}</td>
               <td>{t.budgetTreatment ? <Badge tone={t.budgetTreatment === 'Transfer' ? 'blue' : 'violet'}>{t.budgetTreatment}</Badge> : <span className="faint">Normal</span>}</td>
@@ -837,11 +822,6 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
           <button className="btn sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</button>
           <button className="btn sm" disabled={page >= pages - 1} onClick={() => setPage((p) => Math.min(pages - 1, p + 1))}>Next</button>
         </div>
-        {receiptPreview && (
-          <div className="receipt-overlay" role="dialog" aria-label="Scanned receipt" onClick={() => setReceiptPreview(null)}>
-            <img src={nativeReceiptUrl(receiptPreview)} alt="Scanned receipt" />
-          </div>
-        )}
       </Section>
     </>
   );

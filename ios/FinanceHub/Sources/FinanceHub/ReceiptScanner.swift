@@ -2,64 +2,17 @@ import UIKit
 import Vision
 import VisionKit
 
-/// What a scanned receipt gave up: the photo's id, the total, the date and the
-/// shop. Anything the reader cannot be sure of comes back empty, so the page can
-/// leave that field alone rather than fill it with a guess.
+/// What a scanned receipt gave up: the total, the date and the shop. Anything
+/// the reader cannot be sure of comes back empty, so the page can leave that
+/// field alone rather than fill it with a guess.
+///
+/// The photo itself is never stored. It is read once in memory and released, so
+/// nothing has to be backed up, synced, restored or cleaned up later — the row
+/// keeps only the figures the scan produced.
 struct ReceiptReading {
-    let id: String
     let amount: String
     let date: String
     let merchant: String
-    let text: String
-}
-
-/// Receipt photos live in Documents/Receipts and are served back to the page by
-/// `LocalWebServer` at `/receipts/<id>.jpg`, so a row can show the slip it came
-/// from without the web build ever touching the file system.
-enum ReceiptStore {
-    static var directory: URL {
-        let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folder = base.appendingPathComponent("Receipts", isDirectory: true)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder
-    }
-
-    static func newId() -> String { UUID().uuidString.lowercased() }
-
-    /// Only a name this store could have written is ever read back.
-    static func file(named raw: String) -> URL? {
-        let name = (raw.removingPercentEncoding ?? raw).lowercased()
-        let id = name.hasSuffix(".jpg") ? String(name.dropLast(4)) : name
-        guard id.count == 36, UUID(uuidString: id) != nil else { return nil }
-        let file = directory.appendingPathComponent("\(id).jpg")
-        return FileManager.default.fileExists(atPath: file.path) ? file : nil
-    }
-
-    @discardableResult
-    static func save(_ image: UIImage) -> String? {
-        let id = newId()
-        guard let data = image.downscaled(maxSide: 1_600).jpegData(compressionQuality: 0.7) else { return nil }
-        do {
-            try data.write(to: directory.appendingPathComponent("\(id).jpg"), options: .atomic)
-            return id
-        } catch {
-            return nil
-        }
-    }
-}
-
-private extension UIImage {
-    func downscaled(maxSide: CGFloat) -> UIImage {
-        let longest = max(size.width, size.height)
-        guard longest > maxSide else { return self }
-        let scale = maxSide / longest
-        let target = CGSize(width: size.width * scale, height: size.height * scale)
-        let format = UIGraphicsImageRendererFormat.default()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: target, format: format).image { _ in
-            draw(in: CGRect(origin: .zero, size: target))
-        }
-    }
 }
 
 /// Reads a scan with Vision. The totals line wins when there is one, because the
@@ -79,14 +32,12 @@ enum ReceiptReader {
             .compactMap { $0.topCandidates(1).first?.string }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        guard !lines.isEmpty, let id = ReceiptStore.save(image) else { return nil }
+        guard !lines.isEmpty else { return nil }
 
         return ReceiptReading(
-            id: id,
             amount: total(in: lines),
             date: date(in: lines),
             merchant: merchant(in: lines),
-            text: String(lines.joined(separator: "\n").prefix(600)),
         )
     }
 
@@ -194,11 +145,13 @@ enum ReceiptReader {
 /// itself alive for the scan, because the camera controller does not.
 @MainActor
 final class ReceiptScanner: NSObject, VNDocumentCameraViewControllerDelegate {
-    private let completion: (ReceiptReading?) -> Void
+    /// `(reading, cancelled)`: closing the camera is not a failure, so the page
+    /// can leave the form exactly as it was instead of showing an error.
+    private let completion: (ReceiptReading?, Bool) -> Void
     private var selfRetain: ReceiptScanner?
     private var finished = false
 
-    init(completion: @escaping (ReceiptReading?) -> Void) {
+    init(completion: @escaping (ReceiptReading?, Bool) -> Void) {
         self.completion = completion
         super.init()
     }
@@ -227,7 +180,7 @@ final class ReceiptScanner: NSObject, VNDocumentCameraViewControllerDelegate {
 
     nonisolated func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
         MainActor.assumeIsolated {
-            finish(nil, controller: controller)
+            finish(nil, cancelled: true, controller: controller)
         }
     }
 
@@ -237,11 +190,11 @@ final class ReceiptScanner: NSObject, VNDocumentCameraViewControllerDelegate {
         }
     }
 
-    private func finish(_ reading: ReceiptReading?, controller: UIViewController) {
+    private func finish(_ reading: ReceiptReading?, cancelled: Bool = false, controller: UIViewController) {
         guard !finished else { return }
         finished = true
         controller.dismiss(animated: true) { [completion, selfRetain] in
-            completion(reading)
+            completion(reading, cancelled)
             _ = selfRetain // released with this closure
         }
     }
