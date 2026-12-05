@@ -10,6 +10,8 @@ export type StageRow = {
   add: boolean;
   /** A bank row that has not settled yet; it starts unticked. */
   pending?: boolean;
+  /** The tidy name written as the comment; falls back to the description. */
+  comment?: string;
   /** Descriptive fields only; a rule can never change a money total. */
   category?: string;
   tags?: string[];

@@ -6,6 +6,8 @@ import { carryForwardProviderYears } from '../../core/providerCarry';
 import { alignMonthsToTemplate, blankYearBills, endPureCremationPlan, extendProvidersToPlanYear } from '../../core/providerPlans';
 import { baselineFor, recalculate, recordBill, type LedgerSpec } from '../../core/providerLedger';
 import { newRuleId, suggestForTransaction } from '../../core/importRules';
+import { describeMerchant } from '../../core/merchantNames';
+import { normaliseCategory, normaliseTags } from '../../core/categories';
 
 const OVO_SPEC: LedgerSpec = {
   rowsKey: 'statement',
@@ -29,6 +31,23 @@ function fillBlankCategories(dataset: Dataset) {
       amountPence: tx.amountPence,
     });
     if (suggestion.category) tx.category = suggestion.category;
+  }
+}
+
+/**
+ * Bank descriptions typed in the statement's words ("TESCO STORES 323",
+ * "tesco", "CoOp") become one name per merchant, and a blank Category or Tags
+ * is filled from the same dictionary. Amounts, accounts, dates and treatments
+ * are never touched, and a line that carries detail beyond the shop name keeps
+ * its text, so nothing about the money or the intent changes.
+ */
+function normaliseTransactionNames(dataset: Dataset) {
+  for (const tx of dataset.transactions ?? []) {
+    const match = describeMerchant(tx.comments);
+    if (!match) continue;
+    if (match.renamed && match.name !== String(tx.comments ?? '').trim()) tx.comments = match.name;
+    if (!normaliseCategory(tx.category) && match.category) tx.category = match.category;
+    if (match.tags.length > 0) tx.tags = normaliseTags([...(tx.tags ?? []), ...match.tags]);
   }
 }
 
@@ -770,6 +789,14 @@ const DATA_FIXES: { id: string; apply: (dataset: Dataset) => void }[] = [
         entry.description = 'Dan is now a person account: all 71 transactions are booked to Dan, his spending reduces Starling, and he is excluded from the amount owed.';
       }
     },
+  },
+  {
+    // The transaction log was written in the bank's words, so one shop appears
+    // under a dozen spellings and Category and Tags were never filled. This runs
+    // the merchant dictionary over the log once, giving each recognised shop a
+    // single name and its category and tags.
+    id: 'merchant-names-2026-12-05',
+    apply: (dataset) => normaliseTransactionNames(dataset),
   },
 ];
 

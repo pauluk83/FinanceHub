@@ -19,6 +19,8 @@ export interface ImportRule {
   field: RuleField;
   operator: RuleOperator;
   pattern: string;
+  /** A tidy name for the row's comment, replacing the raw bank description. */
+  name?: string;
   /** Lower runs first; ties keep their stored order. */
   priority: number;
   category?: string;
@@ -37,6 +39,8 @@ export interface RuleSubject {
 
 export interface RuleSuggestion {
   rule: ImportRule | null;
+  /** The name to write as the row's comment; blank leaves it as the bank wrote it. */
+  name: string;
   category: string;
   tags: string[];
   targetAccount?: string;
@@ -160,12 +164,13 @@ export function suggestForTransaction(rules: readonly ImportRule[], subject: Rul
     if (!ruleMatches(rule, subject)) continue;
     return {
       rule,
+      name: String(rule.name ?? '').trim(),
       category: normaliseCategory(rule.category ?? ''),
       tags: normaliseTags(rule.tags ?? []),
       targetAccount: rule.targetAccount?.trim() || undefined,
     };
   }
-  return { rule: null, category: '', tags: [], targetAccount: undefined };
+  return { rule: null, name: '', category: '', tags: [], targetAccount: undefined };
 }
 
 /**

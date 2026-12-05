@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.5",
-  "buildId": "8a960219e575",
+  "buildId": "23925d6d64f2",
   "builtAt": "2026-12-05",
   "releases": [
     {
@@ -15,7 +15,9 @@ export const APP_CHANGELOG: AppChangelog = {
         {
           "title": "Changed",
           "items": [
-            "Offer Google sign-in in the iPhone app so a cloud account can be opened there"
+            "Offer Google sign-in in the iPhone app so a cloud account can be opened there",
+            "Normalise merchant names on import and fill Comments, Category and Tags",
+            "Match refund rows to their merchant so refunds are categorised too"
           ]
         }
       ]

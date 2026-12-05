@@ -15,6 +15,7 @@ import { batchLockedMonths, commitImportBatch, undoImportBatch } from '../../../
 import { classifyAccount } from '../../../../core/accounts';
 import { normaliseTags } from '../../../../core/categories';
 import { ruleFieldText, suggestForTransaction } from '../../../../core/importRules';
+import { describeMerchant } from '../../../../core/merchantNames';
 import type { StageCandidate, StageRow } from './staging';
 import { StarlingFeedSection } from './starlingFeed';
 import { onIncomingImport, takeIncomingImport } from '../../incomingImport';
@@ -50,14 +51,18 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         account,
         amountPence: candidate.amountPence,
       });
+      // A rule's own name wins; otherwise the merchant dictionary tidies the
+      // description, and only fills a column the rule left blank.
+      const merchant = describeMerchant(candidate.description);
       return {
         ...candidate,
         duplicateWith: flags[index],
         // Pending bank rows are ticked like settled ones: a fetch adds them. Untick
         // any you expect to change before they settle.
         add: flags[index] === null && !candidate.outOfWindow,
-        category: suggestion.category || undefined,
-        tags: suggestion.tags.length > 0 ? suggestion.tags : undefined,
+        comment: suggestion.name || merchant?.comment || candidate.description,
+        category: suggestion.category || merchant?.category || undefined,
+        tags: suggestion.tags.length > 0 ? suggestion.tags : merchant?.tags,
         targetAccount: suggestion.targetAccount,
         ruleId: suggestion.rule?.id,
         ruleLabel: suggestion.rule ? ruleFieldText(suggestion.rule) : undefined,
@@ -73,10 +78,12 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         account,
         amountPence: row.amountPence,
       });
+      const merchant = describeMerchant(row.description);
       return {
         ...row,
-        category: suggestion.category || row.category,
-        tags: suggestion.tags.length > 0 ? suggestion.tags : row.tags,
+        comment: suggestion.name || row.comment || merchant?.comment || row.description,
+        category: suggestion.category || row.category || merchant?.category,
+        tags: suggestion.tags.length > 0 ? suggestion.tags : row.tags ?? merchant?.tags,
         targetAccount: suggestion.targetAccount ?? row.targetAccount,
         ruleId: suggestion.rule?.id,
         ruleLabel: suggestion.rule ? ruleFieldText(suggestion.rule) : row.ruleLabel,
@@ -223,7 +230,7 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         account: targetFor(r),
         type: r.type,
         amountPence: r.amountPence,
-        comments: r.description,
+        comments: (r.comment ?? '').trim() || r.description,
         category: r.category,
         tags: r.tags,
       })), { source: fileName || 'Bank CSV' });
@@ -279,12 +286,23 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         {staging.length > 0 ? (
           <>
             <div style={{ maxHeight: 460, overflow: 'auto' }}>
-              <Table head={['Add?', 'Date', 'Description', 'Type', 'Amount', 'Category', 'Tags', 'Rule', 'Flag']}>
+              <Table head={['Add?', 'Date', 'Comment', 'Type', 'Amount', 'Category', 'Tags', 'Rule', 'Flag']}>
                 {staging.map((r) => (
                   <tr key={r.id} className={r.duplicateWith || r.outOfWindow ? 'locked' : ''}>
                     <td><input type="checkbox" checked={r.add} disabled={r.outOfWindow} onChange={() => toggle(r.id)} aria-label={`Add ${r.description}`} /></td>
                     <td className="muted nowrap">{dateUk(r.date)}</td>
-                    <td>{r.description || '—'}{r.pending && <> <Badge tone="blue">Pending</Badge></>}</td>
+                    <td>
+                      <input
+                        className="input compact"
+                        style={{ minWidth: 150 }}
+                        value={r.comment ?? r.description}
+                        placeholder="—"
+                        aria-label={`Comment for ${r.description}`}
+                        onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id ? { ...row, comment: event.target.value } : row))}
+                      />
+                      {((r.comment ?? r.description) !== r.description) && <div className="muted small">{r.description}</div>}
+                      {r.pending && <Badge tone="blue">Pending</Badge>}
+                    </td>
                     <td>{r.type}</td>
                     <td className="num"><strong>{gbp(r.amountPence)}</strong></td>
                     <td>

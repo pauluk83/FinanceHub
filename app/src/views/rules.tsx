@@ -23,6 +23,7 @@ export function RulesView({ ds, update, notify }: ViewProps) {
     field: 'description' as RuleField,
     operator: 'contains' as RuleOperator,
     pattern: '',
+    name: '',
     priority: String((rules.at(-1)?.priority ?? 0) + 10),
     category: '',
     tags: '',
@@ -41,14 +42,15 @@ export function RulesView({ ds, update, notify }: ViewProps) {
       if (problem) return notify(problem);
       try { new RegExp(pattern); } catch { return notify('That regular expression is not valid'); }
     }
-    if (!normaliseCategory(draft.category) && normaliseTags(draft.tags).length === 0) {
-      return notify('Give the rule a category or at least one tag');
+    if (!normaliseCategory(draft.category) && normaliseTags(draft.tags).length === 0 && !draft.name.trim()) {
+      return notify('Give the rule a name, a category or at least one tag');
     }
     const rule: ImportRule = {
       id: newRuleId(rules),
       field: draft.field,
       operator: draft.operator,
       pattern,
+      name: draft.name.trim() || undefined,
       priority: Number(draft.priority) || 0,
       category: normaliseCategory(draft.category) || undefined,
       tags: normaliseTags(draft.tags),
@@ -57,7 +59,7 @@ export function RulesView({ ds, update, notify }: ViewProps) {
     };
     update((dataset) => { dataset.importRules = [...(dataset.importRules ?? []), rule]; });
     notify(`Rule added: ${ruleFieldText(rule)}`);
-    setDraft({ ...draft, pattern: '', category: '', tags: '' });
+    setDraft({ ...draft, pattern: '', name: '', category: '', tags: '' });
   };
 
   const patch = (id: string, change: (rule: ImportRule) => void) => {
@@ -109,6 +111,9 @@ export function RulesView({ ds, update, notify }: ViewProps) {
           <Field label={draft.field === 'amount' ? 'Amount (pence)' : 'Pattern'} hint={draft.field === 'description' ? 'Matched against the normalised merchant name.' : undefined}>
             <input className="input" value={draft.pattern} onChange={(event) => setDraft({ ...draft, pattern: event.target.value })} placeholder={draft.field === 'amount' ? 'e.g. 5000' : 'e.g. TESCO'} />
           </Field>
+          <Field label="Name" hint="Replaces the bank description as the row's comment.">
+            <input className="input" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="e.g. Tesco" />
+          </Field>
           <Field label="Priority" hint="Lower runs first.">
             <input className="input" value={draft.priority} onChange={(event) => setDraft({ ...draft, priority: event.target.value })} inputMode="numeric" />
           </Field>
@@ -139,6 +144,7 @@ export function RulesView({ ds, update, notify }: ViewProps) {
                   </td>
                   <td>
                     <div className="rule-chips">
+                      {rule.name && <Badge tone="green">{rule.name}</Badge>}
                       {rule.category && <Badge tone="blue">{rule.category}</Badge>}
                       {(rule.tags ?? []).map((tag) => <span key={tag}><Badge tone="amber">{tag}</Badge></span>)}
                     </div>

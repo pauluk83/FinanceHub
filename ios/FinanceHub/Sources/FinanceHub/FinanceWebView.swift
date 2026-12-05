@@ -146,6 +146,74 @@ struct FinanceWebView: UIViewRepresentable {
             return nil
         }
 
+        // MARK: - JavaScript dialogs
+        //
+        // A WKWebView has no panel of its own. With a `uiDelegate` set but these
+        // methods missing, `confirm()` answers false immediately, `alert()` is
+        // silent and `prompt()` gives nil — so every "are you sure?" in the page
+        // (delete a transaction, remove the lock, discard a local budget) did
+        // nothing at all on iPhone. Present the real thing instead.
+
+        func webView(
+            _ webView: WKWebView,
+            runJavaScriptAlertPanelWithMessage message: String,
+            initiatedByFrame frame: WKFrameInfo,
+            completionHandler: @escaping () -> Void
+        ) {
+            let alert = UIAlertController(title: webView.title, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+            if !present(alert) { completionHandler() }
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            runJavaScriptConfirmPanelWithMessage message: String,
+            initiatedByFrame frame: WKFrameInfo,
+            completionHandler: @escaping (Bool) -> Void
+        ) {
+            let alert = UIAlertController(title: webView.title, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+            if !present(alert) { completionHandler(false) }
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            runJavaScriptTextInputPanelWithPrompt prompt: String,
+            defaultText: String?,
+            initiatedByFrame frame: WKFrameInfo,
+            completionHandler: @escaping (String?) -> Void
+        ) {
+            let alert = UIAlertController(title: webView.title, message: prompt, preferredStyle: .alert)
+            alert.addTextField { field in field.text = defaultText }
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in
+                completionHandler(alert.textFields?.first?.text ?? "")
+            })
+            if !present(alert) { completionHandler(nil) }
+        }
+
+        /// Presents over whatever is already on screen. Answers false when there
+        /// is no window yet, so the page is not left waiting on a dialog that can
+        /// never appear.
+        private func present(_ alert: UIAlertController) -> Bool {
+            guard let host = topViewController else { return false }
+            host.present(alert, animated: true)
+            return true
+        }
+
+        private var topViewController: UIViewController? {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+            guard var controller = (scene?.keyWindow ?? scene?.windows.first)?.rootViewController else {
+                return nil
+            }
+            while let presented = controller.presentedViewController, !presented.isBeingDismissed {
+                controller = presented
+            }
+            return controller
+        }
+
         private func failed(_ error: Error) {
             webView?.scrollView.refreshControl?.endRefreshing()
             let nsError = error as NSError
