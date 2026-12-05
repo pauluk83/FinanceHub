@@ -51,9 +51,9 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         account,
         amountPence: candidate.amountPence,
       });
-      // PIP and UC are already scheduled income, so their bank credits arrive
-      // unticked; importing them too would count the same money twice.
-      const benefit = isScheduledBenefitRow(candidate);
+      // A PIP or UC credit is unticked only when the Income page already carries
+      // that payment; one the schedule does not have stays ticked.
+      const benefit = isScheduledBenefitRow(ds, candidate);
       // The rules sheet is the only naming authority: the merchant dictionary
       // seeds those rules, so a name amended or removed there takes effect here.
       return {
@@ -261,6 +261,7 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
   return (
     <>
       <Section
+        className="import-csv"
         title="Bank CSV import"
         sub="Bank CSV export → flagged review → ready to add. Rows are never posted automatically."
       >
@@ -274,7 +275,7 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
           <div className="toolbar-spacer" />
           <Badge tone="blue">Open period {dateUk(ds.settings.lockCutoff)} → {dateUk(importThrough)}</Badge>
         </div>
-        <div className="metric-list" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+        <div className="metric-list">
           <div className="metric"><span>Source rows</span><strong>{staging.length}</strong></div>
           <div className="metric"><span>Ready to add</span><strong>{ready.length}</strong></div>
           <div className="metric"><span>Duplicates (±1 day)</span><strong>{duplicateCount}</strong></div>
@@ -287,7 +288,7 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         )}
         {staging.some((row) => row.benefit) && (
           <div style={{ padding: '0 16px' }}>
-            <div className="notice info">PIP and Universal Credit start unticked: their dates and amounts are already on the Income page, so importing the bank credit as well would count the money twice. Tick one only if that payment is not in the schedule.</div>
+            <div className="notice info">A PIP or Universal Credit credit is unticked only when the Income page already carries that payment, because importing it as well would count the money twice. One the schedule does not have is ticked like any other row — add it, then correct the schedule if its date or amount has moved.</div>
           </div>
         )}
         {error && <div style={{ padding: 14 }}><div className="notice danger">{error}</div></div>}
@@ -350,7 +351,7 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
             </div>
             <div className="toolbar" style={{ borderBottom: 0, borderTop: '1px solid var(--line)' }}>
               <span className="muted small">
-                Duplicates are skipped by default; tick one only if it is a genuine second payment. Out-of-window rows (before {dateUk(ds.settings.lockCutoff)} or after {dateUk(importThrough)}) cannot be added.
+                Duplicates are skipped by default; tick one only if it is a genuine second payment. A scheduled benefit credit is checked against the Income page the same way and is ticked when the schedule does not carry it. Out-of-window rows (before {dateUk(ds.settings.lockCutoff)} or after {dateUk(importThrough)}) cannot be added.
                 {outsideCount > 0 ? ` ${outsideCount} row${outsideCount === 1 ? '' : 's'} fall outside the open period; rows dated after the As-of date move it forward, and future-dated rows stay out of window.` : ''}
               </span>
               <div className="toolbar-spacer" />

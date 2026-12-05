@@ -10,7 +10,7 @@ export type StageRow = {
   add: boolean;
   /** A bank row that has not settled yet; it starts unticked. */
   pending?: boolean;
-  /** A PIP or Universal Credit row: already on the Income page, so it starts unticked. */
+  /** A PIP or Universal Credit credit the Income page already carries; unticked. */
   benefit?: boolean;
   /** The tidy name written as the comment; falls back to the description. */
   comment?: string;

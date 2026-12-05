@@ -1,30 +1,63 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import type { Dataset } from '../core/engine.ts';
 import { isScheduledBenefitRow } from '../core/importFlags.ts';
 import { mergeStagedRows, type StageRow } from '../app/src/views/tools/staging.ts';
 
-const benefit = (description: string, type = 'Income') => isScheduledBenefitRow({ description, type });
+/** A budget that carries nothing but the benefit schedule a test needs. */
+const budget = (schedules: { pip?: any[]; uc?: any[] } = {}): Dataset => ({
+  settings: {
+    targetYear: 2026, startMonth: 1, currency: 'GBP', monthsInYear: 12,
+    asOfDate: '2026-12-05', lockCutoff: '2026-01-01', anchorDate: '2026-01-01',
+  },
+  accounts: [], people: [], cards: [], bills: [], billChanges: [],
+  incomeSchedules: { pip: schedules.pip ?? [], uc: schedules.uc ?? [] },
+  transactions: [], providers: {},
+});
 
-test('PIP and Universal Credit rows are recognised by the words the bank uses', () => {
-  assert.equal(benefit('DWP PIP 2026'), true);
-  assert.equal(benefit('PIP PAYMENT'), true);
-  assert.equal(benefit('Personal Independence Payment'), true);
-  assert.equal(benefit('DWP UC'), true);
-  assert.equal(benefit('Universal Credit'), true);
+const payment = (month: string, date: string, amountPence: number) => ({
+  month,
+  year2026: { date, amountPence },
+  year2027: { date: '', amountPence: 0 },
+  year2028: { date: '', amountPence: 0 },
+});
+
+const benefit = (description: string, date = '2026-12-05', type = 'Income', ds = budget()) =>
+  isScheduledBenefitRow(ds, { description, type, date });
+
+test('PIP and Universal Credit credits are recognised when the Income page carries them', () => {
+  const ds = budget({
+    pip: [payment('Dec', '2026-12-05', 80_000)],
+    uc: [payment('Dec', '2026-12-27', 120_000)],
+  });
+  assert.equal(benefit('DWP PIP 2026', '2026-12-05', 'Income', ds), true);
+  assert.equal(benefit('Personal Independence Payment', '2026-12-06', 'Income', ds), true, 'a credit posting a day late is the same payment');
+  assert.equal(benefit('DWP UC', '2026-12-27', 'Income', ds), true);
+});
+
+test('a benefit credit the schedule does not carry stays ticked', () => {
+  assert.equal(benefit('DWP PIP', '2026-12-05', 'Income', budget()), false, 'no schedule at all means the credit is the only record');
+  const november = budget({ pip: [payment('Nov', '2026-11-07', 80_000)] });
+  assert.equal(benefit('DWP PIP', '2026-12-05', 'Income', november), false, 'a month with no scheduled payment is not double counted');
+  const zero = budget({ pip: [payment('Dec', '2026-12-05', 0)] });
+  assert.equal(benefit('DWP PIP', '2026-12-05', 'Income', zero), false, 'a zero-amount row counts no money');
+  const ds = budget({ pip: [payment('Dec', '2026-12-05', 80_000)] });
+  assert.equal(benefit('DWP PIP', '2026-12-26', 'Income', ds), false, 'a date away from the planned payment is its own row');
 });
 
 test('only income can be a scheduled benefit, and lookalikes are left alone', () => {
-  assert.equal(benefit('DWP PIP', 'Expense'), false);
-  assert.equal(benefit('Piping hot coffee'), false, 'a word that merely starts with pip is not PIP');
-  assert.equal(benefit('Tesco store'), false);
-  assert.equal(benefit('Uckfield train'), false, 'uc inside a word is not Universal Credit');
-  assert.equal(benefit('Starling'), false);
+  const ds = budget({ pip: [payment('Dec', '2026-12-05', 80_000)] });
+  assert.equal(benefit('DWP PIP', '2026-12-05', 'Expense', ds), false);
+  assert.equal(benefit('Piping hot coffee', '2026-12-05', 'Income', ds), false, 'a word that merely starts with pip is not PIP');
+  assert.equal(benefit('Tesco store', '2026-12-05', 'Income', ds), false);
+  assert.equal(benefit('Uckfield train', '2026-12-05', 'Income', ds), false, 'uc inside a word is not Universal Credit');
+  assert.equal(benefit('Starling', '2026-12-05', 'Income', ds), false);
 });
 
-test('the import review starts PIP and UC rows unticked', () => {
+test('the import review ticks a benefit credit unless the Income page already has it', () => {
   const importView = readFileSync(new URL('../app/src/views/tools/import.tsx', import.meta.url), 'utf8');
-  assert.match(importView, /isScheduledBenefitRow/);
+  assert.match(importView, /isScheduledBenefitRow\(ds, candidate\)/);
   assert.match(importView, /add: flags\[index\] === null && !candidate\.outOfWindow && !benefit/);
   assert.match(importView, /PIP\/UC scheduled/);
 });

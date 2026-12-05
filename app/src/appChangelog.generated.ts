@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.5",
-  "buildId": "38323ea62b98",
+  "buildId": "6f40c27a13eb",
   "builtAt": "2026-12-05",
   "releases": [
     {
@@ -26,7 +26,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Phone: one card per bill, account and card; a menu that clears the keyboard with Back and Home; iPhone alerts; Starling checks settled and pending on open; PIP and UC start unticked; the dashboard duplicate warning is gone",
             "Phone: one card per bill, account and card; a menu that clears the keyboard with Back and Home; iPhone alerts; Starling checks settled and pending on open; PIP and UC start unticked; the dashboard duplicate warning is gone",
             "Liquid Glass: redesigned theme with Apple's iOS 26 glass material in the shell, a theme picker in Settings on iPhone, and deterministic end-to-end tests",
-            "Liquid Glass theme polish, a Settings theme picker sized for fingers, a transaction log that follows the viewed month, and deterministic end-to-end tests"
+            "Liquid Glass theme polish, a Settings theme picker sized for fingers, a transaction log that follows the viewed month, and deterministic end-to-end tests",
+            "Phone: every table becomes one card per row, the import review is a card per transaction, a Starling import button on the transaction log, and PIP/UC rows are only unticked when the Income page already carries that payment"
           ]
         }
       ]

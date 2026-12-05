@@ -1,4 +1,4 @@
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, Ref } from 'react';
+import { Children, cloneElement, isValidElement, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode, type Ref } from 'react';
 import { gbp, pct } from './format';
 
 export function Card(props: {
@@ -56,6 +56,24 @@ export function Section(props: { title: string; sub?: string; actions?: ReactNod
   );
 }
 
+/**
+ * Give every body cell its column's heading. A phone turns each row into a card
+ * and prints that heading beside the value, so no column sits off-screen behind
+ * a sideways pan. Only plain `<tr>` rows are touched; a fragment or a component
+ * row is left exactly as it was.
+ */
+function labelledRows(rows: ReactNode, head: ReactNode[]): ReactNode {
+  return Children.map(rows, (row) => {
+    if (!isValidElement<{ children?: ReactNode }>(row) || row.type !== 'tr') return row;
+    const cells = Children.map(row.props.children, (cell, index) => {
+      const label = head[index];
+      if (!isValidElement(cell) || typeof label !== 'string' || !label.trim()) return cell;
+      return cloneElement(cell as ReactElement<{ 'data-label'?: string }>, { 'data-label': label });
+    });
+    return cloneElement(row, undefined, cells);
+  });
+}
+
 export function Table(props: { head: ReactNode[]; children: ReactNode; className?: string; wrapRef?: Ref<HTMLDivElement>; numHead?: number[] }) {
   const numHead = props.numHead ?? [];
   return (
@@ -68,7 +86,7 @@ export function Table(props: { head: ReactNode[]; children: ReactNode; className
             ))}
           </tr>
         </thead>
-        <tbody>{props.children}</tbody>
+        <tbody>{labelledRows(props.children, props.head)}</tbody>
       </table>
     </div>
   );

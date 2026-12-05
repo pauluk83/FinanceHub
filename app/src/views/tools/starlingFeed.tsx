@@ -9,7 +9,7 @@ import {
   type StarlingAccount, type StarlingBalance,
 } from '../../../../core/starling';
 import type { StageCandidate } from './staging';
-import { nativeStarlingBridge } from '../../starlingNative';
+import { currentStarlingBridge } from '../../starlingNative';
 
 type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
   ds: Dataset;
@@ -23,10 +23,7 @@ type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
  * import grid; it never writes to the budget itself.
  */
 export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportError }: StarlingFeedProps) {
-  const starlingBridge = useMemo(
-    () => (typeof window !== 'undefined' ? window.financeHubDesktop?.bank?.starling : undefined) ?? nativeStarlingBridge() ?? undefined,
-    [],
-  );
+  const starlingBridge = useMemo(() => currentStarlingBridge() ?? undefined, []);
   const [bankToken, setBankToken] = useState('');
   const [bankHasToken, setBankHasToken] = useState(false);
   const [bankSecure, setBankSecure] = useState(true);
@@ -262,6 +259,7 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
 
   return (
       <Section
+        className="starling-feed"
         title="Starling personal feed"
         sub="Read-only import from your own Starling account — not Open Banking"
         actions={<Badge tone={checking ? 'amber' : bankHasToken ? 'green' : 'blue'}>
@@ -317,7 +315,7 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
           {starlingBridge && bankHasToken && (
             <>
               {bankBalance && (
-                <div className="metric-list" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+                <div className="metric-list">
                   <div className="metric">
                     <span>Cleared balance</span>
                     <strong>{gbp(bankBalance.clearedPence)}</strong>

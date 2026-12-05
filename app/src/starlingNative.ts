@@ -40,7 +40,7 @@ type StarlingBalance = {
 
 type StarlingResult<T> = { ok: boolean; value?: T; error?: string };
 
-type StarlingBridge = NonNullable<NonNullable<NonNullable<Window['financeHubDesktop']>['bank']>['starling']>;
+export type StarlingBridge = NonNullable<NonNullable<NonNullable<Window['financeHubDesktop']>['bank']>['starling']>;
 
 function localToken(): string {
   const source = (typeof window !== 'undefined' ? window : globalThis) as { __financehubLocalToken?: unknown };
@@ -107,4 +107,14 @@ export function nativeStarlingBridge(): StarlingBridge | null {
   if (!isNativeShell() || !onLocalOrigin()) return null;
   bridge ??= buildBridge();
   return bridge;
+}
+
+/**
+ * The Starling bridge this build can reach: the Windows bridge, or the iPhone
+ * shell's local server. Null on the hosted site and in a plain browser, where
+ * there is nothing to talk to and no button should offer the feed.
+ */
+export function currentStarlingBridge(): StarlingBridge | null {
+  const desktop = typeof window !== 'undefined' ? window.financeHubDesktop?.bank?.starling : undefined;
+  return desktop ?? nativeStarlingBridge();
 }

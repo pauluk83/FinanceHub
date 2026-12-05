@@ -19,6 +19,7 @@ import { deletePortalsForPerson, renamePortalPerson } from '../portal';
 import { PeopleAccessSection } from './peoplePortal';
 import { cleanQuickAdd, onQuickAdd, takeQuickAdd, type QuickAddDraft } from '../quickAdd';
 import { isNativeShell, openNativeAmountKeypad, scanNativeReceipt } from '../nativeShell';
+import { currentStarlingBridge } from '../starlingNative';
 
 const BILL_METHODS = ['Direct Debit', 'Standing Order', 'Continuous Card Authority', 'Manual'];
 
@@ -38,7 +39,7 @@ function auditActionLabel(entry: AuditEntry): string {
 // R18: a double tap on a phone must not post the same new entry twice.
 const transactionTapGuard = createTapGuard();
 
-export function Transactions({ ds, engine, month, setMonth, update, notify }: ViewProps) {
+export function Transactions({ ds, engine, month, setMonth, update, notify, go }: ViewProps) {
   const [q, setQ] = useState('');
   const [account, setAccount] = useState('All');
   const [monthChoice, setMonthChoice] = useState('current');
@@ -110,6 +111,9 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   }, [accounts]);
   const bankAccounts = useMemo(() => ds.accounts.map((a) => a.name), [ds.accounts]);
   const cardNames = useMemo(() => ds.cards.map((c) => c.name), [ds.cards]);
+  // The feed only exists where a bridge does (Windows app, iPhone shell); the
+  // hosted site and a plain browser must not offer a button that leads nowhere.
+  const starlingAvailable = Boolean(currentStarlingBridge());
   const unknownNames = Array.from(new Set(ds.transactions.map((t) => t.account)))
     .filter((name) => kindOf(name) === 'unknown');
   const linkedUnknownNames = new Set(
@@ -555,12 +559,33 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
     }
   };
 
+  /**
+   * Import fetches the latest Starling window by itself when it opens, so this
+   * only gets there and brings the bank CSV section — the review grid the pulled
+   * rows land in — into view. The view loads on demand, so the section is not in
+   * the document yet on the first frame.
+   */
+  const openStarlingImport = () => {
+    go('import');
+    const deadline = Date.now() + 1500;
+    const scroll = () => {
+      const section = document.querySelector('.import-csv');
+      if (section) section.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      else if (Date.now() < deadline) requestAnimationFrame(scroll);
+    };
+    requestAnimationFrame(scroll);
+  };
+
   return (
     <>
       <Section
         title="Transaction log"
         sub={`${rows.length} of ${ds.transactions.length} rows · ${logScope} · locked months are read-only`}
         actions={<div className="page-actions">
+          {/* Import fetches the latest rows itself; hidden without a bridge. */}
+          {starlingAvailable && (
+            <button className="btn" onClick={openStarlingImport}>Import from Starling</button>
+          )}
           <button className="btn" onClick={printLog}>Print / Save PDF</button>
           <button
             className="btn primary"

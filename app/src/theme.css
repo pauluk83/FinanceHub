@@ -1340,7 +1340,10 @@ tr.locked td { color: var(--muted); }
 @media (max-width: 720px) {
   /* One tab-bar height drives the content padding and the tabs themselves, so a
      taller bar on a big phone never overlaps the last row of a view. */
-  :root { --phone-tab-h: clamp(52px, 9vw, 66px); }
+  /* One fixed height and one fixed icon size, whatever the screen width: the
+     bar used to rescale with the viewport, so the glyphs under the finger and
+     the tab the tap opened could disagree. */
+  :root { --phone-tab-h: 58px; }
   .app { grid-template-columns: minmax(0, 1fr); height: 100dvh; }
   .sidebar { display: none; }
   .main { padding-bottom: calc(var(--phone-tab-h) + env(safe-area-inset-bottom) + 4px); }
@@ -1389,10 +1392,10 @@ tr.locked td { color: var(--muted); }
     border: 0;
     background: transparent;
     color: var(--muted);
-    font-size: clamp(9.5px, 2.7vw, 11.5px);
+    font-size: 11px;
   }
   .mobile-tab.active { color: var(--accent); }
-  .mobile-tab-icon { font-size: clamp(16px, 4.6vw, 21px); line-height: 1; }
+  .mobile-tab-icon { font-size: var(--phone-icon); line-height: 1; }
   .hero { padding: clamp(12px, 4vw, 20px) clamp(10px, 3.4vw, 18px); }
   .hero h2 { font-size: clamp(21px, 6.2vw, 28px); }
   /* Cards reflow by available width instead of a fixed column count: one column
@@ -1414,15 +1417,14 @@ tr.locked td { color: var(--muted); }
   .asset-form { grid-template-columns: minmax(0, 1fr); }
   .explain-panel { width: 100%; max-height: 90vh; }
 
-  /* Text and icons follow the display instead of keeping the desktop size: a
-     320px phone gets readable 13.5px body text, a 390px phone about 15px, and a
-     large phone or small tablet stops at 16.5px so lines do not become a
-     paragraph per word. The iPhone shell also applies the system text-size
-     setting as page zoom (see FinanceWebView.swift), which scales icons too. */
+  /* Text follows the display instead of keeping the desktop size: a 320px phone
+     gets readable 13.5px body text, a 390px phone about 15px, and a large phone
+     or small tablet stops at 16.5px so lines do not become a paragraph per
+     word. The iPhone shell also applies the system text-size setting as page
+     zoom (see FinanceWebView.swift), which scales the tab bar with it. */
   :root {
     --phone-text: clamp(13.5px, 3.9vw, 16.5px);
     --phone-small: clamp(12px, 3.45vw, 14.5px);
-    --phone-icon: clamp(17px, 4.9vw, 23px);
   }
   body { font-size: var(--phone-text); -webkit-text-size-adjust: 100%; }
   /* When a row is still wider than the screen after wrapping, the pane pans
@@ -1440,8 +1442,11 @@ tr.locked td { color: var(--muted); }
     text-overflow: clip;
   }
   .btn { min-height: clamp(36px, 10vw, 44px); font-size: var(--phone-small); }
-  .mobile-tab { font-size: clamp(10px, 2.9vw, 12.5px); }
-  .mobile-tab-icon { font-size: var(--phone-icon); }
+  .mobile-tab { font-size: 11px; }
+  /* The bottom bar does not scale with the width: a fixed icon box keeps each
+     glyph centred in its tab, so the tab a tap opens is the one drawn under it. */
+  :root { --phone-icon: 20px; }
+  .mobile-tab-icon { font-size: var(--phone-icon); display: block; width: 1.4em; text-align: center; }
   .table-wrap { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
   /* A long name keeps its width instead of breaking mid-word; a table that no
      longer fits pans sideways. `anywhere` let a name column shrink to a few
@@ -1540,4 +1545,70 @@ tr.locked td { color: var(--muted); }
   .row-card-note { margin: 0; color: var(--muted); font-size: var(--phone-small); }
   .row-card-check { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
   .palette-head { padding: 6px 8px; }
+}
+
+/* -------------------------------------------------- phone tables */
+
+/* A phone cannot pan a wide table to reach a column that sits off-screen, so
+   every table becomes one card per row: the column heading (`data-label`, set by
+   Table) sits beside its value. The bills, accounts, cards and transaction logs
+   already have their own card lists and stay hidden as tables, so this only
+   reaches the ones that used to need a sideways pan. */
+@media (max-width: 720px) {
+  .table-wrap { overflow: visible; max-height: none; }
+  .table-wrap table, .table-wrap tbody { display: block; }
+  .table-wrap thead { display: none; }
+  .table-wrap tr {
+    display: block;
+    margin: 10px 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel-2);
+  }
+  .table-wrap td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+    padding: 5px 0;
+    border: 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .table-wrap td + td { border-top: 1px solid var(--line); }
+  .table-wrap td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    max-width: 45%;
+    color: var(--faint);
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    text-align: left;
+  }
+  /* A cell with no heading (an action button, a checkbox) keeps the full row. */
+  .table-wrap td:not([data-label])::before { content: none; }
+  .table-wrap td:not([data-label]) { justify-content: flex-end; }
+  /* A control inside a card takes the card's width instead of widening it. */
+  .table-wrap td input, .table-wrap td select, .table-wrap td textarea { width: 100%; min-width: 0; }
+  .table-wrap td .btn { white-space: normal; }
+
+  /* A metric row set four-across for a desktop gets two columns here: the inline
+     column counts are overridden so a tile never becomes narrower than its own
+     figure, which is what pushed the Statements and Forecast panels sideways. */
+  .metric-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)) !important; }
+  .metric { min-width: 0; }
+  .metric span { overflow-wrap: break-word; }
+  .metric strong { white-space: normal; }
+
+  /* The guide book is one column of cards; a wide child (the contents grid)
+     must not stretch the column past the screen. */
+  .guide-book { grid-template-columns: minmax(0, 1fr); }
+  .guide-book > *, .guide-entry { min-width: 0; }
+  /* `anywhere` also lowers the min-content width, so a long label inside an
+     entry cannot stretch its column past the screen. */
+  .guide-book h3, .guide-book h4, .guide-book p, .guide-book li { overflow-wrap: anywhere; }
 }

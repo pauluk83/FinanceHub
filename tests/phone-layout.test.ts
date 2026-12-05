@@ -14,9 +14,12 @@ test('phone text scales with the display instead of sitting at the desktop size'
   assert.match(phone, /table \{ font-size: var\(--phone-small\)/);
 });
 
-test('icons scale with the phone text', () => {
-  assert.match(phone, /--phone-icon:\s*clamp\(/);
+test('the bottom tab bar keeps one size so taps land on the icon under the finger', () => {
+  assert.match(phone, /--phone-icon:\s*20px;/);
+  assert.match(phone, /--phone-tab-h:\s*\d+px;/);
   assert.match(phone, /\.mobile-tab-icon \{ font-size: var\(--phone-icon\)/);
+  assert.doesNotMatch(phone, /\.mobile-tab-icon \{ font-size: clamp\(/);
+  assert.doesNotMatch(phone, /\.mobile-tab \{ font-size: clamp\(/);
 });
 
 test('a row wider than the phone pans sideways instead of clipping', () => {
