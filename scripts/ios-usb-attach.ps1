@@ -8,9 +8,8 @@
          descriptor-failed "Unknown USB Device" if Windows has not enumerated it,
       2. stops the Apple Mobile Device Service, which otherwise holds the USB
          interface and makes usbipd report "Device busy",
-      3.     attaches with --auto-attach in a hidden background loop, so unplugging
-         and replugging re-attach without another prompt (a reboot needs one
-         more run).
+      3.     attaches the device to WSL. Each run needs one elevation prompt, but no
+         manual usbipd commands.
 
     Everything is written to -LogFile as well as the console, because the
     elevated window closes before the caller can read it.
@@ -82,13 +81,13 @@ Write-Step 'stopping the Apple Mobile Device Service'
 Stop-Service -Name 'Apple Mobile Device Service' -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
 
-$attachArgs = @('attach', '--auto-attach', '--busid', $busid)
+# No --auto-attach: that keeps a foreground loop open and dies with the elevated
+# window. A plain attach returns once the tunnel is up and stays attached.
+$attachArgs = @('attach', '--busid', $busid)
 if ($Distro) { $attachArgs += @('--wsl', $Distro) } else { $attachArgs += '--wsl' }
 
 Write-Step "attaching $busid to WSL"
-# --auto-attach keeps a foreground loop open, which would block the installer
-# forever; run that loop hidden and wait for the attach to be confirmed instead.
-Start-Process -FilePath 'usbipd' -ArgumentList $attachArgs -WindowStyle Hidden
+& usbipd @attachArgs 2>&1 | ForEach-Object { Write-Output $_ }
 
 $after = ''
 # Keep this well inside the installer's 30-second cap.

@@ -2,19 +2,22 @@
 /**
  * Put the current build on the connected iPhone with one command.
  *
- *   npm run ios:install                 bundle, build, attach, install, launch, screenshot
+ *   npm run ios:install                 bundle, build, attach, pair, install, launch, screenshot
  *   npm run ios:install -- --skip-bundle
  *   npm run ios:install -- --no-launch --no-shot
  *
  * USB is handled here: if WSL cannot see the phone, this runs
  * scripts/ios-usb-attach.ps1 elevated, which finds the Apple device's bus id,
- * frees it from the Apple Mobile Device Service and attaches it with
- * `usbipd attach --auto-attach`. The first attach raises one UAC prompt; after
- * that Windows re-attaches the phone itself on replug and reboot, so later runs
- * do not prompt. Re-running after an unplug is safe.
+ * frees it from the Apple Mobile Device Service and attaches it to WSL. The
+ * attach raises one UAC prompt; no usbipd commands are needed by hand.
  *
- * The phone still has to be awake for iOS to accept the install, so
- * Settings → Display & Brightness → Auto-Lock → Never while installing.
+ * Pairing is separate from the screen lock. iOS answers `InvalidHostID`
+ * (`error -8`) when this computer is not trusted, and asks the phone to show a
+ * "Trust This Computer?" dialog — so this script re-pairs and waits for that tap
+ * instead of blaming the lock screen.
+ *
+ * Waits the script controls are capped at 30 seconds (FINANCEHUB_TIMEOUT
+ * overrides); the install transfers themselves are allowed longer.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
@@ -22,12 +25,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const BUNDLE_ID = 'uk.financehub.app';
-/**
- * Every wait this script controls is capped here (~30s), so a dismissed prompt,
- * a sleeping phone or a dead attach fails quickly instead of hanging. Override
- * with FINANCEHUB_TIMEOUT=<seconds> when a slow machine needs longer.
- */
 const TIMEOUT_SECONDS = Number(process.env.FINANCEHUB_TIMEOUT ?? 30);
+const INSTALL_TIMEOUT = 150;
 
 const flags = new Set(process.argv.slice(2));
 const skipBundle = flags.has('--skip-bundle');
@@ -73,7 +72,8 @@ function detectDistro() {
 const DISTRO = detectDistro();
 
 function wsl(script) {
-  return spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' });
+  const result = spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' });
+  return `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
 }
 
 function usbipdList() {
@@ -99,8 +99,7 @@ function attachedInWsl() {
   // usbmuxd keeps a detached phone in its list until it reconnects, so trust
   // the Windows side first and then require a real UDID from WSL.
   if (!/attached/i.test(appleDevice())) return false;
-  const out = wsl('idevice_id -l 2>&1').stdout ?? '';
-  return /[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}/.test(out);
+  return /[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}/.test(wsl('timeout 10 idevice_id -l 2>&1'));
 }
 
 /** Runs the elevated helper and returns its transcript. */
@@ -153,14 +152,12 @@ function connectPhone() {
   const { status, transcript } = attachElevated();
   for (const line of transcript.split(/\r?\n/)) {
     const trimmed = line.trim();
-    if (/^(==|RESULT)|usbipd: error|^WSL .*(attach|success)/i.test(trimmed)) {
-      console.log(`  ${trimmed}`);
-    }
+    if (/^(==|RESULT)|usbipd: error/i.test(trimmed)) console.log(`  ${trimmed}`);
   }
   if (status !== 0) {
     console.error(`
 The elevated attach did not finish. If you dismissed the prompt, run it again and
-choose Yes; otherwise check the cable and that the phone is unlocked.`);
+choose Yes; otherwise check the cable.`);
     return false;
   }
 
@@ -180,6 +177,112 @@ Windows attached the phone but WSL still cannot see it. Run:
   return false;
 }
 
+/**
+ * Trust is not the lock screen. iOS returns `InvalidHostID` (`error -8`) until
+ * the phone accepts the "Trust This Computer?" dialog, and that dialog only
+ * appears when pairing is attempted, so ask for it and wait for the tap.
+ */
+function pairPhone() {
+  step('pairing with the phone');
+  const validate = () => wsl(`timeout ${Math.min(15, TIMEOUT_SECONDS)} idevicepair validate 2>&1`);
+
+  let reply = validate();
+  if (/SUCCESS/i.test(reply)) {
+    console.log('This computer is already trusted.');
+    return true;
+  }
+
+  // A stale USB session reports InvalidHostID even with a valid pairing record.
+  // Detaching and re-attaching the device clears it (verified on this setup),
+  // so heal that here instead of asking for a WSL usbmuxd restart.
+  console.log('The host session is stale; re-attaching the phone to reset it.');
+  const reset = attachElevated();
+  if (reset.status === 0) {
+    pause(3);
+    reply = validate();
+    if (/SUCCESS/i.test(reply)) {
+      console.log('Trusted again after the USB reset.');
+      return true;
+    }
+  }
+
+  const pair = wsl(`timeout ${Math.min(20, TIMEOUT_SECONDS)} idevicepair pair 2>&1`);
+  if (/trust dialog/i.test(pair)) {
+    console.log('The iPhone is asking whether to trust this computer — tap Trust and enter the passcode.');
+  } else if (/SUCCESS/i.test(pair)) {
+    console.log('Paired.');
+  } else {
+    console.log('Asking the iPhone to trust this computer…');
+  }
+
+  for (let waited = 0; waited < TIMEOUT_SECONDS; waited += 3) {
+    pause(3);
+    reply = validate();
+    if (/SUCCESS/i.test(reply)) {
+      console.log('Trusted — continuing.');
+      return true;
+    }
+    // Keep asking while the dialog is up; the tap can take a moment.
+    if (/trust dialog/i.test(reply)) wsl(`timeout 10 idevicepair pair 2>&1`);
+  }
+
+  console.error(`
+The iPhone did not accept this computer's pairing. Its last reply was:
+
+  ${reply || '(no reply)'}
+
+That is a trust problem, not the screen lock: iOS shows the same error when the
+device is locked, so confirm the Home Screen (not the Lock Screen) is showing,
+then tap Trust when the dialog appears.
+- If no dialog appears, lock and unlock the phone and run this again.
+- Settings → General → Transfer or Reset iPhone → Reset → Reset Location & Privacy
+  forces a fresh Trust prompt on the next connection.`);
+  return false;
+}
+
+function isInstalled() {
+  return wsl(`timeout 15 ideviceinstaller -l 2>&1`).includes(BUNDLE_ID);
+}
+
+function makeIpa() {
+  const script = [
+    `cd ${appDir}/xtool`,
+    'rm -rf /tmp/financehub-ipa /tmp/FinanceHub.ipa',
+    'mkdir -p /tmp/financehub-ipa/Payload',
+    'cp -a FinanceHub.app /tmp/financehub-ipa/Payload/',
+    'cd /tmp/financehub-ipa',
+    'zip -qry /tmp/FinanceHub.ipa Payload',
+  ].join(' && ');
+  const result = spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' });
+  return (result.status ?? 1) === 0;
+}
+
+/** Tries the .ipa first, then xtool's CoreDevice installer, then the raw .app. */
+function installApp() {
+  const hasIpa = makeIpa();
+  const attempts = [];
+  if (hasIpa) {
+    attempts.push(['ipa', `timeout ${INSTALL_TIMEOUT} ideviceinstaller -i /tmp/FinanceHub.ipa 2>&1 | tail -6`]);
+  } else {
+    console.log('Could not package the .ipa (zip missing?); trying the other paths.');
+  }
+  attempts.push(['xtool', `cd ${appDir} && timeout ${INSTALL_TIMEOUT} xtool dev run --usb 2>&1 | tail -8`]);
+  attempts.push(['app', `cd ${appDir} && timeout ${INSTALL_TIMEOUT} ideviceinstaller -i xtool/FinanceHub.app 2>&1 | tail -6`]);
+
+  for (const [name, script] of attempts) {
+    step(`installing (${name})`);
+    const result = spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' });
+    const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
+    if (output) console.log(output.split(/\r?\n/).map((line) => `  ${line}`).join('\n'));
+    if (isInstalled()) {
+      console.log(`Installed with ${name}.`);
+      return name;
+    }
+    console.log(`  ${name} did not install the app.`);
+  }
+  return null;
+}
+
 if (!skipBundle) {
   step('bundling the hosted web build into the app');
   if (run('npm', ['run', 'bundle:ios']) !== 0) process.exit(1);
@@ -196,28 +299,14 @@ if (!skipBuild) {
 }
 
 if (!connectPhone()) process.exit(1);
+if (!pairPhone()) process.exit(1);
 
-step('checking the phone is awake');
-const check = wsl(`timeout ${Math.min(15, TIMEOUT_SECONDS)} idevicepair validate 2>&1`);
-const pairing = `${check.stdout ?? ''}${check.stderr ?? ''}`.trim();
-if (!/SUCCESS/i.test(pairing)) {
+const method = installApp();
+if (!method) {
   console.error(`
-The iPhone did not answer: ${pairing || 'no reply from lockdownd'}
-
-iOS cannot install while the screen is locked. Unlock the phone, set
-Settings → Display & Brightness → Auto-Lock to Never, then run this again.`);
+None of the install paths completed. The phone stayed trusted for pairing, so the
+transfer itself is failing — check free storage on the iPhone and try again.`);
   process.exit(1);
-}
-
-step(`installing ${BUNDLE_ID}`);
-const install = spawnSync(
-  'wsl.exe',
-  ['-d', DISTRO, '--', 'bash', '-lc', `cd ${appDir} && ideviceinstaller -i xtool/FinanceHub.app`],
-  { stdio: 'inherit', timeout: Math.max(120, TIMEOUT_SECONDS * 4) * 1000 },
-);
-if ((install.status ?? 1) !== 0) {
-  console.error('The install failed — check that the phone is unlocked and still attached.');
-  process.exit(install.status ?? 1);
 }
 
 if (launch) {
@@ -247,4 +336,4 @@ if (shot) {
   }
 }
 
-console.log('\nInstalled. Keep the phone awake if you are checking the screen.');
+console.log(`\nInstalled with ${method}.`);
