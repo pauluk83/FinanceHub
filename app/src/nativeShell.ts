@@ -217,6 +217,56 @@ export function onNativeFileError(handler: (message: string) => void): () => voi
   return () => window.removeEventListener('financehub:native-fileError', listener);
 }
 
+/**
+ * The shell's own one-handed amount pad. Returns the entered figure, or null
+ * when the sheet was cancelled — which is not an error, so the field keeps what
+ * it had.
+ */
+export async function openNativeAmountKeypad(value: string): Promise<string | null> {
+  const reply = await call('keypad', { value }, 300_000);
+  if (!reply || reply.cancelled === true) return null;
+  return typeof reply.value === 'string' && reply.value ? reply.value : null;
+}
+
+export interface NativeReceiptReading {
+  /** The photo's id in the shell's receipt store. */
+  id: string;
+  amount: string;
+  date: string;
+  merchant: string;
+  text: string;
+}
+
+/** The photo behind a scanned row, served by the shell's loopback server. */
+export function nativeReceiptUrl(id: string): string {
+  return `/receipts/${encodeURIComponent(id)}.jpg`;
+}
+
+/**
+ * Scans a receipt in the shell (document camera + Vision), returning the total,
+ * the date and the shop it could read. Throws with the shell's own reason when
+ * the scan is cancelled, unreadable or unsupported.
+ */
+export async function scanNativeReceipt(): Promise<NativeReceiptReading> {
+  const shell = shellApi();
+  if (!shell?.call) throw new Error('Receipt scanning is only available in the iPhone app.');
+  let reply: Record<string, unknown>;
+  try {
+    reply = await shell.call('scanReceipt', {}, 300_000);
+  } catch (error) {
+    throw new Error(error instanceof Error && error.message ? error.message : 'The receipt was not read.');
+  }
+  const id = reply.receiptId;
+  if (typeof id !== 'string' || !id) throw new Error('The receipt was not read.');
+  return {
+    id,
+    amount: typeof reply.amount === 'string' ? reply.amount : '',
+    date: typeof reply.date === 'string' ? reply.date : '',
+    merchant: typeof reply.merchant === 'string' ? reply.merchant : '',
+    text: typeof reply.text === 'string' ? reply.text : '',
+  };
+}
+
 /** A `financehub://add` draft the shell parked on the window before boot. */
 export function readPendingNativeAdd(): QuickAddDraft | null {
   if (typeof window === 'undefined') return null;

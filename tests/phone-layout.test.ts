@@ -29,3 +29,11 @@ test('long labels wrap rather than end in an ellipsis on a phone', () => {
   assert.match(phone, /white-space: normal;\s*overflow: visible;\s*text-overflow: clip;/);
   assert.match(phone, /th, td \{ overflow-wrap: anywhere; \}/);
 });
+
+const ledgerCss = readFileSync(new URL('../app/src/theme.css', import.meta.url), 'utf8');
+
+test('a phone shows ledger cards and never the wide table', () => {
+  assert.match(ledgerCss, /\.tx-cards \{ display: none; \}/);
+  assert.match(ledgerCss, /@media \(max-width: 720px\) \{\s*\.tx-table \{ display: none; \}/);
+  assert.match(ledgerCss, /\.tx-card-actions \{ display: flex; gap: 6px; \}/);
+});

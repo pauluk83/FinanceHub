@@ -14,6 +14,7 @@ and the build time.
 - Seed the merchant dictionary into Import rules so every name, category, tag and pattern can be amended
 - The Import rules sheet is the only naming authority during import review
 - One import rule per shop, with the near-identical spellings folded into it
+- iPhone: native amount pad, receipt scanning with OCR, and a card ledger on phones
 
 ## [2026.12.3] — 3 December 2026
 

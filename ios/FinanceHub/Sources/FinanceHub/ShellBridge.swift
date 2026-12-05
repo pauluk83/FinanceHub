@@ -345,9 +345,74 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
             lock.lockNow()
             reply(id, ["locked": lock.locked])
 
+        case "keypad":
+            // A one-handed amount pad, so an entry does not depend on the
+            // system keyboard's missing Done key. A cancel is not an error.
+            presentKeypad(initial: body["value"] as? String ?? "") { [weak self] value in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if let value {
+                        self.reply(id, ["value": value])
+                    } else {
+                        self.reply(id, ["cancelled": true])
+                    }
+                }
+            }
+
+        case "scanReceipt":
+            scanReceipt { [weak self] reading, problem in
+                Task { @MainActor in
+                    guard let self else { return }
+                    guard let reading else {
+                        self.reply(id, [:], ok: false, error: problem ?? "The receipt was not read.")
+                        return
+                    }
+                    self.reply(id, [
+                        "receiptId": reading.id,
+                        "amount": reading.amount,
+                        "date": reading.date,
+                        "merchant": reading.merchant,
+                        "text": reading.text,
+                    ])
+                }
+            }
+
         default:
             reply(id, [:], ok: false, error: "Unknown FinanceHub shell request.")
         }
+    }
+
+    // MARK: - Amount pad and receipt scan
+
+    private func presentKeypad(initial: String, completion: @escaping (String?) -> Void) {
+        guard let host = topViewController else {
+            completion(nil)
+            return
+        }
+        host.present(AmountKeypadViewController(initial: initial, completion: completion), animated: true)
+    }
+
+    private func scanReceipt(completion: @escaping (ReceiptReading?, String?) -> Void) {
+        guard let host = topViewController else {
+            completion(nil, "FinanceHub could not open the camera.")
+            return
+        }
+        let scanner = ReceiptScanner { reading in completion(reading, nil) }
+        if !scanner.start(from: host) {
+            completion(nil, "This device cannot scan documents.")
+        }
+    }
+
+    private var topViewController: UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        guard var controller = (scene?.keyWindow ?? scene?.windows.first(where: { $0.isKeyWindow }))?.rootViewController else {
+            return nil
+        }
+        while let presented = controller.presentedViewController, !presented.isBeingDismissed {
+            controller = presented
+        }
+        return controller
     }
 
     private func writeTempFile(name: String, data: Data) -> URL? {
@@ -368,13 +433,7 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     /// The share sheet is how Files, AirDrop, Mail and Print are reached from a
     /// WKWebView, which has neither a download manager nor a print dialog.
     private func presentShareSheet(_ url: URL) {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
-        guard let root = scene?.keyWindow?.rootViewController
-            ?? scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController
-        else { return }
-        var top = root
-        while let presented = top.presentedViewController { top = presented }
+        guard let top = topViewController else { return }
         let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         if let popover = controller.popoverPresentationController {
             popover.sourceView = top.view
