@@ -35,7 +35,8 @@
     "start": "npm run build:web && electron electron/main.cjs",
     "desktop": "electron electron/main.cjs",
     "bundle:ios": "node scripts/ios-bundle.mjs",
-    "check:electron": "node scripts/electron-print-check.mjs"
+    "check:electron": "node scripts/electron-print-check.mjs",
+    "ios:install": "node scripts/ios-install.mjs"
   },
   "keywords": [],
   "author": "Zane Stanton",
