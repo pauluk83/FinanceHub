@@ -18,6 +18,7 @@ and the build time.
 - Receipt scans are read for their figures only: no photo is kept, and old receipt ids are stripped
 - Phone: one card per bill, account and card; a menu that clears the keyboard with Back and Home; iPhone alerts; Starling checks settled and pending on open; PIP and UC start unticked; the dashboard duplicate warning is gone
 - Phone: one card per bill, account and card; a menu that clears the keyboard with Back and Home; iPhone alerts; Starling checks settled and pending on open; PIP and UC start unticked; the dashboard duplicate warning is gone
+- Liquid Glass: redesigned theme with Apple's iOS 26 glass material in the shell, a theme picker in Settings on iPhone, and deterministic end-to-end tests
 
 ## [2026.12.3] — 3 December 2026
 

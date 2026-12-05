@@ -96,69 +96,74 @@ private struct LockScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: mark)
-                .font(.system(size: 42, weight: .light))
-                .foregroundStyle(.white.opacity(0.9))
-            Text("FinanceHub is locked")
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-            Text("Unlock to open the budget, the credential vault and the AI section.")
-                .font(.footnote)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.white.opacity(0.6))
-                .padding(.horizontal, 40)
+        ZStack {
+            GlassBackdrop()
+            GlassCard {
+                VStack(spacing: 14) {
+                    Image(systemName: mark)
+                        .font(.system(size: 42, weight: .light))
+                        .foregroundStyle(.white.opacity(0.92))
+                    Text("FinanceHub is locked")
+                        .font(.system(size: 22, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text("Unlock to open the budget, the credential vault and the AI section.")
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.white.opacity(0.65))
 
-            if let error = lock.error {
-                Text(error)
-                    .font(.footnote)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
-                    .padding(.horizontal, 32)
-            }
-
-            Button(action: lock.unlock) {
-                HStack(spacing: 8) {
-                    if lock.busy {
-                        ProgressView().tint(.black)
-                    } else {
-                        Image(systemName: mark)
+                    if let error = lock.error {
+                        Text(error)
+                            .font(.footnote)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
                     }
-                    Text(lock.busy ? "Waiting for authentication…" : actionLabel)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.teal)
-            .disabled(lock.busy)
-            .padding(.horizontal, 32)
-            .padding(.top, 4)
 
-            if lock.hasSavedPassphrase {
-                Text("The credential vault unlocks with the same check.")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.45))
+                    Button(action: lock.unlock) {
+                        HStack(spacing: 8) {
+                            if lock.busy {
+                                ProgressView().tint(.black)
+                            } else {
+                                Image(systemName: mark)
+                            }
+                            Text(lock.busy ? "Waiting for authentication…" : actionLabel)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .financeProminentButton()
+                    .tint(.teal)
+                    .disabled(lock.busy)
+                    .padding(.top, 4)
+
+                    if lock.hasSavedPassphrase {
+                        Text("The credential vault unlocks with the same check.")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
+                }
             }
-            Spacer()
+            .padding(.horizontal, 24)
+            .frame(maxWidth: 420)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea())
         .onAppear { lock.unlock() }
     }
 }
 
 private struct LoadingView: View {
     var body: some View {
-        VStack(spacing: 18) {
-            Text("FinanceHub")
-                .font(.system(size: 30, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-            ProgressView()
-                .tint(.white.opacity(0.8))
+        ZStack {
+            GlassBackdrop()
+            GlassCard {
+                VStack(spacing: 16) {
+                    Text("FinanceHub")
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                    ProgressView()
+                        .tint(.white.opacity(0.85))
+                }
+            }
+            .padding(.horizontal, 32)
+            .frame(maxWidth: 360)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.04, green: 0.05, blue: 0.07))
     }
 }
 
@@ -167,24 +172,28 @@ private struct OfflineView: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "wifi.exclamationmark")
-                .font(.system(size: 34, weight: .light))
-                .foregroundStyle(.white.opacity(0.85))
-            Text("Can't reach FinanceHub")
-                .font(.headline)
-                .foregroundStyle(.white)
-            Text(message)
-                .font(.footnote)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.white.opacity(0.6))
-                .padding(.horizontal, 32)
-            Button("Try again", action: retry)
-                .buttonStyle(.borderedProminent)
-                .tint(.teal)
-                .padding(.top, 4)
+        ZStack {
+            GlassBackdrop()
+            GlassCard {
+                VStack(spacing: 14) {
+                    Image(systemName: "wifi.exclamationmark")
+                        .font(.system(size: 34, weight: .light))
+                        .foregroundStyle(.white.opacity(0.88))
+                    Text("Can't reach FinanceHub")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Text(message)
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.white.opacity(0.65))
+                    Button("Try again", action: retry)
+                        .financeProminentButton()
+                        .tint(.teal)
+                        .padding(.top, 4)
+                }
+            }
+            .padding(.horizontal, 24)
+            .frame(maxWidth: 420)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.04, green: 0.05, blue: 0.07))
     }
 }

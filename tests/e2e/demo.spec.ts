@@ -24,6 +24,9 @@ test('demo navigation and month switch', async ({ page }) => {
 test('a transaction can be added, edited and deleted', async ({ page }) => {
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: /Transactions/ }).click();
+  // The log defaults to the calendar month, so pin it to every month or a row
+  // dated in the demo's November disappears once the real calendar moves on.
+  await page.getByLabel('Month filter').selectOption('All');
   await page.getByRole('button', { name: 'Add transaction' }).click();
 
   await page.locator('input[type="date"]').fill('2026-11-12');
@@ -77,7 +80,9 @@ test('a bank CSV is staged and only added after confirmation', async ({ page }) 
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles('tests/e2e/fixtures/bank.csv');
 
-  await expect(page.getByText('E2E CSV import')).toBeVisible();
+  // The bank's description is the staged comment, which lives in an input rather
+  // than row text; the row itself is proven by the Ready badge below.
+  await expect(page.getByLabel('Comment for E2E CSV import')).toHaveValue('E2E CSV import');
   await expect(page.locator('span.badge.green').filter({ hasText: 'Ready' })).toBeVisible();
   await page.getByRole('button', { name: 'Add 1 to log' }).click();
   await expect(page.getByText('1 transactions appended — nothing was auto-posted')).toBeVisible();

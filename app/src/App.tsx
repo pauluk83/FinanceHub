@@ -487,6 +487,16 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   const resolvedTheme: Theme = state.theme === 'system' ? systemTheme : state.theme;
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
+    // iPhone paints the status-bar area with this, so the glass theme gets a
+    // night sky there instead of the default dark blue.
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    const colors: Record<string, string> = {
+      dark: '#0a101c',
+      glass: '#05070d',
+      light: '#f2f5fa',
+      contrast: '#000000',
+    };
+    themeColor?.setAttribute('content', colors[resolvedTheme] ?? '#0a101c');
   }, [resolvedTheme]);
 
   useEffect(() => {

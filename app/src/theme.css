@@ -25,31 +25,34 @@
   --radius-sm: 9px;
 }
 
-/* Liquid glass: a deep night backdrop with frosted, light-catching surfaces. */
+/* Liquid Glass: a deep night sky behind layered panes. The specular top edge,
+   the inner shade and the high-saturation blur are what separate it from flat
+   frosted plastic; the larger radii follow Apple's iOS 26 controls. */
 :root[data-theme='glass'] {
-  --bg: #05080f;
-  --bg-2: #080d18;
-  --panel: rgba(255, 255, 255, 0.06);
-  --panel-2: rgba(255, 255, 255, 0.09);
-  --panel-3: rgba(255, 255, 255, 0.13);
-  --line: rgba(255, 255, 255, 0.13);
-  --line-strong: rgba(255, 255, 255, 0.24);
-  --text: #f4f7ff;
-  --muted: #c3cee2;
-  --faint: #9aa9c2;
+  color-scheme: dark;
+  --bg: #04070d;
+  --bg-2: #070c16;
+  --panel: rgba(255, 255, 255, 0.065);
+  --panel-2: rgba(255, 255, 255, 0.10);
+  --panel-3: rgba(255, 255, 255, 0.145);
+  --line: rgba(255, 255, 255, 0.15);
+  --line-strong: rgba(255, 255, 255, 0.28);
+  --text: #f5f8ff;
+  --muted: #c2cee2;
+  --faint: #9aaac4;
   --accent: #5eead4;
-  --accent-soft: rgba(94, 234, 212, 0.16);
+  --accent-soft: rgba(94, 234, 212, 0.18);
   --accent-2: #7dd3fc;
-  --accent-2-soft: rgba(125, 211, 252, 0.16);
+  --accent-2-soft: rgba(125, 211, 252, 0.18);
   --danger: #fb7185;
-  --danger-soft: rgba(251, 113, 133, 0.18);
+  --danger-soft: rgba(251, 113, 133, 0.20);
   --warn: #fcd34d;
-  --warn-soft: rgba(252, 211, 77, 0.16);
+  --warn-soft: rgba(252, 211, 77, 0.18);
   --violet: #c4b5fd;
-  --violet-soft: rgba(196, 181, 253, 0.16);
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-  --radius: 18px;
-  --radius-sm: 12px;
+  --violet-soft: rgba(196, 181, 253, 0.18);
+  --shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+  --radius: 22px;
+  --radius-sm: 14px;
 }
 
 /* High-contrast: a black background with white, yellow and green only. */
@@ -114,10 +117,11 @@
    behind them, backdrop blur would have nothing to blur. */
 :root[data-theme='glass'] body {
   background:
-    radial-gradient(1200px 720px at 6% -12%, rgba(94, 234, 212, 0.20), transparent 62%),
-    radial-gradient(1000px 640px at 98% 2%, rgba(125, 211, 252, 0.18), transparent 64%),
-    radial-gradient(900px 720px at 48% 112%, rgba(196, 181, 253, 0.18), transparent 62%),
-    linear-gradient(160deg, #04070d 0%, #070c17 46%, #04060b 100%);
+    radial-gradient(1100px 720px at 8% -10%, rgba(94, 234, 212, 0.26), transparent 60%),
+    radial-gradient(900px 680px at 96% 4%, rgba(125, 211, 252, 0.22), transparent 62%),
+    radial-gradient(900px 760px at 52% 108%, rgba(196, 181, 253, 0.22), transparent 64%),
+    radial-gradient(640px 520px at 72% 42%, rgba(56, 189, 248, 0.10), transparent 70%),
+    linear-gradient(158deg, #03060b 0%, #070d19 48%, #04060c 100%);
   background-attachment: fixed;
 }
 
@@ -145,21 +149,27 @@
 :root[data-theme='glass'] .workspace-choice-card,
 :root[data-theme='glass'] .month-btn,
 :root[data-theme='glass'] .toast {
-  backdrop-filter: blur(22px) saturate(160%);
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.035) 42%, rgba(255, 255, 255, 0.075) 100%);
+  backdrop-filter: blur(30px) saturate(185%);
   border-color: var(--line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--shadow);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    var(--shadow);
 }
 
 :root[data-theme='glass'] .sidebar {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.015));
   border-right: 1px solid var(--line);
-  backdrop-filter: blur(26px) saturate(150%);
+  backdrop-filter: blur(32px) saturate(160%);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05);
 }
 
 :root[data-theme='glass'] .topbar {
-  background: rgba(6, 10, 19, 0.55);
+  background: linear-gradient(180deg, rgba(10, 16, 28, 0.72), rgba(6, 10, 19, 0.55));
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
 /* Inputs sit darker than the glass so typed figures stay crisp. */
@@ -171,34 +181,64 @@
 :root[data-theme='glass'] .field input,
 :root[data-theme='glass'] .field select,
 :root[data-theme='glass'] .kbd {
-  background: rgba(4, 8, 16, 0.45);
+  background: rgba(4, 9, 18, 0.55);
   border-color: var(--line-strong);
-  backdrop-filter: blur(14px) saturate(140%);
+  border-radius: 12px;
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
-:root[data-theme='glass'] .btn:hover { background: rgba(255, 255, 255, 0.12); }
+:root[data-theme='glass'] .btn {
+  border-radius: 999px;
+  border-color: rgba(255, 255, 255, 0.22);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.055));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(0, 0, 0, 0.22), 0 8px 20px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(18px) saturate(170%);
+}
+:root[data-theme='glass'] .btn:hover { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.09)); border-color: rgba(255, 255, 255, 0.36); }
+:root[data-theme='glass'] .btn.ghost { background-image: none; background: rgba(255, 255, 255, 0.045); }
 :root[data-theme='glass'] .btn.primary {
-  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  background-image: linear-gradient(155deg, #8ef8e6, #38bdf8 52%, #818cf8);
   border-color: transparent;
-  color: #04120c;
-  box-shadow: 0 10px 26px rgba(94, 234, 212, 0.28);
+  color: #03131a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.60), 0 12px 30px rgba(56, 189, 248, 0.36);
 }
 
 /* The sticky table header needs its own pane or rows scroll through it. */
 :root[data-theme='glass'] thead th {
-  background: rgba(8, 13, 24, 0.8);
-  backdrop-filter: blur(16px);
+  background: rgba(6, 11, 21, 0.78);
+  backdrop-filter: blur(22px) saturate(150%);
 }
 
 :root[data-theme='glass'] .nav-item.active {
-  background: var(--accent-soft);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 2px 0 0 var(--accent);
+  background-image: linear-gradient(120deg, rgba(94, 234, 212, 0.24), rgba(125, 211, 252, 0.14));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 2px 0 0 var(--accent), 0 6px 18px rgba(0, 0, 0, 0.25);
 }
 
 :root[data-theme='glass'] .brand-mark {
-  background: linear-gradient(145deg, #5eead4, #38bdf8 55%, #a78bfa);
-  color: #05121a;
-  box-shadow: 0 8px 24px rgba(94, 234, 212, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  background: linear-gradient(145deg, #7ff7e0, #38bdf8 48%, #a78bfa);
+  color: #04121a;
+  box-shadow: 0 10px 26px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+:root[data-theme='glass'] .tab { border-radius: 999px; }
+:root[data-theme='glass'] .tab.active {
+  background-image: linear-gradient(180deg, rgba(94, 234, 212, 0.30), rgba(125, 211, 252, 0.14));
+  border-color: rgba(94, 234, 212, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* iOS can ask for less transparency; keep the layout and drop the blur. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme='glass'] .card,
+  :root[data-theme='glass'] .panel,
+  :root[data-theme='glass'] .hero,
+  :root[data-theme='glass'] .settings-switcher,
+  :root[data-theme='glass'] .palette,
+  :root[data-theme='glass'] .toast {
+    backdrop-filter: none;
+    background-color: #0b1220;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -538,6 +578,10 @@ tr.locked td { color: var(--muted); }
 .settings-switcher-head span { color: var(--muted); font-size: 12px; }
 .settings-tabs { flex-wrap: wrap; border-bottom: 0; padding-top: 8px; }
 .settings-tabs .tab { min-width: 76px; }
+.settings-theme { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 6px 16px 12px; border-top: 1px solid var(--line); }
+.settings-theme-label { color: var(--faint); font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.09em; }
+.settings-theme-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.settings-theme-tabs .tab { padding: 4px 9px; font-size: 12px; }
 .settings-pane { display: flex; flex-direction: column; gap: 18px; }
 .settings-pane[hidden] { display: none; }
 
