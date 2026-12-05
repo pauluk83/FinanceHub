@@ -91,6 +91,23 @@ export async function setNativeIdleMinutes(minutes: number): Promise<number | nu
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/**
+ * Google sign-in for the bundled app. The shell opens the provider page in the
+ * system authentication sheet — Google refuses its consent screen inside a web
+ * view — and hands back the `financehub://auth/callback` URL it was redirected
+ * to. The page keeps the PKCE verifier and exchanges the code itself.
+ */
+export async function startNativeOAuth(authorizeUrl: string): Promise<string> {
+  const shell = shellApi();
+  if (!shell?.call) throw new Error('The FinanceHub app could not start sign-in.');
+  const reply = await shell.call('oauth', { url: authorizeUrl }, 300_000);
+  const callbackUrl = reply?.callbackUrl;
+  if (typeof callbackUrl !== 'string' || !callbackUrl) {
+    throw new Error('Google sign-in did not finish. Try again.');
+  }
+  return callbackUrl;
+}
+
 /** The Keychain passphrase, released only while the shell is unlocked. */
 export async function readNativeVaultPassphrase(): Promise<string | null> {
   const reply = await call('readPassphrase');

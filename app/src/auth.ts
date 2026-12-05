@@ -1,5 +1,6 @@
 import { createClient, type Session, type SupabaseClient, type User } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '../publicSupabase';
+import { isNativeShell, startNativeOAuth } from './nativeShell';
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim() || PUBLIC_SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || PUBLIC_SUPABASE_ANON_KEY;
@@ -33,6 +34,14 @@ export const authClient: SupabaseClient | null = authConfigured
 export type AuthProvider = 'google';
 export type { Session };
 
+/**
+ * The iPhone shell serves this on its own loopback port and answers it with
+ * `financehub://auth/callback`. It is the desktop callback too, which is why it
+ * is already on the Supabase redirect allow-list — Supabase silently falls back
+ * to the Site URL for anything that is not.
+ */
+export const NATIVE_OAUTH_REDIRECT = 'http://127.0.0.1:53682/auth/callback';
+
 /** Web uses its own origin; Electron uses the loopback callback registered by the main process. */
 export function authRedirectTo(): string {
   if (desktopBridge?.oauth) return desktopBridge.oauth.redirectUrl;
@@ -55,7 +64,7 @@ if (authClient && desktopBridge?.oauth) {
 
 export async function signInWithProvider(provider: AuthProvider): Promise<void> {
   if (!authClient) throw new Error('Authentication is not configured.');
-  const redirectTo = authRedirectTo();
+  const redirectTo = isNativeShell() ? NATIVE_OAUTH_REDIRECT : authRedirectTo();
   if (!redirectTo) throw new Error('Social sign-in needs the web app or a registered desktop callback.');
 
   const options = { redirectTo };
@@ -68,6 +77,28 @@ export async function signInWithProvider(provider: AuthProvider): Promise<void> 
     if (error) throw error;
     if (!data.url) throw new Error('The provider did not return a sign-in URL.');
     desktopBridge.oauth.openExternal(data.url);
+    return;
+  }
+
+  // The iPhone shell opens the provider in the system authentication sheet,
+  // because Google refuses its consent screen inside an embedded web view. The
+  // PKCE verifier stays in this page's storage; only the code travels back.
+  if (isNativeShell()) {
+    const { data, error } = await authClient.auth.signInWithOAuth({
+      provider,
+      options: { ...options, skipBrowserRedirect: true },
+    });
+    if (error) throw error;
+    if (!data.url) throw new Error('The provider did not return a sign-in URL.');
+
+    const callback = new URL(await startNativeOAuth(data.url));
+    const failure = callback.searchParams.get('error_description') || callback.searchParams.get('error');
+    if (failure) throw new Error(failure);
+    const code = callback.searchParams.get('code');
+    if (!code) throw new Error('Sign-in did not return an authorization code.');
+
+    const { error: exchangeError } = await authClient.auth.exchangeCodeForSession(code);
+    if (exchangeError) throw exchangeError;
     return;
   }
 

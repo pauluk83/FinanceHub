@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.5] — 5 December 2026
+
+### Changed
+- Offer Google sign-in in the iPhone app so a cloud account can be opened there
+
 ## [2026.12.3] — 3 December 2026
 
 ### Changed

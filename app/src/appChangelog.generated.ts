@@ -4,10 +4,22 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.3",
-  "buildId": "ba0042d53b33",
-  "builtAt": "2026-12-03",
+  "version": "2026.12.5",
+  "buildId": "8a960219e575",
+  "builtAt": "2026-12-05",
   "releases": [
+    {
+      "version": "2026.12.5",
+      "date": "5 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Offer Google sign-in in the iPhone app so a cloud account can be opened there"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.3",
       "date": "3 December 2026",

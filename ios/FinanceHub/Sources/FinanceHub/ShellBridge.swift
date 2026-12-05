@@ -14,6 +14,9 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
 
     private weak var webView: WKWebView?
     private let lock: AppLockModel
+    /// Google's consent page runs in the system authentication sheet, not here;
+    /// the shell only carries the callback back to the page.
+    private let oauth = OAuthSignIn()
 
     /// The live bridge, so a file or quick action the system hands the app can
     /// reach the page. Both wait here until the page has loaded.
@@ -320,6 +323,21 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
                     }
                     self.presentShareSheet(url)
                     self.reply(id, ["saved": true, "file": url.lastPathComponent])
+                }
+            }
+
+        case "oauth":
+            guard let authorize = body["url"] as? String else {
+                reply(id, [:], ok: false, error: "Google sign-in did not start.")
+                return
+            }
+            oauth.start(authorizeURL: authorize) { [weak self] result in
+                guard let self else { return }
+                switch result {
+                case .success(let callback):
+                    self.reply(id, ["callbackUrl": callback.absoluteString])
+                case .failure(let error):
+                    self.reply(id, [:], ok: false, error: error.localizedDescription)
                 }
             }
 

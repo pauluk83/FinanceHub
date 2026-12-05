@@ -24,6 +24,7 @@ function authErrorMessage(error: unknown): string {
   if (/email not confirmed/i.test(raw)) return 'Confirm your email address before signing in.';
   if (/provider is not enabled|unsupported provider/i.test(raw)) return 'That sign-in provider is not enabled for this Supabase project yet.';
   if (/rate limit|too many requests/i.test(raw)) return 'Too many attempts. Wait a moment and try again.';
+  if (/cancel/i.test(raw)) return 'Google sign-in was cancelled.';
   if (/password should be at least/i.test(raw)) return `Use a password of at least ${PASSWORD_MIN_LENGTH} characters.`;
   return raw;
 }
@@ -425,23 +426,16 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
         </div>
       )}
 
-      {mode !== 'reset' && BUNDLED_APP && (
-        <div className="auth-alert auth-notice" role="status">
-          This app runs from its own copy of FinanceHub, so Google and passkey sign-in — which need the
-          website — are not offered here. Sign in with the email address and password for your FinanceHub
-          account.
-        </div>
-      )}
-
-      {mode !== 'reset' && !BUNDLED_APP && (
+      {mode !== 'reset' && (
         <>
           <div className="auth-socials">
             <button type="button" className="auth-social" onClick={() => void handleSocial('google')} disabled={disabled}>
               <GoogleIcon />
-              <span>Continue with Google</span>
+              <span>{busy === 'google' ? 'Opening Google…' : 'Continue with Google'}</span>
               <span className="auth-social-arrow" aria-hidden="true">→</span>
             </button>
-            {mode === 'signIn' && passkeyAvailable && (
+            {/* Passkeys are bound to the hosted domain, so the bundled app keeps them out. */}
+            {mode === 'signIn' && passkeyAvailable && !BUNDLED_APP && (
               <button type="button" className="auth-social" onClick={() => void handlePasskey()} disabled={disabled}>
                 <PasskeyIcon />
                 <span>{busy === 'passkey' ? 'Waiting for your passkey…' : 'Sign in with a passkey'}</span>
