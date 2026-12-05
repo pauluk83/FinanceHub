@@ -24,14 +24,14 @@ export const APP_CHANGELOG: AppChangelog = {
             "iPhone: native amount pad, receipt scanning with OCR, and a card ledger on phones",
             "Receipt scans are read for their figures only: no photo is kept, and old receipt ids are stripped",
             "Phone: one card per bill, account and card; a menu that clears the keyboard with Back and Home; iPhone alerts; Starling checks settled and pending on open; PIP and UC start unticked; the dashboard duplicate warning is gone",
-            "Phone: one card per bill, account and card; a menu that clears the keyboard with Back and Home; iPhone alerts; Starling checks settled and pending on open; PIP and UC start unticked; the dashboard duplicate warning is gone",
             "Liquid Glass: redesigned theme with Apple's iOS 26 glass material in the shell, a theme picker in Settings on iPhone, and deterministic end-to-end tests",
             "Liquid Glass theme polish, a Settings theme picker sized for fingers, a transaction log that follows the viewed month, and deterministic end-to-end tests",
             "Phone: every table becomes one card per row, the import review is a card per transaction, a Starling import button on the transaction log, and PIP/UC rows are only unticked when the Income page already carries that payment",
             "Import review: drop the PIP/UC and duplicates explanations, leaving one line about the open period",
             "iPhone: the Face ID lock covers the screen, so an opened credential vault stays open instead of being sealed on every lock",
             "Starling person rules: send a person's payments to their account, with loan references categorised and the running balance taken once when the row is added",
-            "Keep the GitHub release page's notes in step with the app when a same-day build replaces the installer"
+            "Keep the GitHub release page's notes in step with the app when a same-day build replaces the installer",
+            "Show each repeated changelog bullet once in the app, update manifest and GitHub release notes"
           ]
         }
       ]
@@ -55,7 +55,6 @@ export const APP_CHANGELOG: AppChangelog = {
             "Focus the linked Add transaction form and bring the Starling feed to iPhone through the shell's local server",
             "Show Starling balances and list pending rows in the import grid",
             "Tick pending Starling rows by default and remove the Enable Banking section",
-            "Tick pending Starling rows by default and remove the Enable Banking section",
             "Remove the saved filter controls from the transaction log",
             "Open the transaction log on the current month and follow the calendar",
             "Keep edits saved while sync starts and stop the startup pull replacing them",
@@ -73,7 +72,6 @@ export const APP_CHANGELOG: AppChangelog = {
           "title": "Changed",
           "items": [
             "Starling balance tile on the dashboard; November statement reconciled to £375.29; Zable cleared and Virgin Media paid from Starling",
-            "Starling anchor repair runs once per budget; the hosted build now applies the same repairs as the desktop app",
             "Starling anchor repair runs once per budget; the hosted build now applies the same repairs as the desktop app"
           ]
         }
@@ -94,8 +92,6 @@ export const APP_CHANGELOG: AppChangelog = {
             "A plan year can only remove a bill from that year onwards; Pure Cremation is restored to 2026 and 2027 after a plan-year delete took it out of every year.",
             "Bills: each link sheet can be deleted from the panel once no bill uses it, including a provider's sheet after its bill is removed.",
             "Bills: a provider left with no bill and no link sheet can be removed from the menu from the link-sheet panel, keeping its ledger.",
-            "The Starling anchor repair now runs in the hosted build too: when 26 November closes one £106.66 payment short of £0.17, the payment is put back once so 27 November reads £461.85.",
-            "The Starling anchor repair now runs in the hosted build too: when 26 November closes one £106.66 payment short of £0.17, the payment is put back once so 27 November reads £461.85.",
             "The Starling anchor repair now runs in the hosted build too: when 26 November closes one £106.66 payment short of £0.17, the payment is put back once so 27 November reads £461.85.",
             "Accounts: a Reconcile panel matches the main account to the bank's figure for a date, moving only the opening balance.",
             "Updates: the delta archive is published under its build id, so a same-version rebuild can never mix two builds, and a failed block checksum is retried once before it is reported.",
@@ -260,8 +256,6 @@ export const APP_CHANGELOG: AppChangelog = {
             "Re-file holidays under their start year on every build, including the hosted app",
             "Remove the cost-line explainer from Holidays",
             "Show only the selected year's trips in the holiday tracker",
-            "Show only the selected year's trips in the holiday tracker",
-            "Show only the selected year's trips in the holiday tracker",
             "Offer a year that only holds holidays in the year bar",
             "Open the AI assistant without the vault passphrase",
             "Seal the hosted AI key with a device-held browser key"
@@ -308,7 +302,6 @@ export const APP_CHANGELOG: AppChangelog = {
             "Remove the dashboard holiday list and show both income dates",
             "Show the income due and holiday countdown cards on Monthly",
             "Show days remaining on the income due card instead of amounts",
-            "List signed-in devices and sign out everywhere",
             "List signed-in devices and sign out everywhere",
             "Let every Tools item be hidden or moved, except Settings",
             "Share the provider rules, compare restore points and check statements against locks",

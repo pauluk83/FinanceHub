@@ -37,7 +37,24 @@ export function parseChangelog(text) {
     const item = line.match(/^[-*]\s+(.+)$/);
     if (item && section) section.items.push(item[1].trim());
   }
-  return releases.filter((release) => release.sections.some((part) => part.items.length > 0));
+  return releases
+    .filter((release) => release.sections.some((part) => part.items.length > 0))
+    // A same-day rebuild appends to the same section; keep one copy of a bullet
+    // so the app, update manifest and GitHub release page all read the same.
+    .map((release) => {
+      const seen = new Set();
+      return {
+        ...release,
+        sections: release.sections.map((part) => ({
+          ...part,
+          items: part.items.filter((item) => {
+            if (seen.has(item)) return false;
+            seen.add(item);
+            return true;
+          }),
+        })),
+      };
+    });
 }
 
 function sourceFiles(dir) {

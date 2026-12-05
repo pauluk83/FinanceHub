@@ -25,6 +25,7 @@ and the build time.
 - iPhone: the Face ID lock covers the screen, so an opened credential vault stays open instead of being sealed on every lock
 - Starling person rules: send a person's payments to their account, with loan references categorised and the running balance taken once when the row is added
 - Keep the GitHub release page's notes in step with the app when a same-day build replaces the installer
+- Show each repeated changelog bullet once in the app, update manifest and GitHub release notes
 
 ## [2026.12.3] — 3 December 2026
 

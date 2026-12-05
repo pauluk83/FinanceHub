@@ -29,6 +29,14 @@ test('the changelog parser keeps headings, dates and bullets', () => {
   }]);
 });
 
+test('the changelog parser keeps one copy of a repeated bullet', () => {
+  const releases = parseChangelog('## [9.9.9] — 1 January 2030\n### Changed\n- Same line\n- Same line\n### Fixed\n- Same line\n- A bug\n');
+  assert.deepEqual(releases[0].sections, [
+    { title: 'Changed', items: ['Same line'] },
+    { title: 'Fixed', items: ['A bug'] },
+  ]);
+});
+
 test('the build id is deterministic for the same source', () => {
   assert.equal(buildId(), buildId());
 });
