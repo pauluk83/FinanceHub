@@ -12,6 +12,7 @@ and the build time.
 - Normalise merchant names on import and fill Comments, Category and Tags
 - Match refund rows to their merchant so refunds are categorised too
 - Seed the merchant dictionary into Import rules so every name, category, tag and pattern can be amended
+- The Import rules sheet is the only naming authority during import review
 
 ## [2026.12.3] — 3 December 2026
 

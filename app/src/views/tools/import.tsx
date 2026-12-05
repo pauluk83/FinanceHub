@@ -15,7 +15,6 @@ import { batchLockedMonths, commitImportBatch, undoImportBatch } from '../../../
 import { classifyAccount } from '../../../../core/accounts';
 import { normaliseTags } from '../../../../core/categories';
 import { ruleFieldText, suggestForTransaction } from '../../../../core/importRules';
-import { describeMerchant } from '../../../../core/merchantNames';
 import type { StageCandidate, StageRow } from './staging';
 import { StarlingFeedSection } from './starlingFeed';
 import { onIncomingImport, takeIncomingImport } from '../../incomingImport';
@@ -51,18 +50,17 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         account,
         amountPence: candidate.amountPence,
       });
-      // A rule's own name wins; otherwise the merchant dictionary tidies the
-      // description, and only fills a column the rule left blank.
-      const merchant = describeMerchant(candidate.description);
+      // The rules sheet is the only naming authority: the merchant dictionary
+      // seeds those rules, so a name amended or removed there takes effect here.
       return {
         ...candidate,
         duplicateWith: flags[index],
         // Pending bank rows are ticked like settled ones: a fetch adds them. Untick
         // any you expect to change before they settle.
         add: flags[index] === null && !candidate.outOfWindow,
-        comment: suggestion.name || merchant?.comment || candidate.description,
-        category: suggestion.category || merchant?.category || undefined,
-        tags: suggestion.tags.length > 0 ? suggestion.tags : merchant?.tags,
+        comment: suggestion.name || candidate.description,
+        category: suggestion.category || undefined,
+        tags: suggestion.tags.length > 0 ? suggestion.tags : undefined,
         targetAccount: suggestion.targetAccount,
         ruleId: suggestion.rule?.id,
         ruleLabel: suggestion.rule ? ruleFieldText(suggestion.rule) : undefined,
@@ -78,12 +76,11 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         account,
         amountPence: row.amountPence,
       });
-      const merchant = describeMerchant(row.description);
       return {
         ...row,
-        comment: suggestion.name || row.comment || merchant?.comment || row.description,
-        category: suggestion.category || row.category || merchant?.category,
-        tags: suggestion.tags.length > 0 ? suggestion.tags : row.tags ?? merchant?.tags,
+        comment: suggestion.name || row.comment || row.description,
+        category: suggestion.category || row.category,
+        tags: suggestion.tags.length > 0 ? suggestion.tags : row.tags,
         targetAccount: suggestion.targetAccount ?? row.targetAccount,
         ruleId: suggestion.rule?.id,
         ruleLabel: suggestion.rule ? ruleFieldText(suggestion.rule) : row.ruleLabel,
