@@ -228,20 +228,22 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     })();
     """#
 
-    /// Reports the page's `data-theme` at load and whenever Settings changes it,
-    /// without needing the web bundle to know the shell exists.
+    /// Reports the theme **selected** in Settings (including "system"), not the
+    /// resolved colour, so the shell can release its appearance override when the
+    /// phone's own setting should win. Reads `data-theme-choice`, which the app
+    /// writes next to the resolved `data-theme`.
     static let themeObserverScript = #"""
     (function () {
       if (!window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.financehubNative) { return; }
       var send = function () {
-        var theme = document.documentElement.getAttribute('data-theme');
+        var theme = document.documentElement.getAttribute('data-theme-choice');
         // Before the app has applied the saved choice there is no theme yet;
         // keep the shell on its last known one instead of flashing the default.
         if (!theme) { return; }
         window.webkit.messageHandlers.financehubNative.postMessage({ type: 'theme', theme: theme });
       };
       send();
-      new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme-choice'] });
     })();
     """#
 

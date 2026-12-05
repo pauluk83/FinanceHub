@@ -494,11 +494,17 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   }, []);
   const resolvedTheme: Theme = state.theme === 'system' ? systemTheme : state.theme;
   useEffect(() => {
-    document.documentElement.dataset.theme = resolvedTheme;
+    const root = document.documentElement;
+    root.dataset.theme = resolvedTheme;
+    // The shell needs the choice, not the resolved colour: with "Follow system"
+    // it must release its native appearance override so the web view can see the
+    // phone's real setting. Reporting only the resolved theme would lock a light
+    // phone to dark after choosing Follow system once.
+    root.dataset.themeChoice = state.theme;
     // iPhone paints the status-bar area with this, so the glass theme gets a
     // night sky there instead of the default dark blue.
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor(resolvedTheme));
-  }, [resolvedTheme]);
+  }, [resolvedTheme, state.theme]);
 
   useEffect(() => {
     const refresh = () => setFeedbackItems(readFeedbackForOwner(user.id));
