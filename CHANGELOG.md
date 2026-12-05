@@ -24,6 +24,7 @@ and the build time.
 - Import review: drop the PIP/UC and duplicates explanations, leaving one line about the open period
 - iPhone: the Face ID lock covers the screen, so an opened credential vault stays open instead of being sealed on every lock
 - Starling person rules: send a person's payments to their account, with loan references categorised and the running balance taken once when the row is added
+- Keep the GitHub release page's notes in step with the app when a same-day build replaces the installer
 
 ## [2026.12.3] — 3 December 2026
 

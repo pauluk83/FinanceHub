@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prepareReleaseAssets, repoSlug, releaseNotes } from '../scripts/github-release.mjs';
+import { prepareReleaseAssets, publishInstaller, repoSlug, releaseNotes } from '../scripts/github-release.mjs';
 import {
   GITHUB_REPO,
   GITHUB_REPO_URL,
@@ -94,4 +94,73 @@ test('release notes are taken from the changelog section for the version', () =>
   assert.ok(notes.includes(installerFileName(pkg.version)));
   assert.match(notes, /SHA256SUMS\.txt/);
   assert.doesNotMatch(notes, /stable download name/);
+});
+
+test('an existing release gets the current notes and name', async () => {
+  const originalFetch = globalThis.fetch;
+  const notes = '# FinanceHub 2026.12.5\n\n- the current note';
+  const requests: { method: string; path: string; body?: unknown }[] = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const url = new URL(href);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    requests.push({
+      method,
+      path: `${url.pathname}${url.search}`,
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+    });
+    if (method === 'GET' && url.pathname.endsWith('/releases/tags/v2026.12.5')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: 7,
+          name: 'FinanceHub 2026.12.5',
+          body: 'the first build’s notes',
+          upload_url: 'https://uploads.github.com/repos/owner/repo/releases/7/assets{?name,label}',
+        }),
+      };
+    }
+    if (method === 'PATCH' && url.pathname.endsWith('/releases/7')) {
+      return { ok: true, status: 200, json: async () => ({ id: 7, name: 'FinanceHub 2026.12.5', body: notes }) };
+    }
+    if (method === 'GET' && url.pathname.endsWith('/releases/7/assets')) {
+      return { ok: true, status: 200, json: async () => [] };
+    }
+    throw new Error(`unexpected ${method} ${url.pathname}`);
+  }) as unknown as typeof fetch;
+  try {
+    const result = await publishInstaller({ version: '2026.12.5', files: [], token: 'test-token', repo: 'owner/repo', notes });
+    assert.equal(result.releaseId, 7);
+    const patch = requests.find((request) => request.method === 'PATCH');
+    assert.ok(patch, 'the existing release is updated, not just its assets');
+    assert.deepEqual(patch.body, { name: 'FinanceHub 2026.12.5', body: notes });
+    assert.ok(requests.some((request) => request.path.endsWith('/assets?per_page=100')), 'the assets are still fetched after the update');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('release notes keep one copy of a repeated changelog bullet', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'financehub-notes-'));
+  try {
+    const changelog = join(dir, 'CHANGELOG.md');
+    writeFileSync(changelog, [
+      '# FinanceHub application changelog',
+      '',
+      '## [2026.12.5] — 5 December 2026',
+      '',
+      '### Changed',
+      '',
+      '- a repeated line',
+      '- a repeated line',
+      '- a unique line',
+      '',
+    ].join('\n'));
+    const notes = releaseNotes('2026.12.5', changelog);
+    assert.equal(notes.match(/- a repeated line/g)?.length, 1);
+    assert.match(notes, /- a unique line/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

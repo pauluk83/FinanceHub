@@ -70,8 +70,16 @@ export function releaseNotes(version, changelogPath = join(ROOT, 'CHANGELOG.md')
   const releases = parseChangelog(readFileSync(changelogPath, 'utf8'));
   const release = releases.find((entry) => entry.version === version);
   if (!release) throw new Error(`CHANGELOG.md has no section for ${version}`);
+  const seen = new Set();
   const sections = release.sections
-    .map((section) => `### ${section.title}\n\n${section.items.map((item) => `- ${item}`).join('\n')}`)
+    .map((section) => {
+      const items = section.items.filter((item) => {
+        if (seen.has(item)) return false;
+        seen.add(item);
+        return true;
+      });
+      return `### ${section.title}\n\n${items.map((item) => `- ${item}`).join('\n')}`;
+    })
     .join('\n\n');
   return [
     `# FinanceHub ${version}`,
@@ -140,6 +148,16 @@ export async function publishInstaller({ version, files, token, repo = repoSlug(
         draft: false,
         prerelease: false,
       }),
+    });
+  }
+
+  // A same-day rebuild reuses the tag and replaces its assets. Refresh the
+  // release page too, or it keeps describing the first build's changes.
+  if (release.body !== notes || release.name !== `FinanceHub ${version}`) {
+    release = await call(`/repos/${repo}/releases/${release.id}`, {
+      token,
+      method: 'PATCH',
+      body: JSON.stringify({ name: `FinanceHub ${version}`, body: notes }),
     });
   }
 
