@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ViewProps } from '../../types';
-import { THEMES } from '../../themeOptions';
+import { THEMES, themeLabel } from '../../themeOptions';
 import { Badge, Empty, Field, Section, Table } from '../../components';
 import { dateTimeUk, download, todayIso, toCsv } from '../../format';
 import { deletedRecords, revertAuditEntry, sectionLabel, type AuditEntry } from '../../../../core/audit';
@@ -134,7 +134,7 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
                 aria-pressed={theme === entry.id}
                 onClick={() => setTheme(entry.id)}
               >
-                {entry.label}
+                {themeLabel(entry.id)}
               </button>
             ))}
           </div>

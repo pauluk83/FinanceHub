@@ -9,6 +9,9 @@ enum LoadState: Equatable {
 struct RootView: View {
     @StateObject private var lock = AppLockModel()
     @Environment(\.scenePhase) private var scenePhase
+    /// Written by the theme observer in the web view, so the lock/loading/offline
+    /// screens and the status bar agree with the theme chosen in Settings.
+    @AppStorage(ShellBridge.themeDefaultsKey) private var nativeTheme = "glass"
     @State private var webURL: URL?
     @State private var server: LocalWebServer?
     @State private var localToken = ""
@@ -40,8 +43,8 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .background(Color(red: 0.04, green: 0.05, blue: 0.07))
-        .preferredColorScheme(.dark)
+        .background(Color(uiColor: .systemBackground))
+        .preferredColorScheme(preferredScheme)
         .task { startBundledApp() }
         // A CSV opened from Files or sent from another app's share sheet arrives
         // here; the bridge reads it and passes the text to the import flow.
@@ -52,6 +55,16 @@ struct RootView: View {
             case .active: lock.didBecomeActive()
             default: break
             }
+        }
+    }
+
+    /// Light follows the page's light theme; Follow system defers to the phone;
+    /// glass, dark and contrast are all dark surfaces.
+    private var preferredScheme: ColorScheme? {
+        switch nativeTheme {
+        case "light": return .light
+        case "system": return nil
+        default: return .dark
         }
     }
 
@@ -102,20 +115,20 @@ private struct LockScreen: View {
                 VStack(spacing: 14) {
                     Image(systemName: mark)
                         .font(.system(size: 42, weight: .light))
-                        .foregroundStyle(.white.opacity(0.92))
+                        .foregroundStyle(.primary.opacity(0.9))
                     Text("FinanceHub is locked")
                         .font(.system(size: 22, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                     Text("Unlock to open the budget, the credential vault and the AI section.")
                         .font(.footnote)
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(.secondary)
 
                     if let error = lock.error {
                         Text(error)
                             .font(.footnote)
                             .multilineTextAlignment(.center)
-                            .foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
+                            .foregroundStyle(.red)
                     }
 
                     Button(action: lock.unlock) {
@@ -137,7 +150,7 @@ private struct LockScreen: View {
                     if lock.hasSavedPassphrase {
                         Text("The credential vault unlocks with the same check.")
                             .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.5))
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -156,9 +169,9 @@ private struct LoadingView: View {
                 VStack(spacing: 16) {
                     Text("FinanceHub")
                         .font(.system(size: 30, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                     ProgressView()
-                        .tint(.white.opacity(0.85))
+                        .tint(.secondary)
                 }
             }
             .padding(.horizontal, 32)
@@ -178,14 +191,14 @@ private struct OfflineView: View {
                 VStack(spacing: 14) {
                     Image(systemName: "wifi.exclamationmark")
                         .font(.system(size: 34, weight: .light))
-                        .foregroundStyle(.white.opacity(0.88))
+                        .foregroundStyle(.primary.opacity(0.9))
                     Text("Can't reach FinanceHub")
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                     Text(message)
                         .font(.footnote)
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(.secondary)
                     Button("Try again", action: retry)
                         .financeProminentButton()
                         .tint(.teal)

@@ -10,6 +10,10 @@ import WebKit
 /// decrypted vault session in memory immediately.
 @MainActor
 final class ShellBridge: NSObject, WKScriptMessageHandler {
+    /// Where the page's resolved theme is kept for the native surfaces. The page
+    /// owns the choice; this is only the copy the shell reads between loads.
+    static let themeDefaultsKey = "financehub.theme"
+    private static let nativeThemes: Set<String> = ["glass", "dark", "light", "contrast", "system"]
     static let handlerName = "financehubNative"
 
     private weak var webView: WKWebView?
@@ -194,6 +198,9 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
       window.financehubShell = {
         present: true,
         version: 1,
+        post: function (type, payload) {
+          handler.postMessage(Object.assign({ type: type }, payload || {}));
+        },
         call: function (type, payload, timeoutMs) {
           return new Promise(function (resolve, reject) {
             var id = 'req-' + (++seq);
@@ -221,14 +228,31 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     })();
     """#
 
+    /// Reports the page's `data-theme` at load and whenever Settings changes it,
+    /// without needing the web bundle to know the shell exists.
+    static let themeObserverScript = #"""
+    (function () {
+      if (!window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.financehubNative) { return; }
+      var send = function () {
+        var theme = document.documentElement.getAttribute('data-theme') || 'glass';
+        window.webkit.messageHandlers.financehubNative.postMessage({ type: 'theme', theme: theme });
+      };
+      send();
+      new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    })();
+    """#
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any],
               let type = body["type"] as? String
         else { return }
 
         // Fire-and-forget messages have no id and never reply.
-        if type == "ready" || type == "activity" {
+        if type == "ready" || type == "activity" || type == "theme" {
             if type == "activity" { lock.noteActivity() }
+            if type == "theme", let theme = body["theme"] as? String, Self.nativeThemes.contains(theme) {
+                UserDefaults.standard.set(theme, forKey: Self.themeDefaultsKey)
+            }
             return
         }
 

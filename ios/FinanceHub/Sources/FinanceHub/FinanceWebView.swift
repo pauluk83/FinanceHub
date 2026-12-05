@@ -35,6 +35,13 @@ struct FinanceWebView: UIViewRepresentable {
                 forMainFrameOnly: true
             )
         )
+        configuration.userContentController.addUserScript(
+            WKUserScript(
+                source: ShellBridge.themeObserverScript,
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            )
+        )
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
@@ -45,7 +52,8 @@ struct FinanceWebView: UIViewRepresentable {
         webView.scrollView.alwaysBounceHorizontal = true
         webView.scrollView.showsHorizontalScrollIndicator = true
         webView.isOpaque = false
-        webView.backgroundColor = UIColor(red: 0.04, green: 0.05, blue: 0.07, alpha: 1)
+        // Let the adaptive root show through the moments before the page paints.
+        webView.backgroundColor = .clear
 
         let refresh = UIRefreshControl()
         refresh.tintColor = .white
