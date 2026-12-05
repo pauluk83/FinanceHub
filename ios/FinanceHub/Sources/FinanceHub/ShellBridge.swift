@@ -234,7 +234,10 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     (function () {
       if (!window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.financehubNative) { return; }
       var send = function () {
-        var theme = document.documentElement.getAttribute('data-theme') || 'glass';
+        var theme = document.documentElement.getAttribute('data-theme');
+        // Before the app has applied the saved choice there is no theme yet;
+        // keep the shell on its last known one instead of flashing the default.
+        if (!theme) { return; }
         window.webkit.messageHandlers.financehubNative.postMessage({ type: 'theme', theme: theme });
       };
       send();
