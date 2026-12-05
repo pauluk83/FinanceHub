@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import type { Theme, ViewProps } from '../../types';
+import type { ViewProps } from '../../types';
+import { THEMES } from '../../themeOptions';
 import { Badge, Empty, Field, Section, Table } from '../../components';
 import { dateTimeUk, download, todayIso, toCsv } from '../../format';
 import { deletedRecords, revertAuditEntry, sectionLabel, type AuditEntry } from '../../../../core/audit';
@@ -30,14 +31,6 @@ const SETTINGS_PANES: { id: SettingsPane; label: string; summary: string }[] = [
   { id: 'budget', label: 'Budget', summary: 'Year rollover plus the core dates, account and currency every screen reads.' },
   { id: 'data', label: 'Data', summary: 'Backups, duplicate review, onboarding and reset.' },
   { id: 'app', label: 'App', summary: 'Sidebar layout, updates and legal information.' },
-];
-
-const THEMES: { id: Theme; label: string }[] = [
-  { id: 'glass', label: '🫧 Liquid glass' },
-  { id: 'dark', label: '🌙 Dark' },
-  { id: 'light', label: '☀ Light' },
-  { id: 'contrast', label: '◐ Contrast' },
-  { id: 'system', label: '🖥 Follow system' },
 ];
 
 export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, userId, userEmail, isLocal, signOut, localAccount, workspace, vault, appLock, setAppLock, vaultSession, setVault, setVaultSession, syncConflicts, resolveSyncConflict, exportSyncConflict, purgeSyncConflicts, year, setYear }: ViewProps) {

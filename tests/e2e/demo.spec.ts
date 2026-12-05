@@ -88,6 +88,25 @@ test('a bank CSV is staged and only added after confirmation', async ({ page }) 
   await expect(page.getByText('1 transactions appended — nothing was auto-posted')).toBeVisible();
 });
 
+test('the phone changes the theme from Settings with a finger-sized control', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press('Control+k');
+  await page.locator('.palette-input').fill('Settings');
+  await page.locator('.palette-item').first().click();
+
+  const theme = page.getByRole('group', { name: 'Theme' });
+  await theme.getByRole('button', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  const glass = theme.getByRole('button', { name: 'Liquid glass' });
+  await glass.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass');
+
+  const box = await glass.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+});
+
 test('a bill removed from a future year can be kept or deleted from Bills', async ({ page }) => {
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByLabel('Viewing year').selectOption('2027');

@@ -42,18 +42,10 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
   const [q, setQ] = useState('');
   const [account, setAccount] = useState('All');
   const [monthChoice, setMonthChoice] = useState('current');
-  // The log opens on the month you are in and follows the calendar: this timer
-  // wakes just after midnight on the 1st so the default rolls over by itself.
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 5);
-    // A 31-day month is longer than setTimeout's limit, so caps the wait and
-    // re-checks twice a day rather than overflowing into an immediate timer.
-    const wait = Math.min(Math.max(1000, next.getTime() - Date.now()), 12 * 60 * 60 * 1000);
-    const timer = setTimeout(() => setNow(new Date()), wait);
-    return () => clearTimeout(timer);
-  }, [now]);
-  const thisMonth = now.getMonth() + 1;
+  // The log follows the month in the topbar. Defaulting to the real calendar
+  // month left a November budget showing "No transactions" in December, which
+  // reads as if the rows had vanished.
+  const thisMonth = month;
   // A search looks through every month, so an old row is never hidden behind the
   // default; the box still narrows the log to one month, or All months.
   const monthFilter = q.trim()
@@ -597,7 +589,7 @@ export function Transactions({ ds, engine, month, setMonth, update, notify }: Vi
             })}
           </select>
           <select className="select" value={monthChoice} onChange={(e) => setMonthChoice(e.target.value)} aria-label="Month filter">
-            <option value="current">This month ({MONTH_LONG[thisMonth - 1]})</option>
+            <option value="current">Viewing month ({MONTH_LONG[thisMonth - 1]})</option>
             <option value="All">All months</option>
             {MONTH_LONG.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
           </select>

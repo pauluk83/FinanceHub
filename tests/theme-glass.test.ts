@@ -42,9 +42,23 @@ test('glass surfaces are actually frosted', () => {
   const surface = css.match(/:root\[data-theme='glass'\] \.card(?:[\s\S]*?)\{([^}]*)\}/)?.[1] ?? '';
   assert.ok(surface, "theme.css frosts .card in the glass theme");
   assert.match(surface, /backdrop-filter:\s*blur\(/, '.card blurs what is behind it');
-  // A prefixed copy next to the standard property made the minifier keep only
-  // one of them, so the theme must declare the standard property alone.
+  // The build strips the -webkit- copy, so older iOS relies on an opaque fallback.
   assert.doesNotMatch(surface, /-webkit-backdrop-filter/, 'the filter is declared once, unprefixed');
+  assert.match(css, /@supports not \(backdrop-filter: blur\(1px\)\)/, 'older iOS gets an opaque glass-palette pane');
+});
+
+test('one theme catalogue drives the picker, the topbar and the browser colour', async () => {
+  const { THEMES, nextTheme, themeColor, themeLabel } = await import('../app/src/themeOptions.ts');
+  assert.deepEqual(THEMES.map((entry) => entry.id), ['glass', 'dark', 'light', 'contrast', 'system']);
+  assert.equal(themeColor('glass'), '#04070d', 'matches the glass --bg');
+  assert.match(themeLabel('glass'), /Liquid glass/);
+  assert.equal(nextTheme('dark'), 'glass');
+  assert.equal(nextTheme('system'), 'dark', 'the cycle wraps');
+
+  const settings = readFileSync(new URL('../app/src/views/tools/settings.tsx', import.meta.url), 'utf8');
+  assert.match(settings, /aria-label="Theme"/);
+  const app = readFileSync(new URL('../app/src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /themeColor\(resolvedTheme\)/);
 });
 
 test('text stays legible on the glass backdrop', () => {

@@ -4,6 +4,7 @@ import { availableYears } from '../../core/yearRollover';
 import { syncBillTransactions } from '../../core/billTransactions';
 import { syncProviderPaymentsFromBills } from '../../core/providerBillLink';
 import { pushViewHistory } from './viewHistory';
+import { nextTheme, themeColor, themeLabel } from './themeOptions';
 import type { Dataset, MonthLock } from '../../core/engine';
 import {
   LOCAL_USER_ID,
@@ -365,7 +366,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   const [feedbackTab, setFeedbackTab] = useState<'send' | 'inbox' | null>(null);
   const [feedbackItems, setFeedbackItems] = useState<PortalFeedback[]>(() => readFeedbackForOwner(user.id));
   const [palette, setPalette] = useState(false);
-  const [paletteViewport, setPaletteViewport] = useState<{ top: number; height: number } | null>(null);
+  const [paletteViewport, setPaletteViewport] = useState<{ top: number; height: number; keyboard: boolean } | null>(null);
   // iOS pins `position: fixed` to the layout viewport, so the keyboard covers the
   // bottom of the palette. Sizing the backdrop to the visual viewport keeps the
   // input and the list above the keyboard, and the visible Back/Home/Close row
@@ -374,7 +375,14 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     if (!palette) { setPaletteViewport(null); return; }
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const update = () => setPaletteViewport({ top: viewport.offsetTop, height: viewport.height });
+    // A visual viewport much shorter than the window is the on-screen keyboard:
+    // the panel then drops the room it keeps for the tab bar, which the keyboard
+    // covers anyway, so the list fills the space instead of stopping short.
+    const update = () => setPaletteViewport({
+      top: viewport.offsetTop,
+      height: viewport.height,
+      keyboard: window.innerHeight - viewport.height > 120,
+    });
     update();
     viewport.addEventListener('resize', update);
     viewport.addEventListener('scroll', update);
@@ -489,14 +497,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     document.documentElement.dataset.theme = resolvedTheme;
     // iPhone paints the status-bar area with this, so the glass theme gets a
     // night sky there instead of the default dark blue.
-    const themeColor = document.querySelector('meta[name="theme-color"]');
-    const colors: Record<string, string> = {
-      dark: '#0a101c',
-      glass: '#05070d',
-      light: '#f2f5fa',
-      contrast: '#000000',
-    };
-    themeColor?.setAttribute('content', colors[resolvedTheme] ?? '#0a101c');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor(resolvedTheme));
   }, [resolvedTheme]);
 
   useEffect(() => {
@@ -1140,6 +1141,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
       {palette && (
         <div
           className="palette-backdrop"
+          data-keyboard={paletteViewport?.keyboard ? 'true' : undefined}
           onMouseDown={() => setPalette(false)}
           style={paletteViewport ? { top: paletteViewport.top, height: paletteViewport.height, bottom: 'auto' } : undefined}
         >
@@ -1212,10 +1214,6 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     </div>
   );
 }
-
-const nextTheme = (theme: Theme): Theme => theme === 'dark' ? 'glass' : theme === 'glass' ? 'light' : theme === 'light' ? 'contrast' : theme === 'contrast' ? 'system' : 'dark';
-const THEME_LABELS: Record<Exclude<Theme, 'system'>, string> = { dark: '🌙 Dark', glass: '🫧 Liquid glass', light: '☀ Light', contrast: '◐ Contrast' };
-const themeLabel = (theme: Theme): string => (theme === 'system' ? `🖥 ${t('theme.system')}` : THEME_LABELS[theme]);
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);

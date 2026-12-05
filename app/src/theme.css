@@ -241,6 +241,20 @@
   }
 }
 
+/* iOS before 18 has no unprefixed backdrop filter and the build strips the
+   prefixed copy, so those phones get an opaque pane instead of a see-through one. */
+@supports not (backdrop-filter: blur(1px)) {
+  :root[data-theme='glass'] .card,
+  :root[data-theme='glass'] .panel,
+  :root[data-theme='glass'] .hero,
+  :root[data-theme='glass'] .settings-switcher,
+  :root[data-theme='glass'] .palette,
+  :root[data-theme='glass'] .toast {
+    background-color: #0b1220;
+    background-image: none;
+  }
+}
+
 * { box-sizing: border-box; }
 
 html, body, #root { height: 100%; }
@@ -578,10 +592,31 @@ tr.locked td { color: var(--muted); }
 .settings-switcher-head span { color: var(--muted); font-size: 12px; }
 .settings-tabs { flex-wrap: wrap; border-bottom: 0; padding-top: 8px; }
 .settings-tabs .tab { min-width: 76px; }
+/* Five short group names fit one row on a phone; wrapping the last one onto a
+   line of its own left a wide empty strip under the switcher. */
+@media (max-width: 720px) {
+  .settings-tabs {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .settings-tabs::-webkit-scrollbar { display: none; }
+  .settings-tabs .tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 7px 8px;
+    font-size: var(--phone-small);
+    white-space: nowrap;
+    text-align: center;
+  }
+}
 .settings-theme { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 6px 16px 12px; border-top: 1px solid var(--line); }
 .settings-theme-label { color: var(--faint); font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.09em; }
 .settings-theme-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.settings-theme-tabs .tab { padding: 4px 9px; font-size: 12px; }
+.settings-theme-tabs .tab { min-height: 40px; padding: 8px 12px; font-size: 12px; }
+@media (max-width: 720px) { .settings-theme-tabs .tab { min-height: 44px; padding: 9px 11px; } }
 .settings-pane { display: flex; flex-direction: column; gap: 18px; }
 .settings-pane[hidden] { display: none; }
 
@@ -1425,10 +1460,17 @@ tr.locked td { color: var(--muted); }
     padding: clamp(8px, 8vh, 70px) clamp(8px, 2.6vw, 16px) calc(var(--phone-tab-h) + env(safe-area-inset-bottom) + 10px);
   }
   .palette { display: flex; flex-direction: column; width: 100%; max-height: 100%; min-height: 0; }
-  .palette-input { flex: 0 0 auto; }
+  .palette-input { flex: 0 0 auto; padding: 11px 14px; }
   .palette-list { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; }
-  .palette-item { gap: 10px; }
+  /* Phone rows are one line of text each, so they keep the phone text size but
+     lose the desktop padding: a search box on a phone should show most of the
+     sections rather than four of them. */
+  .palette-item { gap: 10px; padding: 8px 10px; min-height: 38px; font-size: var(--phone-small); }
   .palette-item .group { text-align: right; }
+  .palette-head .btn { min-height: 30px; padding: 4px 8px; font-size: 12px; }
+  /* The keyboard covers the tab bar, so the space held for it goes to the list
+     instead of leaving a gap the menu gets cut short by. */
+  .palette-backdrop[data-keyboard='true'] { padding-top: 8px; padding-bottom: 8px; }
 }
 
 /* iOS Safari zooms the page when a focused field renders under 16px, which
