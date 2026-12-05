@@ -23,6 +23,7 @@ and the build time.
 - Phone: every table becomes one card per row, the import review is a card per transaction, a Starling import button on the transaction log, and PIP/UC rows are only unticked when the Income page already carries that payment
 - Import review: drop the PIP/UC and duplicates explanations, leaving one line about the open period
 - iPhone: the Face ID lock covers the screen, so an opened credential vault stays open instead of being sealed on every lock
+- Starling person rules: send a person's payments to their account, with loan references categorised and the running balance taken once when the row is added
 
 ## [2026.12.3] — 3 December 2026
 

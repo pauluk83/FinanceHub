@@ -18,6 +18,8 @@ export type StageRow = {
   category?: string;
   tags?: string[];
   targetAccount?: string;
+  /** Who chose the account: a rule, or the owner in the grid. */
+  accountSource?: 'rule' | 'manual';
   ruleId?: string;
   ruleLabel?: string;
 };

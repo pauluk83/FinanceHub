@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.5",
-  "buildId": "f3f518587c8a",
+  "buildId": "70691b9d4343",
   "builtAt": "2026-12-05",
   "releases": [
     {
@@ -29,7 +29,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Liquid Glass theme polish, a Settings theme picker sized for fingers, a transaction log that follows the viewed month, and deterministic end-to-end tests",
             "Phone: every table becomes one card per row, the import review is a card per transaction, a Starling import button on the transaction log, and PIP/UC rows are only unticked when the Income page already carries that payment",
             "Import review: drop the PIP/UC and duplicates explanations, leaving one line about the open period",
-            "iPhone: the Face ID lock covers the screen, so an opened credential vault stays open instead of being sealed on every lock"
+            "iPhone: the Face ID lock covers the screen, so an opened credential vault stays open instead of being sealed on every lock",
+            "Starling person rules: send a person's payments to their account, with loan references categorised and the running balance taken once when the row is added"
           ]
         }
       ]

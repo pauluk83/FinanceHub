@@ -8,13 +8,19 @@ import {
   normaliseStarlingAccounts, starlingBalance, starlingFetchWindow, starlingImportRows, starlingLatestWindow,
   type StarlingAccount, type StarlingBalance,
 } from '../../../../core/starling';
-import type { StageCandidate } from './staging';
+import type { StageCandidate, StageRow } from './staging';
+import { PersonImportPanel } from './personImportPanel';
+import type { ImportRule } from '../../../../core/importRules';
 import { currentStarlingBridge } from '../../starlingNative';
 
 type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
   ds: Dataset;
+  /** The reviewed rows already in the grid, so a rule can be applied at once. */
+  staged: StageRow[];
   stageCandidates: (candidates: StageCandidate[], source: string, mode?: 'replace' | 'merge', refreshStarling?: boolean) => void;
   clearImportError: () => void;
+  onSaveRules: (rules: ImportRule[], removeIds: string[]) => void;
+  onRemoveRules: (ruleIds: string[]) => void;
 };
 
 /**
@@ -22,7 +28,9 @@ type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
  * local server. It owns its own token state and hands reviewed rows to the
  * import grid; it never writes to the budget itself.
  */
-export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportError }: StarlingFeedProps) {
+export function StarlingFeedSection({
+  ds, notify, staged, stageCandidates, clearImportError, onSaveRules, onRemoveRules,
+}: StarlingFeedProps) {
   const starlingBridge = useMemo(() => currentStarlingBridge() ?? undefined, []);
   const [bankToken, setBankToken] = useState('');
   const [bankHasToken, setBankHasToken] = useState(false);
@@ -37,6 +45,9 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
   // does not pull the same month again.
   const pulledAccounts = useRef<Set<string>>(new Set());
   const checkRun = useRef(0);
+  // Only this feed's rows count as "this pull"; a CSV staged in the same visit
+  // is a different source.
+  const starlingStaged = useMemo(() => staged.filter((row) => row.id.startsWith('starling_')), [staged]);
 
   useEffect(() => {
     if (!starlingBridge) return;
@@ -364,6 +375,13 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
               </div>
             </>
           )}
+
+          <PersonImportPanel
+            ds={ds}
+            staged={starlingStaged}
+            onSaveRules={onSaveRules}
+            onRemoveRules={onRemoveRules}
+          />
 
           {bankError && <div className="notice danger">{bankError}</div>}
         </div>

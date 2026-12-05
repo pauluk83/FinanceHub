@@ -19,6 +19,8 @@ export interface ImportRule {
   field: RuleField;
   operator: RuleOperator;
   pattern: string;
+  /** The name forms a generated person rule was built from. */
+  aliases?: string[];
   /** A tidy name for the row's comment, replacing the raw bank description. */
   name?: string;
   /** Lower runs first; ties keep their stored order. */

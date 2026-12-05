@@ -8,7 +8,7 @@ export type AccountKind = 'bank' | 'person' | 'card' | 'pseudo' | 'unknown';
 
 export interface AccountDirectory {
   accounts: readonly { name: string }[];
-  people: readonly { shortName: string }[];
+  people: readonly { shortName: string; active?: boolean }[];
   cards: readonly { name: string }[];
 }
 
@@ -31,6 +31,29 @@ export function accountClassifier(directory: AccountDirectory): (name: string) =
 
 export function classifyAccount(name: string, directory: AccountDirectory): AccountKind {
   return accountClassifier(directory)(name);
+}
+
+/**
+ * The account a reviewed import row lands on. A rule may name a bank or a
+ * person, but a stale, unknown or deactivated name falls back to the toolbar
+ * account rather than creating an unclassified ledger or adding a new row to a
+ * person who is no longer in use.
+ */
+export function importAccountTarget(
+  requested: string | undefined,
+  fallback: string,
+  directory: AccountDirectory,
+  options: { allowPeople?: boolean } = {},
+): string {
+  const name = String(requested ?? '').trim();
+  if (!name) return fallback;
+  const kind = classifyAccount(name, directory);
+  if (kind === 'unknown') return fallback;
+  if (kind === 'person') {
+    if (options.allowPeople === false) return fallback;
+    if (directory.people.some((person) => person.shortName === name && person.active === false)) return fallback;
+  }
+  return name;
 }
 
 /** Names the transaction editor may offer, in the order the UI has always used. */

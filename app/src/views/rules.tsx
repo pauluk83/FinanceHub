@@ -42,8 +42,8 @@ export function RulesView({ ds, update, notify }: ViewProps) {
       if (problem) return notify(problem);
       try { new RegExp(pattern); } catch { return notify('That regular expression is not valid'); }
     }
-    if (!normaliseCategory(draft.category) && normaliseTags(draft.tags).length === 0 && !draft.name.trim()) {
-      return notify('Give the rule a name, a category or at least one tag');
+    if (!normaliseCategory(draft.category) && normaliseTags(draft.tags).length === 0 && !draft.name.trim() && !draft.targetAccount) {
+      return notify('Give the rule a name, a category, a tag or an import account');
     }
     const rule: ImportRule = {
       id: newRuleId(rules),
@@ -82,11 +82,13 @@ export function RulesView({ ds, update, notify }: ViewProps) {
     <>
       <Section
         title="Import rules"
-        sub="Rules only suggest a category and tags during import review. Nothing is written until you add the rows, and a rule can never change a balance or total."
+        sub="Rules only suggest a category, tags and an import account during review. Nothing is written until you add the rows, and a rule can never change a balance or total."
       >
         <div className="notice info" style={{ margin: 16 }}>
-          <strong>Money-safe by design.</strong> Rules set descriptive fields only. Treatment (Transfer or Refund) stays a manual
-          per-row decision because it moves totals. The first enabled rule by priority wins; the rest are not merged.
+          <strong>Money-safe by design.</strong> Rules set descriptive fields and choose the account a row lands on.
+          Treatment (Transfer or Refund) stays a manual per-row decision because it moves totals. The first enabled
+          rule by priority wins; the rest are not merged. A person rule from the import review is saved as a names row
+          plus an optional category row, so a present is not filed as a loan.
         </div>
 
         <div className="asset-form">
@@ -123,10 +125,19 @@ export function RulesView({ ds, update, notify }: ViewProps) {
           <Field label="Tags" hint="Comma separated.">
             <input className="input" value={draft.tags} onChange={(event) => setDraft({ ...draft, tags: event.target.value })} placeholder="e.g. weekly, groceries" />
           </Field>
-          <Field label="Import account (optional)">
+          <Field label="Import account (optional)" hint="A person here sends a Starling row to their account; it still comes out of Starling once when added.">
             <select className="select" value={draft.targetAccount} onChange={(event) => setDraft({ ...draft, targetAccount: event.target.value })}>
               <option value="">Use the account chosen at import</option>
-              {ds.accounts.map((account) => <option key={account.name} value={account.name}>{account.name}</option>)}
+              <optgroup label="Bank accounts">
+                {ds.accounts.map((account) => <option key={account.name} value={account.name}>{account.name}</option>)}
+              </optgroup>
+              {ds.people.filter((person) => person.active !== false).length > 0 && (
+                <optgroup label="People">
+                  {ds.people.filter((person) => person.active !== false).map((person) => (
+                    <option key={person.shortName} value={person.shortName}>{person.shortName}</option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </Field>
           <button className="btn primary" type="button" onClick={add}>Add rule</button>
@@ -139,8 +150,12 @@ export function RulesView({ ds, update, notify }: ViewProps) {
               return (
                 <tr key={rule.id}>
                   <td>
-                    <strong>{ruleFieldText(rule)}</strong>
+                    <strong>{rule.label || ruleFieldText(rule)}</strong>
+                    {rule.label && <div className="muted small">{ruleFieldText(rule)}</div>}
                     {rule.targetAccount && <div className="muted small">Imports into {rule.targetAccount}</div>}
+                    {rule.aliases && rule.aliases.length > 0 && (
+                      <div className="muted small">Names: {rule.aliases.join(' · ')}</div>
+                    )}
                   </td>
                   <td>
                     <div className="rule-chips">

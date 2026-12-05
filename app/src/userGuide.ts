@@ -481,10 +481,11 @@ export const USER_GUIDE: GuideEntry[] = [
     id: 'import',
     group: 'Tools',
     title: 'Import',
-    summary: 'Import a bank CSV or your own Starling feed: review every row, then append — nothing posts until you confirm.',
+    summary: 'Import a bank CSV or your own Starling feed: review every row, put a person’s payments on their account, then append — nothing posts until you confirm.',
     steps: [
       'Choose a CSV and confirm the columns and account. On iPhone, open it from Files or send it from Mail or another app with Share → FinanceHub, and it lands in this same review grid.',
       'On Windows or iPhone, you can instead save a Starling personal access token and fetch settled transactions from the lock cutoff through today. On a phone the token sits in the iOS Keychain, and the phone itself calls Starling. Settled and pending rows arrive ticked, and the section shows Starling’s cleared, effective and pending balances for the selected account.',
+      'In the Starling section, give a person the name forms your log uses — Daniel Champion, Dan Champion, Dan — and the category, such as Loan. Create rule saves those names as one person rule (a names row plus an optional category row on Import rules) that puts matching pulled rows on that person’s account; the category applies only when the bank line names it. Choosing a person on one row changes only that row. Change any row’s Account in the review grid if a match is wrong.',
       'Review duplicate warnings and rejected rows, and fix the file before continuing.',
       'Confirm to append the rows, then reconcile the account against its statement.',
     ],
@@ -492,13 +493,14 @@ export const USER_GUIDE: GuideEntry[] = [
       'Imports never post into locked months and never silently overwrite existing rows.',
       'File size and row limits are shown before an import starts.',
       'The Starling feed is Starling’s own personal API, not Open Banking. Its token stays in the Windows encrypted store or the iOS Keychain, pending items are included and ticked, and you can forget or revoke the token. Rows dated up to today can be added even when the As-of date lags behind; adding one moves the As-of date forward, up to today.',
+      'A Starling row put on a person’s account is one row, not a second copy: once it is added, the running Starling balance includes it and people who owe you see it added to what they owe. A row before the balance anchor is already in the opening balance for a tracked person, so the Starling figure does not move again; a visibility-only person’s row still comes out of Starling. Person accounts are only offered on a Starling import. Saving a rule moves no money; a rule only suggests during review, and nothing is posted until you add the rows.',
     ],
   },
   {
     id: 'rules',
     group: 'Tools',
     title: 'Import rules',
-    summary: 'Merchant rules that suggest a category and tags during import review — they can never move a balance or total.',
+    summary: 'Merchant and person rules that suggest a category, tags and an import account during review — they can never move a balance or total.',
     steps: [
       'Add a rule: choose description, account or amount, a condition and a pattern, then the category, tags and optional import account it should suggest.',
       'Give lower priority numbers to rules that should win. The first enabled match is used; suggestions are not merged.',
@@ -506,7 +508,7 @@ export const USER_GUIDE: GuideEntry[] = [
       'Open Import and load a CSV. Matching rows show their category, tags and the rule name; edit any row before adding it, or use Apply rule suggestions in bulk.',
     ],
     notes: [
-      'Rules set descriptive fields only. Transfer and Refund treatment stays manual because it changes totals.',
+      'Rules set descriptive fields and choose the import account only. Transfer and Refund treatment stays manual because it changes totals.',
       'Rules run only in the import review grid; manual entry and bank sync are untouched.',
       'Merchant normalisation strips card references, statement dates and reference numbers of four digits or more. The page shows a live before/after example.',
     ],

@@ -13,9 +13,9 @@ import {
   normaliseProfile, parseDelimited, type CsvDelimiter, type CsvProfile,
 } from '../../../../core/csvMapping';
 import { batchLockedMonths, commitImportBatch, undoImportBatch } from '../../../../core/reconciliation';
-import { classifyAccount } from '../../../../core/accounts';
-import { normaliseTags } from '../../../../core/categories';
-import { ruleFieldText, suggestForTransaction } from '../../../../core/importRules';
+import { classifyAccount, importAccountTarget } from '../../../../core/accounts';
+import { normaliseCategory, normaliseTags } from '../../../../core/categories';
+import { ruleFieldText, suggestForTransaction, type ImportRule } from '../../../../core/importRules';
 import { mergeStagedRows, type StageCandidate, type StageRow } from './staging';
 import { StarlingFeedSection } from './starlingFeed';
 import { onIncomingImport, takeIncomingImport } from '../../incomingImport';
@@ -42,6 +42,15 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
   const outsideCount = staging.filter((r) => r.outOfWindow).length;
   const ready = staging.filter((r) => r.add && !r.outOfWindow);
 
+  const isStarlingRow = (id: string) => id.startsWith('starling_');
+  /** A person target only applies to a Starling import; a bank target applies anywhere. */
+  const allowedRuleTarget = (id: string, target: string | undefined): string | undefined => {
+    const name = String(target ?? '').trim();
+    if (!name) return undefined;
+    if (isStarlingRow(id)) return name;
+    return ds.people.some((entry) => entry.shortName === name) ? undefined : name;
+  };
+
   const stageCandidates = (candidates: StageCandidate[], source: string, mode: 'replace' | 'merge' = 'replace', refreshStarling = false) => {
     const existing = ds.transactions.filter((t) => t.autoBill !== true);
     const flags = detectDuplicates(existing, candidates);
@@ -54,6 +63,8 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
       // A PIP or UC credit is unticked only when the Income page already carries
       // that payment; one the schedule does not have stays ticked.
       const benefit = isScheduledBenefitRow(ds, candidate);
+      const target = allowedRuleTarget(candidate.id, suggestion.targetAccount);
+      const keepRule = Boolean(target) || Boolean(suggestion.category) || suggestion.tags.length > 0 || Boolean(suggestion.name);
       // The rules sheet is the only naming authority: the merchant dictionary
       // seeds those rules, so a name amended or removed there takes effect here.
       return {
@@ -66,34 +77,104 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         comment: suggestion.name || candidate.description,
         category: suggestion.category || undefined,
         tags: suggestion.tags.length > 0 ? suggestion.tags : undefined,
-        targetAccount: suggestion.targetAccount,
-        ruleId: suggestion.rule?.id,
-        ruleLabel: suggestion.rule ? ruleFieldText(suggestion.rule) : undefined,
+        targetAccount: target,
+        accountSource: target ? ('rule' as const) : undefined,
+        ruleId: keepRule ? suggestion.rule?.id : undefined,
+        ruleLabel: keepRule && suggestion.rule ? (suggestion.rule.label || ruleFieldText(suggestion.rule)) : undefined,
       };
     });
     setStaging((current) => (mode === 'merge' ? mergeStagedRows(current, prepared, { refreshStarling }) : prepared));
     setFileName((current) => (mode === 'merge' && current ? current : source));
   };
 
-  const applySuggestions = () => {
+  /**
+   * Re-run the rules over the review grid. A rule may move a row to a person's
+   * account and set the category the log uses; an account the owner chose in the
+   * grid stays theirs, even when a later rule names someone else. A removed
+   * rule's own fields are cleared before the remaining rules run, so a deleted
+   * category or person does not linger on a row already in the grid.
+   */
+  const applyRulesToStaging = (rules: readonly ImportRule[], removedRules: readonly ImportRule[] = []) => {
     setStaging((rows) => rows.map((row) => {
-      const suggestion = suggestForTransaction(ds.importRules ?? [], {
-        description: row.description,
+      const manual = row.accountSource === 'manual';
+      const removedRule = row.ruleId ? removedRules.find((rule) => rule.id === row.ruleId) : undefined;
+      let base: StageRow = row;
+      if (removedRule) {
+        const rowTags = row.tags ?? [];
+        const ruleTags = removedRule.tags ?? [];
+        const sameTags = rowTags.length === ruleTags.length && rowTags.every((tag) => ruleTags.includes(tag));
+        const sameCategory = normaliseCategory(row.category ?? '') === normaliseCategory(removedRule.category ?? '');
+        const sameTarget = !manual && row.targetAccount === removedRule.targetAccount;
+        base = {
+          ...row,
+          // Clear what the rule had set; a category, tag or account the owner
+          // edited to a different value stays theirs.
+          category: sameCategory ? undefined : row.category,
+          tags: sameTags ? undefined : row.tags,
+          targetAccount: sameTarget ? undefined : row.targetAccount,
+          accountSource: sameTarget ? undefined : row.accountSource,
+          ruleId: undefined,
+          ruleLabel: undefined,
+        };
+      }
+      const suggestion = suggestForTransaction(rules, {
+        description: base.description,
         account,
-        amountPence: row.amountPence,
+        amountPence: base.amountPence,
       });
+      const target = manual ? base.targetAccount : allowedRuleTarget(base.id, suggestion.targetAccount);
+      const keepRule = Boolean(target) || Boolean(suggestion.category) || suggestion.tags.length > 0 || Boolean(suggestion.name);
       return {
-        ...row,
-        comment: suggestion.name || row.comment || row.description,
-        category: suggestion.category || row.category,
-        tags: suggestion.tags.length > 0 ? suggestion.tags : row.tags,
-        targetAccount: suggestion.targetAccount ?? row.targetAccount,
-        ruleId: suggestion.rule?.id,
-        ruleLabel: suggestion.rule ? ruleFieldText(suggestion.rule) : row.ruleLabel,
+        ...base,
+        comment: suggestion.name || base.comment || base.description,
+        category: suggestion.category || base.category,
+        tags: suggestion.tags.length > 0 ? suggestion.tags : base.tags,
+        targetAccount: target,
+        accountSource: manual ? 'manual' : target ? 'rule' : undefined,
+        ruleId: keepRule ? suggestion.rule?.id : undefined,
+        ruleLabel: keepRule && suggestion.rule ? (suggestion.rule.label || ruleFieldText(suggestion.rule)) : undefined,
       };
     }));
+  };
+
+  const applySuggestions = () => {
+    applyRulesToStaging(ds.importRules ?? []);
     notify('Rule suggestions applied in the review grid — nothing has been added yet');
   };
+
+  /** A person's name rule and category rule are saved together, then applied. */
+  const savePersonRules = (rules: ImportRule[], removeIds: string[]) => {
+    const current = ds.importRules ?? [];
+    const next = current.filter((entry) => !removeIds.includes(entry.id));
+    for (const rule of rules) {
+      const index = next.findIndex((entry) => entry.id === rule.id);
+      if (index >= 0) next[index] = rule;
+      else next.push(rule);
+    }
+    update((dataset) => { dataset.importRules = next; });
+    // A category that changed on a saved rule must not linger on rows it had
+    // already categorised; the account is re-applied by the name rule.
+    const categoryChangedIds = rules
+      .filter((rule) => {
+        const before = current.find((entry) => entry.id === rule.id);
+        return before && normaliseCategory(before.category ?? '') !== normaliseCategory(rule.category ?? '');
+      })
+      .map((rule) => rule.id);
+    const removedRules = current.filter((entry) => removeIds.includes(entry.id) || categoryChangedIds.includes(entry.id));
+    applyRulesToStaging(next, removedRules);
+    const person = rules[0]?.targetAccount ?? '';
+    const category = rules.find((rule) => rule.category)?.category ?? '';
+    notify(`Rules saved${person ? ` — ${person}` : ''}${category ? ` · ${category}` : ''}`);
+  };
+
+  const removePersonRules = (ruleIds: string[]) => {
+    const removedRules = (ds.importRules ?? []).filter((entry) => ruleIds.includes(entry.id));
+    const rules = (ds.importRules ?? []).filter((entry) => !ruleIds.includes(entry.id));
+    update((dataset) => { dataset.importRules = rules; });
+    applyRulesToStaging(rules, removedRules);
+    notify('Rules removed — their changes in the grid were cleared; edits you made yourself were kept');
+  };
+
   /**
    * One staging path for a picked file and a CSV the iPhone app was opened with,
    * so a shared file reaches the same review grid as one chosen in the browser.
@@ -213,9 +294,13 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
 
   const toggle = (id: string) => setStaging((rows) => rows.map((r) => (r.id === id && !r.outOfWindow ? { ...r, add: !r.add } : r)));
 
-  const targetFor = (row: StageRow) => (
-    row.targetAccount && ds.accounts.some((entry) => entry.name === row.targetAccount) ? row.targetAccount : account
-  );
+  // The same resolution the commit uses, so the grid never shows one account
+  // while the row would land on another. Person accounts are Starling-only.
+  const targetFor = (row: StageRow) => importAccountTarget(row.targetAccount, account, ds, {
+    allowPeople: isStarlingRow(row.id),
+  });
+  const personAccountNames = ds.people.filter((person) => person.active !== false).map((person) => person.shortName);
+  const rowAccountNames = [...ds.accounts.map((entry) => entry.name), ...personAccountNames];
 
   const commit = () => {
     if (ready.length === 0) return;
@@ -289,8 +374,15 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         {error && <div style={{ padding: 14 }}><div className="notice danger">{error}</div></div>}
         {staging.length > 0 ? (
           <>
+            <div style={{ padding: '0 16px 12px' }} className="muted small">
+              Starling rows can land on the account chosen above or on a person’s account; other imports stay on the
+              account chosen above. Saving or applying a rule moves no money; when a person row is added, the running
+              {ds.settings.primaryAccount || 'main'} balance includes it once. For a tracked person, a row before the
+              balance anchor is already in the opening balance; a visibility-only person’s row still comes out of
+              Starling. The name only says who the payment was for.
+            </div>
             <div style={{ maxHeight: 460, overflow: 'auto' }}>
-              <Table head={['Add?', 'Date', 'Comment', 'Type', 'Amount', 'Category', 'Tags', 'Rule', 'Flag']}>
+              <Table head={['Add?', 'Date', 'Comment', 'Account', 'Type', 'Amount', 'Category', 'Tags', 'Rule', 'Flag']}>
                 {staging.map((r) => (
                   <tr key={r.id} className={r.duplicateWith || r.outOfWindow ? 'locked' : ''}>
                     <td><input type="checkbox" checked={r.add} disabled={r.outOfWindow} onChange={() => toggle(r.id)} aria-label={`Add ${r.description}`} /></td>
@@ -306,6 +398,28 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
                       />
                       {((r.comment ?? r.description) !== r.description) && <div className="muted small">{r.description}</div>}
                       {r.pending && <Badge tone="blue">Pending</Badge>}
+                    </td>
+                    <td>
+                      <select
+                        className="select compact"
+                        style={{ minWidth: 120 }}
+                        value={targetFor(r)}
+                        aria-label={`Account for ${r.description}`}
+                        title={r.accountSource === 'manual' ? 'Chosen here' : r.ruleLabel ? 'Chosen by a rule' : 'Default account'}
+                        onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id
+                          ? { ...row, targetAccount: event.target.value, accountSource: 'manual' }
+                          : row))}
+                      >
+                        {!rowAccountNames.includes(targetFor(r)) && <option value={targetFor(r)}>{targetFor(r)}</option>}
+                        <optgroup label="Bank accounts">
+                          {ds.accounts.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
+                        </optgroup>
+                        {personAccountNames.length > 0 && isStarlingRow(r.id) && (
+                          <optgroup label="People">
+                            {personAccountNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                          </optgroup>
+                        )}
+                      </select>
                     </td>
                     <td>{r.type}</td>
                     <td className="num"><strong>{gbp(r.amountPence)}</strong></td>
@@ -331,7 +445,6 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
                     </td>
                     <td>
                       {r.ruleLabel ? <Badge tone="blue" >{r.ruleLabel}</Badge> : <span className="muted small">—</span>}
-                      {r.targetAccount && <div className="muted small">→ {r.targetAccount}</div>}
                     </td>
                     <td>
                       {r.duplicateWith === 'staged' ? <Badge tone="amber">Duplicate in file</Badge>
@@ -492,8 +605,11 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
       <StarlingFeedSection
         ds={ds}
         notify={notify}
+        staged={staging}
         stageCandidates={stageCandidates}
         clearImportError={() => setError('')}
+        onSaveRules={savePersonRules}
+        onRemoveRules={removePersonRules}
       />
 
     </>
