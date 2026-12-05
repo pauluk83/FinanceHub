@@ -564,7 +564,7 @@ export const USER_GUIDE: GuideEntry[] = [
     ],
     notes: [
       'Menu layout hides items and moves them between sections, Tools items included; only Settings is always shown, so the sidebar can never lose the way back to this screen.',
-      'Provider credentials are encrypted with your vault passphrase; the app never stores them as plaintext. You can change the passphrase from the unlocked vault, and an optional hint is stored unencrypted so the locked screen can show it.',
+      'Provider credentials are encrypted with your vault passphrase; the app never stores them as plaintext. You can change the passphrase from the unlocked vault, and an optional hint is stored unencrypted so the locked screen can show it. On the iPhone the Face ID lock covers the app, so a vault you open stays open while the app runs.',
       'The app lock is a screen barrier, not encryption. Its PIN is stored as a slow hash, cannot be recovered, and removing the lock does not delete anything; the budget data itself stays as protected as the device store.',
       'A device joins the list when it signs in and updates its last-seen time while it stays open. Revoking marks it here and deletes no budget record; Sign out everywhere ends every session through the auth service, including this one.',
     ],

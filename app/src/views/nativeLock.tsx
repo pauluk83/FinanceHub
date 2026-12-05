@@ -112,6 +112,10 @@ export function NativeLockSection({ notify }: { notify: (message: string) => voi
           <div>
             <strong>Credential vault</strong>
             <div className="muted small">
+              Once opened, the vault stays unlocked while the app is running: this Face ID lock covers
+              the screen, so returning to the app does not ask for the vault passphrase again.
+            </div>
+            <div className="muted small" style={{ marginTop: 6 }}>
               {status.passphraseStored
                 ? `The vault passphrase is stored in this iPhone's Keychain behind ${name}, so opening the app also opens the vault. It never reaches the budget, a backup or cloud sync.`
                 : `The vault passphrase is not stored yet. Unlock the vault once on this iPhone and it will be kept in the Keychain behind ${name}, so the next unlock opens the vault too.`}

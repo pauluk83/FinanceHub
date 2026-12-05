@@ -107,6 +107,12 @@ Two consequences worth knowing:
   Face ID/passcode check as opening the app, and it is held in memory only while unlocked.
   It is never written to the budget, sync, a backup or web storage.
 
+An open vault stays open. The shell's lock draws its Face ID screen over the web view without
+discarding it, so a lock and unlock no longer seals the credential vault: returning to the app
+does not ask for the vault passphrase again. The vault is sealed only by its own **Lock vault**
+button, by deleting it, or by a page reload — pull to refresh or a new launch — where the
+Keychain passphrase reopens it.
+
 On a successful vault unlock (and on create or passphrase change) the web app hands the
 passphrase to the shell, which stores it; the next launch reads it back after authentication and
 reopens the vault with no second prompt. Settings → App lock has the toggles, the idle time,

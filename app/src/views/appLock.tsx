@@ -382,7 +382,8 @@ export function AppLockSection({
           <p className="muted small" style={{ margin: 0 }}>
             The lock is on for this workspace. It starts locked whenever FinanceHub opens, and the
             top bar has a <strong>Lock</strong> button. Provider credentials unlocked in the vault are
-            sealed again when the app locks.
+            sealed again when this PIN locks the app; on the iPhone the Face ID lock covers the whole
+            app instead and leaves the vault open.
           </p>
         )}
       </div>

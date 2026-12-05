@@ -428,14 +428,15 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     return () => { live = false; };
   }, [shellVaultUnlock, vaultSession, vaultCiphertext, shellUnlockTick]);
 
-  // A locked shell must not leave a decrypted vault in memory behind it, and an
-  // unlock must reopen the vault without waiting for a reload.
+  // The iPhone app lock covers the whole screen with Face ID, so the credential
+  // vault stays open behind it: sealing it as well would ask for the passphrase
+  // again on every return to the app for no extra protection. An unlock still
+  // reopens a vault the Keychain holds, which is what a reload needs.
   useEffect(() => onNativeLockChange((lockedNow) => {
     if (!lockedNow) {
       setShellUnlockTick((tick) => tick + 1);
       return;
     }
-    setVaultSession(null);
     setPalette(false);
     setNavTip(null);
     setFeedbackTab(null);
