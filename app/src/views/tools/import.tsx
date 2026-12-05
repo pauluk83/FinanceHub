@@ -286,11 +286,6 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
             <div className="notice info">Pending bank rows are ticked like settled ones. Untick any you expect to change — a pending amount or date can still move before it settles.</div>
           </div>
         )}
-        {staging.some((row) => row.benefit) && (
-          <div style={{ padding: '0 16px' }}>
-            <div className="notice info">A PIP or Universal Credit credit is unticked only when the Income page already carries that payment, because importing it as well would count the money twice. One the schedule does not have is ticked like any other row — add it, then correct the schedule if its date or amount has moved.</div>
-          </div>
-        )}
         {error && <div style={{ padding: 14 }}><div className="notice danger">{error}</div></div>}
         {staging.length > 0 ? (
           <>
@@ -351,8 +346,7 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
             </div>
             <div className="toolbar" style={{ borderBottom: 0, borderTop: '1px solid var(--line)' }}>
               <span className="muted small">
-                Duplicates are skipped by default; tick one only if it is a genuine second payment. A scheduled benefit credit is checked against the Income page the same way and is ticked when the schedule does not carry it. Out-of-window rows (before {dateUk(ds.settings.lockCutoff)} or after {dateUk(importThrough)}) cannot be added.
-                {outsideCount > 0 ? ` ${outsideCount} row${outsideCount === 1 ? '' : 's'} fall outside the open period; rows dated after the As-of date move it forward, and future-dated rows stay out of window.` : ''}
+                Rows before {dateUk(ds.settings.lockCutoff)} or after {dateUk(importThrough)} cannot be added.
               </span>
               <div className="toolbar-spacer" />
               <button className="btn ghost" type="button" disabled={staging.length === 0 || (ds.importRules ?? []).length === 0} onClick={applySuggestions}>

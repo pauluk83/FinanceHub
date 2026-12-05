@@ -21,6 +21,7 @@ and the build time.
 - Liquid Glass: redesigned theme with Apple's iOS 26 glass material in the shell, a theme picker in Settings on iPhone, and deterministic end-to-end tests
 - Liquid Glass theme polish, a Settings theme picker sized for fingers, a transaction log that follows the viewed month, and deterministic end-to-end tests
 - Phone: every table becomes one card per row, the import review is a card per transaction, a Starling import button on the transaction log, and PIP/UC rows are only unticked when the Income page already carries that payment
+- Import review: drop the PIP/UC and duplicates explanations, leaving one line about the open period
 
 ## [2026.12.3] — 3 December 2026
 
