@@ -7,13 +7,17 @@
  * spellings to one name and suggests the descriptive columns, which is why an
  * import can arrive already named and categorised.
  *
+ * It is also the source of the seeded import rules: every phrase here becomes a
+ * rule in Settings → Import rules, so the owner can amend a name, a category, a
+ * tag or a pattern without a code change, and the two can never disagree.
+ *
  * Only descriptive fields are involved — a name, a category and tags never move
  * a balance or a total, so a match here cannot change money. The original
  * description is kept whenever the line carries detail beyond the shop name
  * ("tesco air mist", "Amazon refund earphones"), because collapsing that to
  * "Tesco" would throw away what the row actually was.
  */
-import { normaliseMerchant } from './importRules.ts';
+import { normaliseMerchant, newRuleId, type ImportRule } from './importRules.ts';
 
 export interface MerchantProfile {
   /** The tidy name for the row's comment. */
@@ -31,8 +35,18 @@ export interface MerchantMatch extends MerchantProfile {
 }
 
 interface MerchantEntry extends MerchantProfile {
-  /** Anchored at the start of the normalised description. */
-  patterns: RegExp[];
+  /** What the bank line may say, lower case; spaces match any spacing. */
+  phrases: string[];
+}
+
+/** One import rule the dictionary seeds, so it can be amended in the UI. */
+export interface MerchantRuleSeed {
+  /** Matched against the normalised description. */
+  pattern: string;
+  operator: 'contains' | 'equals';
+  name: string;
+  category: string;
+  tags: string[];
 }
 
 /**
@@ -42,82 +56,92 @@ interface MerchantEntry extends MerchantProfile {
  */
 const NOISE_WORDS = /^(?:(?:stores?|plc|ltd|limited|the|chemis|webi|website|sw|foo|extra|superstore|express|metro|local|card|payment|payments|bill|pfs)\b[\s\d.,#*\-/()]*)+$/i;
 
-const entry = (name: string, category: string, tags: string[], patterns: RegExp[]): MerchantEntry => ({
+const entry = (name: string, category: string, tags: string[], phrases: string[]): MerchantEntry => ({
   name,
   category,
   tags,
-  patterns,
+  phrases,
 });
 
 /**
  * Specific patterns come first, so "TESCO PFS" (the filling station) is fuel and
- * "MORRISONS DAILY" is a convenience shop rather than the supermarket.
+ * "MORRISONS DAILY" is a convenience shop rather than the supermarket. The same
+ * order seeds the rules, so priority follows the same rule: the first match wins.
  */
 const MERCHANTS: MerchantEntry[] = [
-  entry('Tesco Fuel', 'Transport', ['fuel', 'car'], [/^tesco\s*(?:pfs|fuel|petrol)\b/i, /^tesco\s*(?:express\s*)?pfs\b/i]),
-  entry('Tesco', 'Food', ['groceries'], [/^tesco\b/i]),
-  entry('Co-op', 'Food', ['convenience'], [/^co[\s-]*op(?:erative)?\b/i, /^coop\b/i]),
-  entry('Morrisons Daily', 'Food', ['convenience'], [/^morrisons\s+daily\b/i]),
-  entry('Morrisons', 'Food', ['groceries'], [/^morrisons\b/i]),
-  entry('Aldi', 'Food', ['groceries'], [/^aldi\b/i]),
-  entry('Lidl', 'Food', ['groceries'], [/^lidl\b/i, /^lidi\b/i]),
-  entry('Asda', 'Food', ['groceries'], [/^asda\b/i]),
-  entry("Sainsbury's", 'Food', ['groceries'], [/^sainsbur(?:y|ys|ys')\b/i]),
-  entry('Iceland', 'Food', ['groceries'], [/^iceland\b/i]),
-  entry('Home Bargains', 'Shopping', ['home'], [/^home\s*bargains?\b/i, /^home\s*bargins?\b/i, /^home\s*barga\b/i]),
-  entry('Better Bargains', 'Shopping', ['home'], [/^better\s*bargains?\b/i, /^better\s*bargins?\b/i, /^better\s*bargin\b/i, /^better\s*barga\b/i]),
-  entry('B&M', 'Shopping', ['home'], [/^b\s*&\s*m\b/i, /^b\s+and\s+m\b/i]),
-  entry('Poundland', 'Shopping', ['home'], [/^poundland\b/i]),
-  entry('Boots', 'Health', ['pharmacy'], [/^boots\b/i]),
-  entry('Halfords', 'Shopping', ['car'], [/^halfords\b/i]),
-  entry('Amazon', 'Shopping', ['online'], [/^amazon\b/i, /^amzon\b/i, /^amzn\b/i]),
-  entry('eBay', 'Shopping', ['online'], [/^ebay\b/i]),
-  entry('Temu', 'Shopping', ['online'], [/^temu\b/i, /^temi\b/i]),
-  entry('Apple', 'Shopping', ['tech'], [/^apple\b/i]),
-  entry('Xbox', 'Entertainment', ['gaming'], [/^xbox\b/i, /^game\s*pass\b/i]),
-  entry('Gameflip', 'Entertainment', ['gaming'], [/^gameflip\b/i]),
-  entry('PureGym', 'Health', ['gym'], [/^pure\s*gym\b/i]),
-  entry('Unity Gym', 'Health', ['gym'], [/^unity\s*(?:gym|pass)\b/i]),
-  entry('Moonpig', 'Family', ['cards'], [/^moonpig\b/i]),
-  entry('Greggs', 'Food', ['lunch'], [/^greggs\b/i]),
-  entry("McDonald's", 'Food', ['takeaway'], [/^mc\s*donald'?s\b/i, /^mc\s*don(?:ald)?s\b/i, /^mcdonaldods\b/i]),
-  entry('Costa', 'Food', ['coffee'], [/^costa\b/i]),
-  entry("Domino's", 'Food', ['takeaway'], [/^dominos?\b/i]),
-  entry('Toby Carvery', 'Food', ['eating-out'], [/^toby(?:\s+carvery)?\b/i]),
-  entry('Harvester', 'Food', ['eating-out'], [/^harvester\b/i]),
-  entry('Wetherspoon', 'Food', ['pub'], [/^(?:weather|wether)spoons?\b/i]),
-  entry('Greene King', 'Food', ['pub'], [/^greene\s*king\b/i]),
-  entry('Ocean Bar', 'Food', ['pub'], [/^ocean\s*bar\b/i]),
-  entry('O2', 'Bills', ['mobile'], [/^o2\b/i]),
-  entry('Virgin Media', 'Bills', ['broadband'], [/^virgin\s*media\b/i]),
-  entry('Thames Water', 'Bills', ['water'], [/^thames\s*water\b/i]),
-  entry('OVO Energy', 'Bills', ['energy'], [/^ovo\b/i]),
-  entry('Contents Insurance', 'Bills', ['insurance'], [/^contents\s*insurance\b/i]),
-  entry('PensionBee', 'Savings', ['pension'], [/^pension\s*bee\b/i, /^pensionbee\b/i]),
-  entry('Travelodge', 'Holiday', ['hotel'], [/^travel\s*lodge\b/i]),
-  entry('EasyJet', 'Holiday', ['flights'], [/^easy\s*jet\b/i]),
-  entry('Jet2', 'Holiday', ['flights'], [/^jet\s*2\b/i]),
-  entry('Travel Insurance', 'Holiday', ['insurance'], [/^travel\s*insurance\b/i]),
-  entry('Car Park', 'Transport', ['parking'], [/^car\s*park(?:ing)?\b/i, /^airport\s*parking\b/i]),
-  entry('Car Wash', 'Transport', ['car'], [/^imo\s*car\s*wash\b/i, /^anduff\s*car\s*wash\b/i, /^car\s*wash\b/i]),
-  entry('Petrol', 'Transport', ['fuel'], [/^petrol\b/i]),
-  entry('Lottery Win', 'Income', ['lottery'], [/^lottery\s*win\b/i]),
-  entry('Lottery', 'Entertainment', ['lottery'], [/^lottery\b/i, /^lottry\b/i, /^the\s*national\s*lottery\b/i, /^national\s*lottery\b/i]),
-  entry('Loan', 'Loan', ['loan'], [/^loan\b/i]),
-  entry('Haircut', 'Health', ['haircut'], [/^hair\s*cut\b/i, /^haircut\b/i]),
-  entry('Mobility Scooter', 'Health', ['mobility'], [/^mobility\s*scooter\b/i]),
-  entry('Cash Deposit', 'Other', ['cash'], [/^cash\s*deposit\b/i]),
-  entry('Holiday', 'Holiday', ['holiday'], [/^holiday\b/i, /^hols\b/i]),
-  entry('Interest', 'Income', ['interest'], [/^interest\b/i, /^intrest\b/i]),
-  entry('BugJam', 'Entertainment', ['event'], [/^bug\s*jam\b/i]),
-  entry('Pure Cremation', 'Bills', ['insurance'], [/^pure\s*cremation\b/i]),
+  entry('Tesco Fuel', 'Transport', ['fuel', 'car'], ['tesco pfs', 'tesco fuel', 'tesco petrol']),
+  entry('Tesco', 'Food', ['groceries'], ['tesco']),
+  entry('Co-op', 'Food', ['convenience'], ['co op', 'co-op', 'coop', 'co-operative', 'cooperative']),
+  entry('Morrisons Daily', 'Food', ['convenience'], ['morrisons daily']),
+  entry('Morrisons', 'Food', ['groceries'], ['morrisons']),
+  entry('Aldi', 'Food', ['groceries'], ['aldi']),
+  entry('Lidl', 'Food', ['groceries'], ['lidl', 'lidi']),
+  entry('Asda', 'Food', ['groceries'], ['asda']),
+  entry("Sainsbury's", 'Food', ['groceries'], ['sainsbury', 'sainsburys', "sainsbury's"]),
+  entry('Iceland', 'Food', ['groceries'], ['iceland']),
+  entry('Home Bargains', 'Shopping', ['home'], ['home bargains', 'home bargins', 'home bargain', 'home barga']),
+  entry('Better Bargains', 'Shopping', ['home'], ['better bargains', 'better bargins', 'better bargin', 'better bargain', 'better barga']),
+  entry('B&M', 'Shopping', ['home'], ['b&m', 'b and m']),
+  entry('Poundland', 'Shopping', ['home'], ['poundland']),
+  entry('Boots', 'Health', ['pharmacy'], ['boots']),
+  entry('Halfords', 'Shopping', ['car'], ['halfords']),
+  entry('Amazon', 'Shopping', ['online'], ['amazon', 'amzon', 'amzn']),
+  entry('eBay', 'Shopping', ['online'], ['ebay']),
+  entry('Temu', 'Shopping', ['online'], ['temu', 'temi']),
+  entry('Apple', 'Shopping', ['tech'], ['apple']),
+  entry('Xbox', 'Entertainment', ['gaming'], ['xbox', 'game pass', 'gamepass']),
+  entry('Gameflip', 'Entertainment', ['gaming'], ['gameflip']),
+  entry('PureGym', 'Health', ['gym'], ['pure gym', 'puregym']),
+  entry('Unity Gym', 'Health', ['gym'], ['unity gym', 'unity pass']),
+  entry('Moonpig', 'Family', ['cards'], ['moonpig']),
+  entry('Greggs', 'Food', ['lunch'], ['greggs']),
+  entry("McDonald's", 'Food', ['takeaway'], ['mcdonalds', "mcdonald's", 'mc donalds', 'mcdonaldods']),
+  entry('Costa', 'Food', ['coffee'], ['costa']),
+  entry("Domino's", 'Food', ['takeaway'], ['dominos', "domino's"]),
+  entry('Toby Carvery', 'Food', ['eating-out'], ['toby carvery', 'toby']),
+  entry('Harvester', 'Food', ['eating-out'], ['harvester']),
+  entry('Wetherspoon', 'Food', ['pub'], ['weatherspoon', 'weatherspoons', 'wetherspoon', 'wetherspoons']),
+  entry('Greene King', 'Food', ['pub'], ['greene king']),
+  entry('Ocean Bar', 'Food', ['pub'], ['ocean bar']),
+  entry('O2', 'Bills', ['mobile'], ['o2']),
+  entry('Virgin Media', 'Bills', ['broadband'], ['virgin media']),
+  entry('Thames Water', 'Bills', ['water'], ['thames water']),
+  entry('OVO Energy', 'Bills', ['energy'], ['ovo']),
+  entry('Contents Insurance', 'Bills', ['insurance'], ['contents insurance']),
+  entry('PensionBee', 'Savings', ['pension'], ['pensionbee', 'pension bee']),
+  entry('Travelodge', 'Holiday', ['hotel'], ['travelodge', 'travel lodge']),
+  entry('EasyJet', 'Holiday', ['flights'], ['easyjet', 'easy jet']),
+  entry('Jet2', 'Holiday', ['flights'], ['jet2', 'jet 2']),
+  entry('Travel Insurance', 'Holiday', ['insurance'], ['travel insurance']),
+  entry('Car Park', 'Transport', ['parking'], ['car park', 'car parking', 'airport parking']),
+  entry('Car Wash', 'Transport', ['car'], ['car wash', 'carwash', 'imo carwash', 'anduff car wash']),
+  entry('Petrol', 'Transport', ['fuel'], ['petrol']),
+  entry('Lottery Win', 'Income', ['lottery'], ['lottery win']),
+  entry('Lottery', 'Entertainment', ['lottery'], ['lottery', 'lottry', 'national lottery']),
+  entry('Loan', 'Loan', ['loan'], ['loan']),
+  entry('Haircut', 'Health', ['haircut'], ['haircut', 'hair cut']),
+  entry('Mobility Scooter', 'Health', ['mobility'], ['mobility scooter']),
+  entry('Cash Deposit', 'Other', ['cash'], ['cash deposit']),
+  entry('Holiday', 'Holiday', ['holiday'], ['holiday', 'hols']),
+  entry('Interest', 'Income', ['interest'], ['interest', 'intrest']),
+  entry('BugJam', 'Entertainment', ['event'], ['bugjam', 'bug jam']),
+  entry('Pure Cremation', 'Bills', ['insurance'], ['pure cremation']),
 ];
 
 /**
  * People are accounts, not shops: the name is only capitalised, and no category
- * or tag is invented, because a pound to Lee is not a shop.
+ * or tag is invented, because a pound to Lee is not a shop. They match the whole
+ * line, so "Daniel" is never renamed to "Dan".
  */
 const PEOPLE = ['Dan', 'Lee', 'Kim', 'Steve', 'Callum', 'Rowan', 'Sue', 'Russell', 'Gerard', 'Dylan', 'Aaron', 'Mitch', 'Alex', 'Chris', 'Julie', 'Susan'];
+
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** `pure gym` matches "PURE GYM" and "PUREGYM"; `^…\\b` keeps it a whole word. */
+function phrasePattern(phrase: string, exact: boolean): RegExp {
+  const body = phrase.trim().split(/\s+/).map(escapeRegex).join('\\s*');
+  return new RegExp(exact ? `^${body}$` : `^${body}\\b`, 'i');
+}
 
 function isNoise(rest: string): boolean {
   if (!rest) return true;
@@ -133,8 +157,8 @@ function matchEntry(text: string): MerchantMatch | null {
   }
 
   for (const merchant of MERCHANTS) {
-    for (const pattern of merchant.patterns) {
-      const found = pattern.exec(text);
+    for (const phrase of merchant.phrases) {
+      const found = phrasePattern(phrase, false).exec(text);
       if (!found || found.index !== 0) continue;
       const rest = text.slice(found[0].length).trim();
       const renamed = isNoise(rest);
@@ -178,4 +202,60 @@ export function normaliseMerchantName(description: unknown): string {
   const match = describeMerchant(description);
   if (!match) return String(description ?? '').trim();
   return match.comment;
+}
+
+/**
+ * Every dictionary entry as a rule the owner can see and edit. Merchants match
+ * on a phrase, in dictionary order; people match the whole line.
+ */
+export function merchantRuleSeeds(): MerchantRuleSeed[] {
+  const seeds: MerchantRuleSeed[] = [];
+  for (const merchant of MERCHANTS) {
+    for (const phrase of merchant.phrases) {
+      seeds.push({
+        pattern: phrase,
+        operator: 'contains',
+        name: merchant.name,
+        category: merchant.category,
+        tags: [...merchant.tags],
+      });
+    }
+  }
+  for (const person of PEOPLE) {
+    seeds.push({ pattern: person.toLowerCase(), operator: 'equals', name: person, category: '', tags: [] });
+  }
+  return seeds;
+}
+
+/**
+ * Adds the dictionary to a rule list, once: a pattern that is already there is
+ * left alone (only its missing name is filled in), and a new rule always lands
+ * after the existing ones, so the owner's own priorities still win.
+ */
+export function applyMerchantRules(rules: readonly ImportRule[]): ImportRule[] {
+  const next = rules.map((rule) => ({ ...rule }));
+  let priority = Math.max(0, ...next.map((rule) => Number(rule.priority) || 0));
+  for (const seed of merchantRuleSeeds()) {
+    const pattern = seed.pattern.toLowerCase();
+    const existing = next.find((rule) => rule.field === 'description'
+      && rule.operator === seed.operator
+      && String(rule.pattern ?? '').trim().toLowerCase() === pattern);
+    if (existing) {
+      if (!String(existing.name ?? '').trim() && seed.name) existing.name = seed.name;
+      continue;
+    }
+    priority += 10;
+    next.push({
+      id: newRuleId(next),
+      field: 'description',
+      operator: seed.operator,
+      pattern: seed.pattern,
+      name: seed.name || undefined,
+      priority,
+      category: seed.category || undefined,
+      tags: [...seed.tags],
+      enabled: true,
+    });
+  }
+  return next;
 }

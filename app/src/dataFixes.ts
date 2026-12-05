@@ -6,7 +6,7 @@ import { carryForwardProviderYears } from '../../core/providerCarry';
 import { alignMonthsToTemplate, blankYearBills, endPureCremationPlan, extendProvidersToPlanYear } from '../../core/providerPlans';
 import { baselineFor, recalculate, recordBill, type LedgerSpec } from '../../core/providerLedger';
 import { newRuleId, suggestForTransaction } from '../../core/importRules';
-import { describeMerchant } from '../../core/merchantNames';
+import { describeMerchant, applyMerchantRules } from '../../core/merchantNames';
 import { normaliseCategory, normaliseTags } from '../../core/categories';
 
 const OVO_SPEC: LedgerSpec = {
@@ -797,6 +797,16 @@ const DATA_FIXES: { id: string; apply: (dataset: Dataset) => void }[] = [
     // single name and its category and tags.
     id: 'merchant-names-2026-12-05',
     apply: (dataset) => normaliseTransactionNames(dataset),
+  },
+  {
+    // The dictionary is also the rules sheet: every entry becomes an import rule
+    // with its name, category and tags, so the owner can amend or remove any of
+    // them without a code change. Existing rules keep their priority and are
+    // only given the name they were missing.
+    id: 'merchant-rules-2026-12-05',
+    apply: (dataset) => {
+      dataset.importRules = applyMerchantRules(dataset.importRules ?? []);
+    },
   },
 ];
 

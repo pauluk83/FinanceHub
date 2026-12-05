@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { describeMerchant, normaliseMerchantName } from '../core/merchantNames.ts';
+import { applyMerchantRules, describeMerchant, merchantRuleSeeds, normaliseMerchantName } from '../core/merchantNames.ts';
 import { suggestForTransaction, type ImportRule } from '../core/importRules.ts';
 
 test('one name for every spelling of a shop', () => {
@@ -76,6 +76,49 @@ test('unknown lines are left exactly as the bank wrote them', () => {
   assert.equal(describeMerchant('Zane Stanton (Sent from Revolut)'), null);
   assert.equal(normaliseMerchantName('Some corner shop'), 'Some corner shop');
   assert.equal(normaliseMerchantName(''), '');
+});
+
+test('every dictionary entry seeds an editable rule, in first-match order', () => {
+  const seeds = merchantRuleSeeds();
+  assert.ok(seeds.length > 50, `expected the dictionary in the rules, got ${seeds.length}`);
+  for (const seed of seeds) {
+    assert.match(seed.pattern, /^[a-z0-9&' .-]+$/, `pattern reads as typed: ${seed.pattern}`);
+    assert.ok(seed.name, seed.pattern);
+  }
+  const tescoFuel = seeds.findIndex((seed) => seed.pattern === 'tesco pfs');
+  const tesco = seeds.findIndex((seed) => seed.pattern === 'tesco');
+  assert.ok(tescoFuel >= 0 && tescoFuel < tesco, 'the filling station is seeded before the supermarket');
+  assert.ok(seeds.some((seed) => seed.operator === 'equals' && seed.name === 'Dan'));
+});
+
+test('seeded rules say the same thing as the dictionary', () => {
+  const rules = applyMerchantRules([]);
+  for (const [description, name] of [
+    ['TESCO PFS', 'Tesco Fuel'],
+    ['Tesco', 'Tesco'],
+    ['better bargin', 'Better Bargains'],
+    ['MORRISONS DAILY', 'Morrisons Daily'],
+    ['Mcdonaldods', "McDonald's"],
+    ['dan', 'Dan'],
+  ]) {
+    assert.equal(suggestForTransaction(rules, { description }).name, name, description);
+  }
+  assert.equal(suggestForTransaction(rules, { description: 'Andrew' }).name, '', 'a name inside a longer word is not a person');
+});
+
+test('seeding runs once and leaves an existing rule’s priority and category alone', () => {
+  const existing: ImportRule = {
+    id: 'rule_1', field: 'description', operator: 'contains', pattern: 'ALDI', priority: 5, category: 'Food', tags: [], enabled: true,
+  };
+  const once = applyMerchantRules([existing]);
+  const twice = applyMerchantRules(once);
+  assert.equal(twice.length, once.length, 'a second run adds nothing');
+  const aldi = twice.find((rule) => String(rule.pattern).toLowerCase() === 'aldi');
+  assert.equal(aldi?.priority, 5);
+  assert.equal(aldi?.category, 'Food');
+  assert.equal(aldi?.name, 'Aldi');
+  const priorities = twice.map((rule) => Number(rule.priority));
+  assert.equal(new Set(priorities).size, priorities.length, 'every rule has its own priority slot');
 });
 
 test('a rule can name the row, and an unnamed rule says nothing about it', () => {
