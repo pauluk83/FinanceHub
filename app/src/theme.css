@@ -560,6 +560,8 @@ tr.locked td { color: var(--muted); }
 .palette-item { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: transparent; color: var(--muted); padding: 9px 12px; border-radius: 8px; cursor: pointer; text-align: left; }
 .palette-item:hover, .palette-item.active { background: var(--accent-soft); color: var(--text); }
 .palette-item .group { font-size: 10px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em; }
+.palette-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.palette-head-label { flex: 1; text-align: center; color: var(--faint); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; }
 .kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; padding: 1px 5px; font-size: 10.5px; color: var(--muted); background: var(--panel-2); }
 
 .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--panel-3); border: 1px solid var(--line-strong); color: var(--text); border-radius: 10px; padding: 10px 16px; box-shadow: var(--shadow); z-index: 60; font-size: 13px; }
@@ -1361,7 +1363,10 @@ tr.locked td { color: var(--muted); }
   .mobile-tab { font-size: clamp(10px, 2.9vw, 12.5px); }
   .mobile-tab-icon { font-size: var(--phone-icon); }
   .table-wrap { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
-  th, td { overflow-wrap: anywhere; }
+  /* A long name keeps its width instead of breaking mid-word; a table that no
+     longer fits pans sideways. `anywhere` let a name column shrink to a few
+     characters, which is what clipped long account and card names. */
+  th, td { overflow-wrap: break-word; }
   /* Prose wraps, figures do not: a balance split as "£376.1 / 2" reads as a
      different number, so numeric cells stay on one line and the table pans. */
   td.num, th.num, .amount, .nowrap, .kpi-value { white-space: nowrap; overflow-wrap: normal; }
@@ -1411,4 +1416,39 @@ tr.locked td { color: var(--muted); }
   .tx-card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
   .tx-card-actions { display: flex; gap: 6px; }
   .tx-card-actions .btn { flex: 1; }
+}
+
+/* --------------------------------------- phone bills, accounts and cards */
+
+/* One card per bill, account and card on a phone, so every field and action is
+   inside the card instead of behind a sideways pan. */
+.row-cards { display: none; }
+
+@media (max-width: 720px) {
+  .bills-table, .accounts-table, .cards-table,
+  .dash-accounts-table, .dash-cards-table { display: none; }
+  .row-cards { display: grid; gap: 10px; padding: 12px; }
+  .row-card {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--panel-2);
+  }
+  .row-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .row-card-name { min-width: 0; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+  .row-card-name .table-input { width: 100%; font-size: 1rem; font-weight: 650; }
+  .row-card-amount { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+  .row-card-amount.pos { color: var(--accent); }
+  .row-card-amount.neg { color: var(--danger); }
+  .row-card-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .row-card-fields > div { min-width: 0; }
+  .row-card-fields input, .row-card-fields select { width: 100%; }
+  .row-card-field-label { display: block; margin-bottom: 3px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .row-card-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: var(--phone-small); }
+  .row-card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .row-card-actions .btn { flex: 1 1 auto; }
+  .row-card-check { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+  .palette-head { padding: 6px 8px; }
 }

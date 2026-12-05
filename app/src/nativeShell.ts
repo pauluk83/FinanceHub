@@ -259,6 +259,56 @@ export async function scanNativeReceipt(): Promise<NativeReceiptReading | null> 
   };
 }
 
+export interface NativeNotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  /** ISO-8601 instant; the shell refuses anything already in the past. */
+  at: string;
+  /** The section a tap on the alert should open. */
+  view?: string;
+}
+
+export interface NativeNotificationState {
+  granted: boolean;
+  scheduled: number;
+}
+
+function notificationState(reply: Record<string, unknown> | null): NativeNotificationState | null {
+  if (!reply) return null;
+  const scheduled = Number(reply.scheduled);
+  return {
+    granted: reply.granted === true,
+    scheduled: Number.isFinite(scheduled) && scheduled >= 0 ? Math.floor(scheduled) : 0,
+  };
+}
+
+/** Whether iOS may show lock-screen alerts, and how many the shell holds. */
+export async function nativeNotificationStatus(): Promise<NativeNotificationState | null> {
+  return notificationState(await call('notificationsStatus'));
+}
+
+/**
+ * Replace the shell's pending alerts with this set. iOS keeps the schedule, so
+ * they appear while the app is closed; this is a local notification, not a
+ * server push (WKWebView has no Web Push).
+ */
+export async function syncNativeNotifications(
+  items: readonly NativeNotificationItem[],
+): Promise<NativeNotificationState | null> {
+  const shell = shellApi();
+  if (!shell?.call) return null;
+  const clean = items
+    .filter((item) => item && typeof item.id === 'string' && item.id && typeof item.title === 'string' && item.title)
+    .slice(0, 60)
+    .map((item) => ({ id: item.id, title: item.title, body: item.body, at: item.at, view: item.view ?? '' }));
+  try {
+    return notificationState(await shell.call('syncNotifications', { items: clean }, 30_000));
+  } catch {
+    return null;
+  }
+}
+
 /** A `financehub://add` draft the shell parked on the window before boot. */
 export function readPendingNativeAdd(): QuickAddDraft | null {
   if (typeof window === 'undefined') return null;

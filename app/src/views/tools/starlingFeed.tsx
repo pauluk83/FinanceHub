@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Dataset } from '../../../../core/engine';
 import type { ViewProps } from '../../types';
 import { Badge, Field, Section } from '../../components';
 import { dateUk, gbp, todayIso } from '../../format';
 import { importOutOfWindow, importWindowEnd } from '../../../../core/importLimits';
 import {
-  normaliseStarlingAccounts, starlingBalance, starlingFetchWindow, starlingImportRows,
+  normaliseStarlingAccounts, starlingBalance, starlingFetchWindow, starlingImportRows, starlingLatestWindow,
   type StarlingAccount, type StarlingBalance,
 } from '../../../../core/starling';
 import type { StageCandidate } from './staging';
@@ -35,6 +35,11 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
   const [bankBusy, setBankBusy] = useState(false);
   const [bankError, setBankError] = useState('');
   const [bankBalance, setBankBalance] = useState<StarlingBalance | null>(null);
+  const [checking, setChecking] = useState(false);
+  // Each account is checked once per visit, so switching accounts back and forth
+  // does not pull the same month again.
+  const pulledAccounts = useRef<Set<string>>(new Set());
+  const checkRun = useRef(0);
 
   useEffect(() => {
     if (!starlingBridge) return;
@@ -131,6 +136,8 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
       setBankHasToken(false);
       setBankAccounts([]);
       setBankAccountUid('');
+      pulledAccounts.current.clear();
+      setChecking(false);
       notify('Starling token forgotten');
     } catch {
       setBankError('The Starling token could not be removed.');
@@ -139,18 +146,17 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
     }
   };
 
-  const fetchStarling = async () => {
-    if (!starlingBridge || !bankHasToken) return;
-    const selected = bankAccounts.find((entry) => entry.accountUid === bankAccountUid);
-    if (!selected) {
-      setBankError('Choose a Starling account first.');
-      return;
-    }
-    if (selected.currency && selected.currency !== 'GBP') {
-      setBankError('This budget is in GBP. Choose a GBP Starling account.');
-      return;
-    }
-    const range = starlingFetchWindow(ds.settings.lockCutoff, ds.settings.asOfDate, todayIso());
+  /**
+   * Pull one account's feed into the review grid. Starling returns settled and
+   * pending items together; pending rows are flagged and nothing is written to
+   * the budget until the owner adds the rows they want.
+   */
+  const pullFeed = async (
+    selected: StarlingAccount,
+    range: { min: string; max: string; problem: string | null },
+    source: 'auto' | 'manual',
+  ) => {
+    if (!starlingBridge) return;
     if (range.problem) {
       setBankError(range.problem);
       return;
@@ -183,9 +189,13 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
       stageCandidates(candidates, `Starling — ${selected.name}`);
       clearImportError();
       const afterAsOf = rows.filter((row) => row.date > ds.settings.asOfDate).length;
-      notify(rows.length === 0
-        ? 'No Starling transactions in this range'
-        : `${rows.length} Starling transaction${rows.length === 1 ? '' : 's'} loaded — review before adding${pendingCount > 0 ? ` (${pendingCount} pending, listed unticked)` : ''}${afterAsOf > 0 ? ` (${afterAsOf} after your As-of date of ${dateUk(ds.settings.asOfDate)})` : ''}`);
+      // An automatic check stays quiet when there is nothing new; a manual fetch
+      // always answers, including “none in this range”.
+      if (source === 'manual' || rows.length > 0) {
+        notify(rows.length === 0
+          ? 'No Starling transactions in this range'
+          : `${rows.length} Starling transaction${rows.length === 1 ? '' : 's'} loaded — review before adding${pendingCount > 0 ? ` (${pendingCount} pending)` : ''}${afterAsOf > 0 ? ` (${afterAsOf} after your As-of date of ${dateUk(ds.settings.asOfDate)})` : ''}`);
+      }
     } catch {
       setBankError('Starling transactions could not be loaded.');
     } finally {
@@ -193,13 +203,62 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
     }
   };
 
+  const fetchStarling = async () => {
+    if (!starlingBridge || !bankHasToken) return;
+    const selected = bankAccounts.find((entry) => entry.accountUid === bankAccountUid);
+    if (!selected) {
+      setBankError('Choose a Starling account first.');
+      return;
+    }
+    if (selected.currency && selected.currency !== 'GBP') {
+      setBankError('This budget is in GBP. Choose a GBP Starling account.');
+      return;
+    }
+    await pullFeed(
+      selected,
+      starlingFetchWindow(ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
+      'manual',
+    );
+  };
+
+  // A saved token loads its account list without the owner pressing anything.
+  useEffect(() => {
+    if (!starlingBridge || !bankHasToken || bankAccounts.length > 0) return;
+    void loadStarlingAccounts();
+  }, [starlingBridge, bankHasToken, bankAccounts.length]);
+
+  /**
+   * A saved token is enough: opening Import checks the selected account on its
+   * own for the latest settled and pending rows. It runs once per account per
+   * visit and never adds anything — the rows land in the review grid.
+   */
+  useEffect(() => {
+    if (!starlingBridge || !bankHasToken || !bankAccountUid) return;
+    if (pulledAccounts.current.has(bankAccountUid)) return;
+    const selected = bankAccounts.find((entry) => entry.accountUid === bankAccountUid);
+    if (!selected) return;
+    pulledAccounts.current.add(bankAccountUid);
+    const run = checkRun.current + 1;
+    checkRun.current = run;
+    setChecking(true);
+    void pullFeed(
+      selected,
+      starlingLatestWindow(ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
+      'auto',
+    ).finally(() => {
+      if (checkRun.current === run) setChecking(false);
+    });
+  }, [starlingBridge, bankHasToken, bankAccountUid, bankAccounts]);
+
   if (!starlingBridge) return null;
 
   return (
       <Section
         title="Starling personal feed"
         sub="Read-only import from your own Starling account — not Open Banking"
-        actions={<Badge tone={bankHasToken ? 'green' : 'blue'}>{bankHasToken ? 'Token saved' : 'Setup'}</Badge>}
+        actions={<Badge tone={checking ? 'amber' : bankHasToken ? 'green' : 'blue'}>
+          {checking ? 'Checking Starling…' : bankHasToken ? 'Token saved' : 'Setup'}
+        </Badge>}
       >
         <div style={{ padding: 16, display: 'grid', gap: 12 }}>
           <div className="notice info">
@@ -288,14 +347,14 @@ export function StarlingFeedSection({ ds, notify, stageCandidates, clearImportEr
                   {bankBusy ? 'Working…' : 'Refresh accounts'}
                 </button>
                 <button className="btn primary" onClick={() => void fetchStarling()} disabled={bankBusy || !bankAccountUid}>
-                  Fetch settled transactions
+                  {bankBusy ? 'Working…' : 'Fetch settled and pending'}
                 </button>
                 <button className="btn ghost" onClick={() => void forgetStarlingToken()} disabled={bankBusy}>
                   Forget token
                 </button>
               </div>
               <div className="muted small">
-                Fetching covers {dateUk(ds.settings.lockCutoff)} through today, or through the As-of date when that is later, and imports into the account selected above. Rows dated up to {dateUk(importThrough)} can be added; adding a row dated after the As-of date ({dateUk(ds.settings.asOfDate)}) moves that date forward, up to today. Settled rows are ticked; pending rows are listed unticked because their amount or date can still change, and reversed items are left out. The balance figures are Starling’s own, not the ledger’s.
+                The latest month is checked automatically when this page opens, so new settled and pending rows appear without a fetch. Fetch again to cover {dateUk(ds.settings.lockCutoff)} through today, or through the As-of date when that is later. Rows dated up to {dateUk(importThrough)} can be added; adding a row dated after the As-of date ({dateUk(ds.settings.asOfDate)}) moves that date forward, up to today. Pending rows are flagged in the grid because their amount or date can still move, and reversed items are left out. The balance figures are Starling’s own, not the ledger’s.
               </div>
             </>
           )}

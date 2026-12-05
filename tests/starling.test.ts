@@ -5,6 +5,7 @@ import {
   normaliseStarlingAccounts,
   starlingDateRangeProblem,
   starlingFetchWindow,
+  starlingLatestWindow,
   starlingBalance,
   starlingImportRows,
 } from '../core/starling.ts';
@@ -171,4 +172,38 @@ test('Starling balance figures are read as pence, never invented', () => {
     { currency: 'GBP', clearedPence: null, effectivePence: 500, pendingPence: null, availablePence: null },
   );
   assert.deepEqual(starlingBalance(null), { currency: '', clearedPence: null, effectivePence: null, pendingPence: null, availablePence: null });
+});
+
+test('the automatic check looks at the latest month, not the whole open period', () => {
+  assert.deepEqual(starlingLatestWindow('2026-11-01', '2026-11-13', '2026-12-05'), {
+    min: '2026-11-06',
+    max: '2026-12-05',
+    problem: null,
+  });
+  // A lock cutoff inside that month wins: rows before it are never requested.
+  assert.deepEqual(starlingLatestWindow('2026-12-01', '2026-11-13', '2026-12-05'), {
+    min: '2026-12-01',
+    max: '2026-12-05',
+    problem: null,
+  });
+  // A later As-of date (month-end reconciliation) is still the upper bound.
+  assert.deepEqual(starlingLatestWindow('2026-11-01', '2026-12-31', '2026-12-05'), {
+    min: '2026-12-02',
+    max: '2026-12-31',
+    problem: null,
+  });
+  // A stale open period does not drag the automatic check back a year.
+  assert.deepEqual(starlingLatestWindow('2024-01-01', '2024-12-31', '2026-12-05'), {
+    min: '2026-11-06',
+    max: '2026-12-05',
+    problem: null,
+  });
+});
+
+test('the automatic check always fits Starling\'s one-year limit', () => {
+  const window = starlingLatestWindow('2026-01-01', '2026-12-05', '2026-12-05', 400);
+  assert.equal(window.min, '2026-01-01');
+  assert.equal(window.max, '2026-12-05');
+  assert.equal(window.problem, null);
+  assert.match(starlingLatestWindow('2025-01-01', '2026-12-31', '2026-12-05', 900).problem ?? '', /one year/i);
 });

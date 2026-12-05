@@ -3,6 +3,7 @@ import type { ViewProps } from '../../types';
 import { Badge, Empty, Field, Section, Table } from '../../components';
 import { dateTimeUk, dateUk, gbp, todayIso } from '../../format';
 import { detectDuplicates } from '../../../../core/importDedupe';
+import { isScheduledBenefitRow } from '../../../../core/importFlags';
 import {
   countCsvRows, csvFileProblem, csvRowProblem, importOutOfWindow, importWindowEnd,
 } from '../../../../core/importLimits';
@@ -50,6 +51,9 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         account,
         amountPence: candidate.amountPence,
       });
+      // PIP and UC are already scheduled income, so their bank credits arrive
+      // unticked; importing them too would count the same money twice.
+      const benefit = isScheduledBenefitRow(candidate);
       // The rules sheet is the only naming authority: the merchant dictionary
       // seeds those rules, so a name amended or removed there takes effect here.
       return {
@@ -57,7 +61,8 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         duplicateWith: flags[index],
         // Pending bank rows are ticked like settled ones: a fetch adds them. Untick
         // any you expect to change before they settle.
-        add: flags[index] === null && !candidate.outOfWindow,
+        add: flags[index] === null && !candidate.outOfWindow && !benefit,
+        benefit,
         comment: suggestion.name || candidate.description,
         category: suggestion.category || undefined,
         tags: suggestion.tags.length > 0 ? suggestion.tags : undefined,
@@ -279,6 +284,11 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
             <div className="notice info">Pending bank rows are ticked like settled ones. Untick any you expect to change — a pending amount or date can still move before it settles.</div>
           </div>
         )}
+        {staging.some((row) => row.benefit) && (
+          <div style={{ padding: '0 16px' }}>
+            <div className="notice info">PIP and Universal Credit start unticked: their dates and amounts are already on the Income page, so importing the bank credit as well would count the money twice. Tick one only if that payment is not in the schedule.</div>
+          </div>
+        )}
         {error && <div style={{ padding: 14 }}><div className="notice danger">{error}</div></div>}
         {staging.length > 0 ? (
           <>
@@ -326,7 +336,13 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
                       {r.ruleLabel ? <Badge tone="blue" >{r.ruleLabel}</Badge> : <span className="muted small">—</span>}
                       {r.targetAccount && <div className="muted small">→ {r.targetAccount}</div>}
                     </td>
-                    <td>{r.duplicateWith === 'staged' ? <Badge tone="amber">Duplicate in file</Badge> : r.duplicateWith === 'existing' ? <Badge tone="amber">In log</Badge> : r.outOfWindow ? <Badge tone="red">Out of window</Badge> : <Badge tone="green">Ready</Badge>}</td>
+                    <td>
+                      {r.duplicateWith === 'staged' ? <Badge tone="amber">Duplicate in file</Badge>
+                        : r.duplicateWith === 'existing' ? <Badge tone="amber">In log</Badge>
+                          : r.outOfWindow ? <Badge tone="red">Out of window</Badge>
+                            : r.benefit ? <Badge tone="amber">PIP/UC scheduled</Badge>
+                              : <Badge tone="green">Ready</Badge>}
+                    </td>
                   </tr>
                 ))}
               </Table>

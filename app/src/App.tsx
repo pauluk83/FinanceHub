@@ -25,6 +25,7 @@ import { Badge } from './components';
 import { APP_VERSION } from './version';
 import { GITHUB_REPO_URL } from './installer';
 import { deliverPushAlerts } from './push';
+import { scheduleNativeBudgetNotifications } from './nativeNotifications';
 // Screens load on demand so the first paint carries only the shell, the engine
 // and the dashboard. The import lists stay explicit so a missing view fails the
 // build rather than silently rendering an empty screen.
@@ -344,6 +345,31 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   const [feedbackTab, setFeedbackTab] = useState<'send' | 'inbox' | null>(null);
   const [feedbackItems, setFeedbackItems] = useState<PortalFeedback[]>(() => readFeedbackForOwner(user.id));
   const [palette, setPalette] = useState(false);
+  const [paletteViewport, setPaletteViewport] = useState<{ top: number; height: number } | null>(null);
+  // iOS pins `position: fixed` to the layout viewport, so the keyboard covers the
+  // bottom of the palette. Sizing the backdrop to the visual viewport keeps the
+  // input and the list above the keyboard, and the visible Back/Home/Close row
+  // means a menu that gets stuck is one tap from closed.
+  useEffect(() => {
+    if (!palette) { setPaletteViewport(null); return; }
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => setPaletteViewport({ top: viewport.offsetTop, height: viewport.height });
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+    };
+  }, [palette]);
+
+  useEffect(() => {
+    if (!palette) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setPalette(false); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [palette]);
   const [query, setQuery] = useState('');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [vaultSession, setVaultSession] = useState<UnlockedVault | null>(null);
@@ -786,6 +812,14 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pushSignature]);
 
+  // WKWebView cannot receive Web Push, so on iPhone the shell holds the same
+  // alerts as local notifications and iOS shows them with the app closed.
+  useEffect(() => {
+    if (!isNativeShell()) return;
+    void scheduleNativeBudgetNotifications(budgetNotifications);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pushSignature]);
+
   const showNavTip = (event: { currentTarget: HTMLElement }, label: string, text: string) => {
     if (!text) return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -1071,8 +1105,18 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
       )}
 
       {palette && (
-        <div className="palette-backdrop" onMouseDown={() => setPalette(false)}>
-          <div className="palette" onMouseDown={(e) => e.stopPropagation()}>
+        <div
+          className="palette-backdrop"
+          onMouseDown={() => setPalette(false)}
+          style={paletteViewport ? { top: paletteViewport.top, height: paletteViewport.height, bottom: 'auto' } : undefined}
+        >
+          <div className="palette" role="dialog" aria-modal="true" aria-label="Menu" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="palette-head">
+              <button className="btn ghost sm" type="button" onClick={() => setPalette(false)} aria-label="Back to the page">← Back</button>
+              <span className="palette-head-label">Jump to</span>
+              <button className="btn ghost sm" type="button" onClick={() => { setPalette(false); setQuery(''); setView('dashboard'); }}>⌂ Home</button>
+              <button className="btn ghost sm" type="button" onClick={() => setPalette(false)} aria-label="Close the menu">✕</button>
+            </div>
             <input
               className="palette-input"
               autoFocus

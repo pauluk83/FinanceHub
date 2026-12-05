@@ -259,7 +259,7 @@ test('the encrypted backup panel shows the retention limit and stored restore po
   assert.match(empty, /No encrypted restore points yet/);
 });
 
-test('the dashboard only warns about duplicates in the month on screen', async () => {
+test('the dashboard no longer warns about duplicates in any month', async () => {
   const { Dashboard } = await server.ssrLoadModule('/src/views/overview.tsx');
   const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
   const transaction = (row, date) => ({
@@ -279,7 +279,8 @@ test('the dashboard only warns about duplicates in the month on screen', async (
 
   const november = dataset({ transactions: [transaction(3, '2026-11-05'), transaction(4, '2026-11-05')] });
   const novemberViewWithDuplicates = render(Dashboard, props(november, { engine: buildEngine(november) }));
-  assert.match(novemberViewWithDuplicates, /duplicate group/);
+  assert.doesNotMatch(novemberViewWithDuplicates, /duplicate group/);
+  assert.doesNotMatch(novemberViewWithDuplicates, /Review in Data health/);
 });
 
 test('account security renders passkey and deletion controls without authenticator setup', async () => {
@@ -641,16 +642,15 @@ test('the transaction log has no Trash or export buttons', async () => {
   assert.doesNotMatch(html, />Trash|>Export CSV<|>Export Excel</);
 });
 
-test('the dashboard duplicate notice sends you to data health', async () => {
+test('the dashboard no longer repeats the duplicate warning', async () => {
   const { Dashboard } = await server.ssrLoadModule('/src/views/overview.tsx');
   const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
   const row = { date: '2026-11-03', account: 'Current', type: 'Expense', amountPence: 1_000, comments: '', status: '', budgetTreatment: '' };
   const ds = dataset({ transactions: [{ ...row, row: 1 }, { ...row, row: 2 }] });
   const html = render(Dashboard, props(ds, { engine: buildEngine(ds) }));
 
-  assert.match(html, /1 duplicate group/);
-  assert.match(html, /Review in Data health/);
-  assert.doesNotMatch(html, /Review duplicate check/);
+  assert.doesNotMatch(html, /duplicate group/);
+  assert.doesNotMatch(html, /Review in Data health/);
 });
 
 test('data health owns the duplicate review and merge', async () => {

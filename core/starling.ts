@@ -185,6 +185,31 @@ export function starlingFetchWindow(
   return { min: lockCutoff, max: asOfMax, problem: starlingDateRangeProblem(lockCutoff, asOfMax) };
 }
 
+/** How far back the Import view looks on its own: the latest month of activity. */
+export const STARLING_LATEST_DAYS = 30;
+
+/**
+ * The window the Import view pulls without being asked, once a token is saved:
+ * the last month through today (or through a later As-of date), never starting
+ * before the lock cutoff. It deliberately ignores a stale, year-long open period
+ * — a full-year fetch is one press of the manual button away, and an automatic
+ * check should show what has just happened rather than drag a year of rows into
+ * the review grid every time the page opens.
+ */
+export function starlingLatestWindow(
+  lockCutoff: string,
+  asOfDate: string,
+  today: string,
+  days: number = STARLING_LATEST_DAYS,
+): { min: string; max: string; problem: string | null } {
+  const end = DATE_RE.test(asOfDate) && asOfDate > today ? asOfDate : today;
+  const start = new Date(`${end}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - Math.max(0, Math.floor(days) - 1));
+  const earliest = start.toISOString().slice(0, 10);
+  const min = DATE_RE.test(lockCutoff) && lockCutoff > earliest ? lockCutoff : earliest;
+  return { min, max: end, problem: starlingDateRangeProblem(min, end) };
+}
+
 /** Starling's non-paginated feed endpoints reject ranges longer than one year. */
 export function starlingDateRangeProblem(min: string, max: string): string | null {
   if (!DATE_RE.test(min) || !DATE_RE.test(max)) return 'Choose a valid start and end date.';

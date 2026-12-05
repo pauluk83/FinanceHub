@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const css = readFileSync(new URL('../app/src/theme.css', import.meta.url), 'utf8');
 const start = css.indexOf('phone shell (R1)');
 assert.ok(start > 0, 'the phone shell block is where the tests expect it');
-const phone = css.slice(start, css.indexOf('\n}', css.indexOf('th, td { overflow-wrap: anywhere; }', start)));
+const phone = css.slice(start, css.indexOf('\n}', css.indexOf('th, td { overflow-wrap: break-word; }', start)));
 
 test('phone text scales with the display instead of sitting at the desktop size', () => {
   assert.match(phone, /--phone-text:\s*clamp\(13\.5px, 3\.9vw, 16\.5px\)/);
@@ -27,7 +27,9 @@ test('a row wider than the phone pans sideways instead of clipping', () => {
 
 test('long labels wrap rather than end in an ellipsis on a phone', () => {
   assert.match(phone, /white-space: normal;\s*overflow: visible;\s*text-overflow: clip;/);
-  assert.match(phone, /th, td \{ overflow-wrap: anywhere; \}/);
+  // `anywhere` let a name column shrink past the word, breaking "Vanquis" into
+  // fragments; `break-word` keeps the word whole and lets the table pan instead.
+  assert.match(phone, /th, td \{ overflow-wrap: break-word; \}/);
 });
 
 const ledgerCss = readFileSync(new URL('../app/src/theme.css', import.meta.url), 'utf8');
@@ -36,4 +38,31 @@ test('a phone shows ledger cards and never the wide table', () => {
   assert.match(ledgerCss, /\.tx-cards \{ display: none; \}/);
   assert.match(ledgerCss, /@media \(max-width: 720px\) \{\s*\.tx-table \{ display: none; \}/);
   assert.match(ledgerCss, /\.tx-card-actions \{ display: flex; gap: 6px; \}/);
+});
+
+test('bills, accounts and cards are one card per row on a phone', () => {
+  assert.match(ledgerCss, /\.bills-table, \.accounts-table, \.cards-table,/);
+  assert.match(ledgerCss, /\.dash-accounts-table, \.dash-cards-table \{ display: none; \}/);
+  assert.match(ledgerCss, /\.row-cards \{ display: grid; gap: 10px; padding: 12px; \}/);
+  assert.match(ledgerCss, /\.row-card \{/);
+  const money = readFileSync(new URL('../app/src/views/money.tsx', import.meta.url), 'utf8');
+  assert.match(money, /className="bills-table ledger-table-start"/);
+  assert.match(money, /className="accounts-table ledger-table-start"/);
+  assert.match(money, /className="cards-table ledger-table-start"/);
+  assert.equal((money.match(/className="row-cards/g) ?? []).length, 3, 'bills, accounts and cards each have a card list');
+  const overview = readFileSync(new URL('../app/src/views/overview.tsx', import.meta.url), 'utf8');
+  assert.match(overview, /className="dash-accounts-table"/);
+  assert.match(overview, /className="dash-cards-table"/);
+});
+
+test('the dashboard no longer repeats the duplicate warning, and the menu closes on iOS', () => {
+  const overview = readFileSync(new URL('../app/src/views/overview.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(overview, /duplicate groups|Review in Data health/);
+  const app = readFileSync(new URL('../app/src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /window\.visualViewport/);
+  assert.match(app, /palette-head/);
+  assert.match(app, /aria-label="Back to the page"/);
+  assert.match(app, /aria-label="Close the menu"/);
+  const css = readFileSync(new URL('../app/src/theme.css', import.meta.url), 'utf8');
+  assert.match(css, /\.palette-head \{ display: flex;/);
 });

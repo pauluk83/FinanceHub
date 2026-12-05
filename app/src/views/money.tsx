@@ -895,7 +895,7 @@ export function Accounts({ ds, engine, year, month, update, notify }: ViewProps)
   return (
     <>
       <Section title="Bank accounts" sub={`Balances as of ${dateUk(asOf)}. Edit a name in place (Enter saves, Esc cancels); removing an account moves its transactions to the main account.`}>
-        <Table className="ledger-table-start" head={['Account', 'Opening', 'Balance', 'Target', 'Progress', 'Active', '']} numHead={[1, 2, 3]}>
+        <Table className="accounts-table ledger-table-start" head={['Account', 'Opening', 'Balance', 'Target', 'Progress', 'Active', '']} numHead={[1, 2, 3]}>
           {balances.map((a) => {
             const index = ds.accounts.findIndex((entry) => entry.name === a.name);
             return (
@@ -911,6 +911,40 @@ export function Accounts({ ds, engine, year, month, update, notify }: ViewProps)
             );
           })}
         </Table>
+        {/* A phone gets a card per account, with every field and action inside it. */}
+        <div className="row-cards account-cards">
+          {balances.map((a) => {
+            const index = ds.accounts.findIndex((entry) => entry.name === a.name);
+            return (
+              <article className="row-card" key={`account-card-${a.name}`}>
+                <header>
+                  <div className="row-card-name">
+                    <EditableName value={a.name} onCommit={(next) => renameAccount(a.name, next)} ariaLabel={`Account name ${a.name}`} />
+                  </div>
+                  <strong className="row-card-amount">{gbpBlank(a.balancePence)}</strong>
+                </header>
+                <div className="row-card-fields">
+                  <div>
+                    <span className="row-card-field-label">Opening</span>
+                    <MoneyCell pence={a.openingPence} ariaLabel={`Opening ${a.name}`} onCommit={(pence) => update((d) => { d.accounts[index].openingPence = pence; })} />
+                  </div>
+                  <div>
+                    <span className="row-card-field-label">Target</span>
+                    <MoneyCell pence={a.targetPence} ariaLabel={`Target ${a.name}`} onCommit={(pence) => update((d) => { d.accounts[index].targetPence = pence; })} />
+                  </div>
+                </div>
+                <Bar value={a.targetPence === 0 ? 0 : a.balancePence / a.targetPence} />
+                <div className="row-card-actions">
+                  <label className="row-card-check">
+                    <input type="checkbox" aria-label={`${a.name} active`} checked={a.active} onChange={(e) => update((d) => { d.accounts[index].active = e.target.checked; })} />
+                    Active
+                  </label>
+                  <button className="btn ghost sm" onClick={() => removeAccount(a.name)}>Remove</button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
         {ds.accounts.length === 0 && <Empty>No accounts yet — add the first one below.</Empty>}
         <div className="inline-form">
           <Field label="New account"><input className="input" placeholder="Name" value={acct.name} onChange={(e) => setAcct({ ...acct, name: e.target.value })} /></Field>
@@ -986,7 +1020,7 @@ export function Cards({ ds, engine, year, month, update, notify }: ViewProps) {
         <div className="card"><div className="card-title">Available</div><div className="kpi-value pos">{gbp(totalLimit - totalBalance)}</div></div>
       </div>
       <Section title="Credit cards" sub="Balance = opening + charges − refunds/payments">
-        <Table className="ledger-table-start" head={['Card', 'Opening', 'Balance', 'Limit', 'Available', 'Used', 'Active', '']} numHead={[1, 2, 3, 4, 5]}>
+        <Table className="cards-table ledger-table-start" head={['Card', 'Opening', 'Balance', 'Limit', 'Available', 'Used', 'Active', '']} numHead={[1, 2, 3, 4, 5]}>
           {cards.map((c) => {
             const index = ds.cards.findIndex((entry) => entry.name === c.name);
             return (
@@ -1003,6 +1037,43 @@ export function Cards({ ds, engine, year, month, update, notify }: ViewProps) {
             );
           })}
         </Table>
+        <div className="row-cards card-cards">
+          {cards.map((c) => {
+            const index = ds.cards.findIndex((entry) => entry.name === c.name);
+            return (
+              <article className="row-card" key={`card-card-${c.name}`}>
+                <header>
+                  <strong className="row-card-name">{c.name}</strong>
+                  <div className="row-card-amount">
+                    {gbpBlank(c.balancePence)}
+                    <div className="muted small">{c.utilisation === 0 ? 'No balance' : `${pct(c.utilisation)} used`}</div>
+                  </div>
+                </header>
+                <div className="row-card-fields">
+                  <div>
+                    <span className="row-card-field-label">Opening</span>
+                    <MoneyCell pence={c.openingPence} ariaLabel={`Opening ${c.name}`} onCommit={(pence) => update((d) => { d.cards[index].openingPence = pence; })} />
+                  </div>
+                  <div>
+                    <span className="row-card-field-label">Limit</span>
+                    <MoneyCell pence={c.limitPence} ariaLabel={`Limit ${c.name}`} onCommit={(pence) => update((d) => { d.cards[index].limitPence = pence; })} />
+                  </div>
+                </div>
+                <div className="row-card-meta">
+                  <span>Available {gbpBlank(c.availablePence)}</span>
+                </div>
+                <Bar value={c.utilisation} tone={c.utilisation > 0.5 ? 'red' : 'accent'} />
+                <div className="row-card-actions">
+                  <label className="row-card-check">
+                    <input type="checkbox" aria-label={`${c.name} active`} checked={c.active} onChange={(e) => update((d) => { d.cards[index].active = e.target.checked; })} />
+                    Active
+                  </label>
+                  <button className="btn ghost sm" onClick={() => removeCard(c.name)}>Remove</button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
         {ds.cards.length === 0 && <Empty>No credit cards yet — add the first one below.</Empty>}
         <div className="inline-form">
           <Field label="New card"><input className="input" value={card.name} onChange={(e) => setCard({ ...card, name: e.target.value })} /></Field>
@@ -1415,7 +1486,7 @@ export function Bills({ ds, engine, year, month, update, notify, go }: ViewProps
           onClick={() => setShowPaidFrom((open) => !open)}
         >{showPaidFrom ? 'Hide Paid from' : 'Show Paid from'}</button>}
       >
-        <Table className="ledger-table-start" head={['Bill', planning ? `${year} £` : 'Base £', planning ? 'Due day' : 'Due', 'Method', ...(showPaidFrom ? ['Paid from'] : []), 'Linked sheet', 'Effective from', planning ? `In ${year}` : 'Active', '']} numHead={[1, 2]}>
+        <Table className="bills-table ledger-table-start" head={['Bill', planning ? `${year} £` : 'Base £', planning ? 'Due day' : 'Due', 'Method', ...(showPaidFrom ? ['Paid from'] : []), 'Linked sheet', 'Effective from', planning ? `In ${year}` : 'Active', '']} numHead={[1, 2]}>
           {/* Active bills first; stopped ones sit behind a count so the list stays short. */}
           {ds.bills.map((b, i) => ({ b, i }))
             .sort((x, y) => (x.b.active === false ? 1 : 0) - (y.b.active === false ? 1 : 0))
@@ -1553,6 +1624,128 @@ export function Bills({ ds, engine, year, month, update, notify, go }: ViewProps
             </Fragment>
           ))}
         </Table>
+        {/* A phone gets one card per bill: amount, due day, method, account, sheet,
+            dates and the stop/remove/delete actions, with nothing behind a pan. */}
+        <div className="row-cards bill-cards">
+          {ds.bills.map((b, i) => ({ b, i }))
+            .sort((x, y) => (x.b.active === false ? 1 : 0) - (y.b.active === false ? 1 : 0))
+            .filter(({ b }) => showStopped || (b.active !== false && !removedForYear(b.name)))
+            .map(({ b, i }) => {
+              const providerPlan = planKeyForBill(b);
+              const dueDay = planning ? planDueDay(b) : b.dueDay;
+              const amountPence = providerPlan ? providerPlanAmount(b) : planning ? planAmount(b) : b.baseAmountPence;
+              return (
+                <article className="row-card" key={`bill-card-${b.name || i}`}>
+                  <header>
+                    <div className="row-card-name">
+                      <EditableName value={b.name} onCommit={(next) => renameBill(b.name, next)} ariaLabel={`Bill name ${b.name}`} />
+                    </div>
+                    <div className="row-card-amount">
+                      {gbp(amountPence)}
+                      <div className="muted small">{providerPlan ? `from the ${b.linkedSheet} plan` : `due day ${dueDay}`}</div>
+                    </div>
+                  </header>
+                  {!providerPlan && (
+                    <div className="row-card-fields">
+                      <div>
+                        <span className="row-card-field-label">{planning ? `${year} amount` : 'Base amount'}</span>
+                        <input
+                          className="table-input"
+                          inputMode="decimal"
+                          aria-label={`${planning ? `${year} ` : ''}amount ${b.name}`}
+                          value={((planning ? planAmount(b) : b.baseAmountPence) / 100).toFixed(2)}
+                          disabled={planning && Boolean(removedForYear(b.name))}
+                          onChange={(e) => planning
+                            ? setPlan(b.name, { amountOverridePence: e.target.value.trim() ? parseMoney(e.target.value) : null })
+                            : update((d) => {
+                              const amount = parseMoney(e.target.value);
+                              d.bills[i].baseAmountPence = amount;
+                              d.bills[i].amountPence = amount;
+                            })}
+                        />
+                      </div>
+                      <div>
+                        <span className="row-card-field-label">Due day</span>
+                        <input
+                          className="table-input"
+                          type="number"
+                          min={1}
+                          max={31}
+                          aria-label={`${planning ? `${year} ` : ''}due day ${b.name}`}
+                          value={dueDay}
+                          disabled={planning && Boolean(removedForYear(b.name))}
+                          onChange={(e) => planning
+                            ? setPlan(b.name, { dueDayOverride: Number(e.target.value) || null })
+                            : update((d) => {
+                              d.bills[i].dueDay = Number(e.target.value);
+                              d.bills[i].baseDueDay = Number(e.target.value);
+                            })}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  <div className="row-card-fields">
+                    <div>
+                      <span className="row-card-field-label">Method</span>
+                      <select className="select" value={b.paymentMethod || 'Manual'} onChange={(e) => update((d) => { d.bills[i].paymentMethod = e.target.value; })}>
+                        {BILL_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <span className="row-card-field-label">Paid from</span>
+                      <select className="select" value={b.account || ds.settings.primaryAccount || ds.accounts[0]?.name || ''} onChange={(e) => update((d) => { d.bills[i].account = e.target.value; })}>
+                        {ds.accounts.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <span className="row-card-field-label">Linked sheet</span>
+                      <select className="select" value={b.linkedSheet || ''} onChange={(e) => update((d) => { d.bills[i].linkedSheet = e.target.value; })}>
+                        <option value="">None</option>
+                        {sheets.map((sheet) => <option key={sheet.name} value={sheet.name}>{sheet.name}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <span className="row-card-field-label">Effective from</span>
+                      {planning
+                        ? <span className="muted">{b.effectiveFrom ? dateUk(b.effectiveFrom) : '—'}</span>
+                        : <input className={`table-input date${b.effectiveFrom ? '' : ' date-empty'}`} type="date" value={b.effectiveFrom || ''} onChange={(e) => update((d) => { d.bills[i].effectiveFrom = e.target.value; })} />}
+                    </div>
+                  </div>
+                  <div className="row-card-actions">
+                    <label className="row-card-check">
+                      <input
+                        type="checkbox"
+                        aria-label={planning ? `Include ${b.name} in ${year}` : `${b.name} active`}
+                        checked={planning ? !removedForYear(b.name) : b.active}
+                        onChange={(e) => planning ? setPlan(b.name, { skip: !e.target.checked }) : update((d) => { d.bills[i].active = e.target.checked; })}
+                      />
+                      {planning ? `In ${year}` : 'Active'}
+                    </label>
+                    {stopInYear(b.name) && <span className="muted small">Stops {MONTH_LONG[Number(stopInYear(b.name)!.appliesFrom.slice(5, 7)) - 1]}</span>}
+                  </div>
+                  <div className="row-card-actions">
+                    {planning && planRemovalFor(b.name) && (
+                      <button className="btn ghost sm" onClick={() => { keepInYear(b.name); notify(`${b.name} kept in ${year}`); }}>{`Keep in ${year}`}</button>
+                    )}
+                    {!removedForYear(b.name) && (
+                      <button className="btn ghost sm" onClick={() => {
+                        if (planning) {
+                          if (!confirm(`Remove ${b.name} from ${year} and every later year? Earlier years stay untouched.`)) return;
+                          removeFromYear(b.name);
+                          notify(`${b.name} removed from ${year} and later years`);
+                          return;
+                        }
+                        if (!confirm(`Stop ${b.name} from ${MONTH_LONG[month - 1]} ${year}? Earlier months and earlier years keep their payments.`)) return;
+                        stopBillFrom(b.name);
+                        notify(`${b.name} stops from ${MONTH_LONG[month - 1]} ${year}`);
+                      }}>{planning ? `Remove from ${year}` : `Stop from ${MONTH_LONG[month - 1]}`}</button>
+                    )}
+                    {!planning && <button className="btn ghost sm" onClick={() => deleteBill(b.name)}>Delete</button>}
+                  </div>
+                </article>
+              );
+            })}
+        </div>
         {stoppedBillCount > 0 && (
           <div className="toolbar" style={{ borderTop: '1px solid var(--line)' }}>
             <span className="muted small">{activeBillCount} active · {stoppedBillCount} {planning ? 'stopped or removed' : 'stopped'}</span>

@@ -379,6 +379,24 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
                 }
             }
 
+        case "notificationsStatus":
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let status = await LocalNotifications.shared.status()
+                self.reply(id, ["granted": status.granted, "scheduled": status.scheduled])
+            }
+
+        case "syncNotifications":
+            // The page sends the whole set it wants shown; an unreadable entry is
+            // dropped, and iOS holds the rest. Permission is asked for on the first
+            // set that has an alert to place, not on an empty one.
+            let alerts = (body["items"] as? [[String: Any]] ?? []).compactMap(LocalAlert.init(json:))
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let result = await LocalNotifications.shared.replace(with: alerts)
+                self.reply(id, ["granted": result.granted, "scheduled": result.scheduled])
+            }
+
         default:
             reply(id, [:], ok: false, error: "Unknown FinanceHub shell request.")
         }

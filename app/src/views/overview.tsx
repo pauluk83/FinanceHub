@@ -7,7 +7,6 @@ import type { ScheduleRow } from '../../../core/engine';
 import { groupHolidayTrips } from '../../../core/holidays';
 import { plannedPayments } from '../../../core/incomePlan';
 import { accountsNeedingReview } from '../../../core/accounts';
-import { duplicateGroups } from '../../../core/importDedupe';
 import { providerBalancesForYear } from '../../../core/providerSnapshot';
 import { monthLockNetWorthSnapshot } from '../../../core/assets';
 import { targetsSummary } from '../../../core/reports';
@@ -49,12 +48,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
   const yearProgress = Math.max(0, Math.min(1, (now - start) / (end - start)));
 
   const needsReview = accountsNeedingReview(ds.transactions, ds, d.asOf);
-  // The Dashboard warning is for the month on screen, not the whole history.
-  const duplicateReview = duplicateGroups(ds.transactions.filter((t) =>
-    t.autoBill !== true
-    && Number(t.date.slice(0, 4)) === year
-    && Number(t.date.slice(5, 7)) === month));
-  const duplicateRows = duplicateReview.reduce((sum, group) => sum + group.rows.length, 0);
   const peopleOwed = d.owedByPerson
     .filter((person) => person.balancePence > 0)
     .sort((a, b) => b.balancePence - a.balancePence);
@@ -151,18 +144,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
             ))}
           </Table>
         </Section>
-      )}
-
-      {duplicateReview.length > 0 && (
-        <div className="notice info" role="status">
-          <div className="notice-copy">
-            <strong>{duplicateReview.length} duplicate {duplicateReview.length === 1 ? 'group' : 'groups'} · {duplicateRows} rows</strong>
-            <span>These rows share a date, account, type and amount. They stay in the ledger untouched; review them in Data health before changing anything.</span>
-          </div>
-          <button className="btn ghost sm" type="button" onClick={() => go('health')}>
-            Review in Data health
-          </button>
-        </div>
       )}
 
       <div className="kpi-grid">
@@ -273,7 +254,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
         sub="Expected balance at As-Of, with this month's flow, against target"
         actions={<button className="btn ghost sm" onClick={() => go('accounts')}>View accounts</button>}
       >
-          <Table head={['Account', 'Flow', 'Balance', 'Target', 'Difference', '', '']} numHead={[1, 2, 3, 4]}>
+          <Table className="dash-accounts-table" head={['Account', 'Flow', 'Balance', 'Target', 'Difference', '', '']} numHead={[1, 2, 3, 4]}>
             {d.accounts.map((a) => {
               const diff = a.targetPence - a.balancePence;
               return (
@@ -289,6 +270,30 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
               );
             })}
           </Table>
+          {/* One card per account on a phone, so a long name is never squeezed into
+              a narrow table column. */}
+          <div className="row-cards dash-account-cards">
+            {d.accounts.map((a) => {
+              const diff = a.targetPence - a.balancePence;
+              return (
+                <article className="row-card" key={`dash-account-${a.name}`}>
+                  <header>
+                    <strong className="row-card-name">{a.name}</strong>
+                    <strong className="row-card-amount">{gbp(a.balancePence)}</strong>
+                  </header>
+                  <div className="row-card-meta">
+                    <span>Flow {gbp(engine.accountFlow(a.name, year, month), { sign: true })}</span>
+                    <span>Target {gbp(a.targetPence)}</span>
+                    <span className={diff < 0 ? 'amount neg' : 'amount pos'}>{gbp(diff, { sign: true })}</span>
+                  </div>
+                  <Bar value={a.targetPence === 0 ? 0 : a.balancePence / a.targetPence} tone={diff < 0 ? 'amber' : 'accent'} />
+                  <div className="row-card-actions">
+                    <ExplainButton label="Explain" onClick={() => setExplanation(explainAccount(ds, engine, a.name))} />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
           {d.accounts.length === 0 && <Empty>No accounts yet — open Set up to add your first account.</Empty>}
       </Section>
 
@@ -298,7 +303,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
           sub="Opening + charges − refunds/payments"
           actions={<button className="btn ghost sm" onClick={() => go('cards')}>View cards</button>}
         >
-          <Table head={['Card', 'Balance', 'Limit', 'Used', '', '']} numHead={[1, 2, 3]}>
+          <Table className="dash-cards-table" head={['Card', 'Balance', 'Limit', 'Used', '', '']} numHead={[1, 2, 3]}>
             {d.cards.map((c) => (
               <tr key={c.name}>
                 <td>{c.name}</td>
@@ -310,6 +315,24 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
               </tr>
             ))}
           </Table>
+          <div className="row-cards dash-card-cards">
+            {d.cards.map((c) => (
+              <article className="row-card" key={`dash-card-${c.name}`}>
+                <header>
+                  <strong className="row-card-name">{c.name}</strong>
+                  <strong className="row-card-amount">{gbp(c.balancePence)}</strong>
+                </header>
+                <div className="row-card-meta">
+                  <span>Limit {gbp(c.limitPence)}</span>
+                  <span>{pct(c.utilisation)} used</span>
+                </div>
+                <Bar value={c.utilisation} tone={c.utilisation > 0.5 ? 'red' : 'accent'} />
+                <div className="row-card-actions">
+                  <ExplainButton label="Explain" onClick={() => setExplanation(explainCard(ds, engine, c.name))} />
+                </div>
+              </article>
+            ))}
+          </div>
           {d.cards.length === 0 && <Empty>No credit cards yet — add one in Set up.</Empty>}
         </Section>
 

@@ -6,6 +6,8 @@ import { buildBudgetNotifications, type NotificationSeverity } from '../../../co
 import { reminderPreferences } from '../../../core/reminders';
 import { buildMonthDigest, moneyText } from '../../../core/digest';
 import { disablePush, enablePush, pushState, pushSupported, sendTestPush, type PushState } from '../push';
+import { isNativeShell, nativeNotificationStatus } from '../nativeShell';
+import { scheduleNativeBudgetNotifications } from '../nativeNotifications';
 
 function tone(severity: NotificationSeverity): string {
   return severity === 'critical' ? 'red' : severity === 'warning' ? 'amber' : 'blue';
@@ -19,6 +21,7 @@ export function NotificationsView({ ds, engine, update, go, notify }: ViewProps)
   const [push, setPush] = useState<PushState>('unsupported');
   const [pushBusy, setPushBusy] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const native = isNativeShell();
   // The browser blocks push per origin, so name the origin this page is actually on.
   const siteHost = typeof window !== 'undefined' && window.location ? window.location.host : '';
 
@@ -257,7 +260,8 @@ export function NotificationsView({ ds, engine, update, go, notify }: ViewProps)
         sub="A lock-screen alert on this phone or browser for a bill due, an account below zero, a card over 80% used, or a category target warning. It is the same alert the list above shows, pushed once."
         actions={
           <Badge tone={push === 'enabled' ? 'green' : push === 'blocked' ? 'red' : 'amber'}>
-            {push === 'enabled' ? 'On for this device'
+            {native ? 'Local alerts on this iPhone'
+              : push === 'enabled' ? 'On for this device'
               : push === 'blocked' ? 'Blocked by the browser'
                 : push === 'signed-out' ? 'Sign in first'
                   : push === 'unsupported' ? 'Not available here'
@@ -266,21 +270,52 @@ export function NotificationsView({ ds, engine, update, go, notify }: ViewProps)
         }
       >
         <div style={{ padding: 16, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            className="btn primary"
-            disabled={pushBusy || push === 'unsupported' || push === 'signed-out' || push === 'enabled'}
-            onClick={() => runPush(enablePush)}
-          >
-            Turn on push
-          </button>
-          <button className="btn ghost" disabled={pushBusy || push !== 'enabled'} onClick={() => runPush(sendTestPush)}>
-            Send a test push
-          </button>
-          <button className="btn ghost" disabled={pushBusy || push !== 'enabled'} onClick={() => runPush(disablePush)}>
-            Turn off on this device
-          </button>
+          {native && (
+            <button
+              className="btn primary"
+              type="button"
+              onClick={() => {
+                void (async () => {
+                  const count = await scheduleNativeBudgetNotifications(notices);
+                  const state = await nativeNotificationStatus();
+                  if (state && !state.granted) {
+                    notify('iOS is not allowing alerts — turn them on in Settings → FinanceHub → Notifications');
+                    return;
+                  }
+                  notify(count ? `${count} iPhone alert${count === 1 ? '' : 's'} scheduled` : 'No future alerts to schedule');
+                })();
+              }}
+            >
+              Schedule iPhone alerts
+            </button>
+          )}
+          {!native && (
+            <>
+              <button
+                className="btn primary"
+                disabled={pushBusy || push === 'unsupported' || push === 'signed-out' || push === 'enabled'}
+                onClick={() => runPush(enablePush)}
+              >
+                Turn on push
+              </button>
+              <button className="btn ghost" disabled={pushBusy || push !== 'enabled'} onClick={() => runPush(sendTestPush)}>
+                Send a test push
+              </button>
+              <button className="btn ghost" disabled={pushBusy || push !== 'enabled'} onClick={() => runPush(disablePush)}>
+                Turn off on this device
+              </button>
+            </>
+          )}
         </div>
-        {(push === 'unsupported' || push === 'blocked' || push === 'signed-out') && (
+        {native && (
+          <div className="notice info" style={{ margin: 16 }}>
+            <strong>iPhone alerts are local notifications.</strong> The app hands these alerts to iOS, which shows
+            them on the lock screen even when FinanceHub is closed; nothing is sent from a server. Web Push is not
+            available inside the app's web view, so a real server push would need an Apple developer account and an
+            APNs key.
+          </div>
+        )}
+        {!native && (push === 'unsupported' || push === 'blocked' || push === 'signed-out') && (
           <div className="notice" style={{ margin: 16 }}>
             {push === 'unsupported' ? (
               <>
