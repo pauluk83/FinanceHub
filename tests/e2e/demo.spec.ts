@@ -95,12 +95,21 @@ test('the phone changes the theme from Settings with a finger-sized control', as
   await page.locator('.palette-item').first().click();
 
   const theme = page.getByRole('group', { name: 'Theme' });
+  const html = page.locator('html');
   await theme.getByRole('button', { name: 'Light' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(html).toHaveAttribute('data-theme-choice', 'light');
 
   const glass = theme.getByRole('button', { name: 'Liquid glass' });
   await glass.click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass');
+  await expect(html).toHaveAttribute('data-theme', 'glass');
+  await expect(html).toHaveAttribute('data-theme-choice', 'glass');
+
+  // The iPhone shell reads this selected value, not the resolved colour, so
+  // Follow system can release its native appearance override.
+  await theme.getByRole('button', { name: 'Follow system' }).click();
+  await expect(html).toHaveAttribute('data-theme-choice', 'system');
+  await expect(html).toHaveAttribute('data-theme', /^(light|dark)$/);
 
   const box = await glass.boundingBox();
   expect(box).not.toBeNull();
