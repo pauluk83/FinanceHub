@@ -54,16 +54,26 @@ test('the production CSS keeps the WebKit glass prefix', () => {
 });
 
 test('single-layer panes get a stronger specular fill than nested cards', () => {
-  assert.match(
-    css,
-    /:root\[data-theme='glass'\] \.panel \{\s*background-color: rgba\(255, 255, 255, 0\.14\);/,
-    'section panes are not left as flat grey glass',
-  );
-  assert.match(
-    css,
-    /:root\[data-theme='glass'\] \.metric \{\s*background-color: rgba\(255, 255, 255, 0\.16\);/,
-    'metric tiles are not left as flat grey glass',
-  );
+  const panel = css.match(/:root\[data-theme='glass'\] \.panel:where\(:not\(\.account-details\)\) \{([^}]*)\}/)?.[1] ?? '';
+  const metric = css.match(/:root\[data-theme='glass'\] \.metric \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(panel, /background-color: rgba\(255, 255, 255, 0\.14\);/, 'section panes are not left as flat grey glass');
+  assert.match(panel, /background-image: linear-gradient\(155deg/, 'section panes keep the specular sheen');
+  assert.match(panel, /border-color: rgba\(255, 255, 255, 0\.24\);/, 'section panes get a visible glass edge');
+  assert.match(metric, /background-color: rgba\(255, 255, 255, 0\.13\);/, 'metric tiles are not left as flat grey glass');
+  assert.match(metric, /background-image: linear-gradient\(155deg/, 'metric tiles keep the specular sheen');
+  assert.match(metric, /border-color: rgba\(255, 255, 255, 0\.24\);/, 'metric tiles get a visible glass edge');
+
+  const providers = readFileSync(new URL('../app/src/views/providers.tsx', import.meta.url), 'utf8');
+  assert.match(providers, /<Section title=\{heading\} actions=\{actions\} className="account-details">/, 'the panel that hosts the KPI cards keeps the shared, darker fill');
+  assert.doesNotMatch(css, /:root\[data-theme='glass'\] \.panel:not\(/, 'the stronger pane selector must not outrank the reduced-transparency and no-backdrop rules');
+});
+
+test('reduce transparency removes the sheen as well as the blur', () => {
+  const reduced = css.slice(css.indexOf('@media (prefers-reduced-transparency'), css.indexOf('@supports not'));
+  const flattened = reduced.slice(0, reduced.indexOf('}'));
+  assert.match(flattened, /background-color: #0b1220;/, 'the flattened pane is opaque');
+  assert.match(flattened, /background-image: none;/, 'the translucent sheen is removed with the blur');
+  assert.match(flattened, /:root\[data-theme='glass'\] \.panel,/, 'the flat pane selector covers every panel');
 });
 
 test('systems without backdrop filters still get an opaque glass pane', () => {

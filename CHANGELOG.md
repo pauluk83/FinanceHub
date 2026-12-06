@@ -10,6 +10,7 @@ and the build time.
 ### Changed
 - Liquid Glass across login and the app, refreshed app icons, tidier provider and rent pages, no Explain dialogs, and verified iPhone packaging
 - iPhone: the phone toolbar floats as Liquid Glass and the tab bar no longer sits under the home indicator
+- Liquid Glass now covers every Rent section and metric tile while the top four cards stay unchanged
 
 ## [2026.12.5] — 5 December 2026
 

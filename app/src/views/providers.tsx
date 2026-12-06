@@ -864,7 +864,7 @@ function AccountDetails({ heading = 'Account details', details, actions, childre
   const visible = details.filter(([, value]) => value !== undefined && value !== '');
   if (visible.length === 0) return null;
   return (
-    <Section title={heading} actions={actions}>
+    <Section title={heading} actions={actions} className="account-details">
       {children}
       <div className={`metric-list ${metricListClassName ?? ''}`} style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
         {visible.map(([label, value]) => (

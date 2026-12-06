@@ -175,8 +175,9 @@
 /* A section pane or a metric tile has no second glass layer behind it. Without
    a stronger specular wash those large single-layer surfaces read as flat grey
    next to the nested KPI cards, which is exactly what made the Rent page look
-   half glass. Keep this in step with the shared group above. */
-:root[data-theme='glass'] .panel {
+   half glass. The account-details pane is excluded: it already holds those
+   cards, so it keeps the shared fill and their labels stay readable. */
+:root[data-theme='glass'] .panel:where(:not(.account-details)) {
   background-color: rgba(255, 255, 255, 0.14);
   background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0.16) 100%);
   border-color: rgba(255, 255, 255, 0.24);
@@ -187,8 +188,8 @@
 }
 
 :root[data-theme='glass'] .metric {
-  background-color: rgba(255, 255, 255, 0.16);
-  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0.17) 100%);
+  background-color: rgba(255, 255, 255, 0.13);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.06) 42%, rgba(255, 255, 255, 0.14) 100%);
   border-color: rgba(255, 255, 255, 0.24);
 }
 
@@ -437,6 +438,7 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background-color: #0b1220;
+    background-image: none;
   }
   :root[data-theme='glass'] .auth-art,
   :root[data-theme='glass'] .legal-head,
