@@ -319,6 +319,21 @@ function usePhoneShell(): boolean {
 }
 
 /**
+ * The iPhone shell follows the Dynamic Type setting by zooming the whole page
+ * (`pageZoom` in FinanceWebView), but WebKit keeps the layout viewport at the
+ * full screen size while it draws the page that much larger. At any text size
+ * above the system default the bottom and right edges therefore fell off the
+ * screen: the tab bar's labels were cut by the home indicator and every
+ * right-hand card lost its edge. The native shell publishes the zoom before
+ * the bundle runs, and the shell divides by it so the page fits again.
+ */
+function nativePageZoom(): number {
+  const value = (window as unknown as { __financeHubPageZoom?: number }).__financeHubPageZoom;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 1) return 1;
+  return value;
+}
+
+/**
  * iOS lays a full-bleed WKWebView out in a viewport taller than the screen (the
  * status-bar inset is added on top of it), so `100dvh` pushed the phone shell's
  * bottom edge — and the tab bar with it — below the visible screen. The visual
@@ -334,16 +349,22 @@ function useShellHeight(): void {
       // neither moves the shell's edges; keep the last real height for those.
       if (viewport.scale > 1.01) return;
       if (window.innerHeight - viewport.height > 120) return;
+      const zoom = nativePageZoom();
+      root.style.setProperty('--phone-page-zoom', String(zoom));
       // The screen is the last word on how tall the phone is, in case this
-      // WebKit build reports the visual viewport as the taller layout one.
+      // WebKit build reports the visual viewport as the taller layout one, and
+      // the zoom turns the layout height into the height actually on screen.
       const screen = window.screen?.height || viewport.height;
-      root.style.setProperty('--phone-viewport-h', `${Math.round(Math.min(viewport.height, screen))}px`);
+      root.style.setProperty('--phone-viewport-h', `${Math.round(Math.min(viewport.height, screen) / zoom)}px`);
     };
     apply();
     viewport.addEventListener('resize', apply);
+    // A text-size change rewrites the zoom and asks for a fresh measurement.
+    window.addEventListener('resize', apply);
     window.addEventListener('orientationchange', apply);
     return () => {
       viewport.removeEventListener('resize', apply);
+      window.removeEventListener('resize', apply);
       window.removeEventListener('orientationchange', apply);
     };
   }, []);
@@ -421,8 +442,8 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     // the panel then drops the room it keeps for the tab bar, which the keyboard
     // covers anyway, so the list fills the space instead of stopping short.
     const update = () => setPaletteViewport({
-      top: viewport.offsetTop,
-      height: viewport.height,
+      top: viewport.offsetTop / nativePageZoom(),
+      height: viewport.height / nativePageZoom(),
       keyboard: window.innerHeight - viewport.height > 120,
     });
     update();

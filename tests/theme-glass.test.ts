@@ -62,6 +62,7 @@ test('single-layer panes get a stronger specular fill than nested cards', () => 
   assert.match(metric, /background-color: rgba\(255, 255, 255, 0\.13\);/, 'metric tiles are not left as flat grey glass');
   assert.match(metric, /background-image: linear-gradient\(155deg/, 'metric tiles keep the specular sheen');
   assert.match(metric, /border-color: rgba\(255, 255, 255, 0\.24\);/, 'metric tiles get a visible glass edge');
+  assert.match(metric, /border-radius: var\(--radius\);/, 'metric tiles are as round as the cards beside them');
 
   const providers = readFileSync(new URL('../app/src/views/providers.tsx', import.meta.url), 'utf8');
   assert.match(providers, /<Section title=\{heading\} actions=\{actions\} className="account-details">/, 'the panel that hosts the KPI cards keeps the shared, darker fill');
@@ -118,7 +119,8 @@ test('the phone chrome floats like iOS 26', () => {
   assert.match(css, /[.]app \{[\s\S]*?grid-template-rows: minmax\(0, 1fr\) auto;[\s\S]*?height: var\(--phone-viewport-h, 100dvh\);\s*\}/, 'the tab bar is the last row of the visible shell');
   assert.match(css, /[.]mobile-tabs \{[^}]*padding-bottom: max\(env\(safe-area-inset-bottom\), 6px\)/, 'the labels stay clear of the home indicator and the screen edge');
   assert.match(css, /:root\[data-theme='glass'\] [.]mobile-tabs \{[^}]*margin: 0 calc\(10px \+ env\(safe-area-inset-right\)\)[\s\S]*?border-radius: 28px;[\s\S]*?-webkit-backdrop-filter: blur\(42px\)/, 'the tab bar is a glass capsule above the home indicator');
-  assert.match(css, /:root\[data-theme='glass'\] [.]topbar \{[^}]*margin: calc\(env\(safe-area-inset-top\) \+ 8px\)[^}]*border-radius: 26px;/, 'the toolbar floats as the same glass capsule');
+  assert.match(css, /:root\[data-theme='glass'\] [.]topbar \{[^}]*margin: calc\(env\(safe-area-inset-top\) \+ 4px\)[^}]*border-radius: 22px;/, 'the toolbar floats as the same glass capsule');
+  assert.match(css, /:root\[data-theme='glass'\] [.]topbar \{[^}]*padding: 6px 10px;/, 'the capsule keeps a compact padding');
   assert.match(css, /:root\[data-theme='glass'\] [.]topbar [.]month-select,[\s\S]*?border-radius: 999px;/, 'the month and year pickers are glass pills');
   assert.match(css, /:root\[data-theme='glass'\] [.]mobile-tab[.]active \{[\s\S]*?background-image: linear-gradient/, 'the selected tab is a lighter pane');
 });

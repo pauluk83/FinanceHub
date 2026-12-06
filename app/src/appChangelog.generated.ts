@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.6",
-  "buildId": "19fae05914dd",
+  "buildId": "1938b6f44902",
   "builtAt": "2026-12-06",
   "releases": [
     {
@@ -17,7 +17,8 @@ export const APP_CHANGELOG: AppChangelog = {
           "items": [
             "Liquid Glass across login and the app, refreshed app icons, tidier provider and rent pages, no Explain dialogs, and verified iPhone packaging",
             "iPhone: the phone toolbar floats as Liquid Glass and the tab bar no longer sits under the home indicator",
-            "Liquid Glass now covers every Rent section and metric tile while the top four cards stay unchanged"
+            "Liquid Glass now covers every Rent section and metric tile while the top four cards stay unchanged",
+            "Compact the iPhone toolbar, fit the shell to the Dynamic Type zoom that cut off the tab bar, and round the Rent detail tiles"
           ]
         }
       ]

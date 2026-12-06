@@ -23,7 +23,32 @@ test('the bottom tab bar keeps one size so taps land on the icon under the finge
 });
 
 test('the phone shell paints under the status bar but keeps the title clear', () => {
-  assert.match(phone, /padding: calc\(clamp\(8px, 2\.6vw, 14px\) \+ env\(safe-area-inset-top\)\)/);
+  assert.match(phone, /padding: calc\(clamp\(6px, 2vw, 10px\) \+ env\(safe-area-inset-top\)\)/);
+});
+
+test('the phone toolbar is one title strip over one control row', () => {
+  // Back sits on the title's line and the subtitle is desktop-only, so the bar
+  // no longer takes a stacked title, subtitle and controls' worth of the screen.
+  assert.match(phone, /\.topbar-left \{[^}]*display: grid; grid-template-columns: auto minmax\(0, 1fr\)/);
+  assert.match(phone, /\.topbar-left \.back-button \{ grid-area: 1 \/ 1;/);
+  assert.match(phone, /\.topbar-left \.view-title \{ grid-area: 1 \/ 2;/);
+  assert.match(phone, /\.topbar-left \.view-sub \{ display: none; \}/);
+  assert.match(phone, /\.topbar \.badge \{ min-height: 30px;/);
+});
+
+test('the shell fits the page zoom WebKit draws at', () => {
+  // WKWebView renders at the Dynamic Type page zoom without shrinking the
+  // layout viewport, which is what pushed the tab bar off the bottom and the
+  // right-hand cards off the side of the screen.
+  assert.match(phone, /\.app \{[\s\S]*?width: calc\(100% \/ var\(--phone-page-zoom, 1\)\)/);
+  assert.match(phone, /height: var\(--phone-viewport-h, 100dvh\)/);
+  const app = readFileSync(new URL('../app/src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /__financeHubPageZoom/);
+  assert.match(app, /--phone-page-zoom/);
+  assert.match(app, /Math\.min\(viewport\.height, screen\) \/ zoom/);
+  const web = readFileSync(new URL('../ios/FinanceHub/Sources/FinanceHub/FinanceWebView.swift', import.meta.url), 'utf8');
+  assert.match(web, /window\.__financeHubPageZoom = /, 'the native shell publishes the zoom before the bundle runs');
+  assert.match(web, /webView\.pageZoom = scale/);
 });
 
 test('every full-bleed screen keeps its content inside the iOS safe areas', () => {

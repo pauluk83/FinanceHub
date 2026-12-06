@@ -191,6 +191,9 @@
   background-color: rgba(255, 255, 255, 0.13);
   background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.06) 42%, rgba(255, 255, 255, 0.14) 100%);
   border-color: rgba(255, 255, 255, 0.24);
+  /* A tile is a card like the KPI cards above it: the 10px corners it kept
+     from the flat themes read as a different, squarer material. */
+  border-radius: var(--radius);
 }
 
 :root[data-theme='glass'] .sidebar {
@@ -328,10 +331,10 @@
      strip across the top: the title, the lock badge, the month and year pickers
      and the icon buttons all sit on one pane of glass. */
   :root[data-theme='glass'] .topbar {
-    margin: calc(env(safe-area-inset-top) + 8px) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));
-    padding: 10px 12px;
+    margin: calc(env(safe-area-inset-top) + 4px) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));
+    padding: 6px 10px;
     border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 26px;
+    border-radius: 22px;
     background: rgba(10, 15, 24, 0.55);
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
     box-shadow:
@@ -1603,36 +1606,49 @@ tr.locked td { color: var(--muted); }
   .app {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
+    /* WKWebView draws the page at the Dynamic Type zoom without shrinking the
+       layout viewport, so a full-width shell ran past the right edge and took
+       the right margin of the toolbar and the tab bar with it. */
+    width: calc(100% / var(--phone-page-zoom, 1));
     height: var(--phone-viewport-h, 100dvh);
   }
   .sidebar { display: none; }
   .main { padding-bottom: 0; }
-  /* Phone top bar: the title keeps its own row, then the lock badge, the
-     month and year pickers and the icons share one compact row. The command
-     palette and theme switch live in the More sheet and Settings on a phone,
-     so they leave the bar to make room for the pickers. The top inset keeps
-     the title below the notch while the bar itself paints under the clock. */
+  /* Phone top bar: a single title strip — the back button sits on the title's
+     own line — then the lock badge, the month and year pickers and the icons in
+     one compact row. The subtitle stays on the desktop bar: on a phone the bar
+     is chrome, and a stacked title, subtitle and control row ate a fifth of the
+     screen. The command palette and theme switch live in the More sheet and
+     Settings, so they leave the bar to make room for the pickers. The top inset
+     keeps the title below the notch while the bar paints under the clock. */
   .topbar {
-    height: auto; flex: 0 0 auto; flex-wrap: wrap; gap: clamp(6px, 2vw, 10px);
-    padding: calc(clamp(8px, 2.6vw, 14px) + env(safe-area-inset-top)) clamp(10px, 3.4vw, 18px) clamp(8px, 2.6vw, 14px);
-    padding-right: calc(clamp(10px, 3.4vw, 18px) + env(safe-area-inset-right));
-    padding-left: calc(clamp(10px, 3.4vw, 18px) + env(safe-area-inset-left));
+    height: auto; flex: 0 0 auto; flex-wrap: wrap; gap: 6px;
+    padding: calc(clamp(6px, 2vw, 10px) + env(safe-area-inset-top)) clamp(8px, 2.6vw, 12px) clamp(6px, 2vw, 10px);
+    padding-right: calc(clamp(8px, 2.6vw, 12px) + env(safe-area-inset-right));
+    padding-left: calc(clamp(8px, 2.6vw, 12px) + env(safe-area-inset-left));
   }
-  .topbar-left { flex: 1 1 100%; }
-  .topbar-right { flex: 1 1 100%; flex-wrap: wrap; gap: 6px; margin-left: 0; }
+  .topbar-left {
+    flex: 1 1 100%; min-width: 0;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px;
+  }
+  .topbar-left .back-button { grid-area: 1 / 1; margin: 0; min-height: 26px; padding: 2px 9px; font-size: 12px; }
+  .topbar-left .view-title { grid-area: 1 / 2; min-width: 0; }
+  .topbar-left .view-sub { display: none; }
+  .topbar-right { flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 0; }
   .topbar-right .palette-trigger, .topbar-right .theme-toggle { display: none; }
-  .topbar-status { order: 0; }
+  .topbar-status { order: 0; display: inline-flex; }
   .topbar-right .month-picker { order: 1; }
   .topbar-right .year-picker { order: 2; }
   .topbar-right > .btn { order: 3; }
-  .topbar-right .month-select {
+  .topbar .month-select {
     min-width: 0; min-height: 30px;
-    padding: clamp(2px, 0.9vw, 5px) clamp(5px, 1.6vw, 9px);
-    font-size: clamp(11px, 3.1vw, 13px); font-weight: 600; border-radius: 8px;
+    padding: 2px 9px;
+    font-size: clamp(11px, 3.1vw, 13px); font-weight: 600; border-radius: 999px;
   }
   .topbar-right .month-picker { max-width: clamp(96px, 44vw, 180px); }
-  .view-title { font-size: clamp(17px, 4.6vw, 21px); }
-  .view-sub { font-size: clamp(11px, 3vw, 12.5px); }
+  .topbar .badge { min-height: 30px; padding: 0 10px; font-size: clamp(11px, 3vw, 12.5px); }
+  .topbar-right > .btn { min-height: 30px; padding: 0 9px; border-radius: 999px; }
+  .view-title { font-size: clamp(17px, 4.4vw, 20px); }
   /* A small side gutter keeps the card borders and shadows off the screen edge. */
   .content {
     padding: 0 clamp(6px, 2vw, 12px) clamp(6px, 2vw, 12px);

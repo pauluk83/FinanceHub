@@ -25,9 +25,14 @@ struct FinanceWebView: UIViewRepresentable {
 
         let bridge = context.coordinator.bridge
         configuration.userContentController.add(bridge, name: ShellBridge.handlerName)
-        let bootstrap = localToken.isEmpty
-            ? ShellBridge.bootstrapScript
-            : "window.__financehubLocalToken = \(ShellBridge.quoted(localToken));\n" + ShellBridge.bootstrapScript
+        // The page needs the page zoom before it lays out: WebKit draws at that
+        // scale without shrinking the layout viewport, so the shell divides by
+        // it to keep the tab bar and the right-hand edge on the screen.
+        let bootstrap = (localToken.isEmpty
+            ? ""
+            : "window.__financehubLocalToken = \(ShellBridge.quoted(localToken));\n")
+            + "window.__financeHubPageZoom = \(FinanceWebView.textScale);\n"
+            + ShellBridge.bootstrapScript
         configuration.userContentController.addUserScript(
             WKUserScript(
                 source: bootstrap,
@@ -79,8 +84,18 @@ struct FinanceWebView: UIViewRepresentable {
     /// The page already scales its own type by screen width; this adds the system
     /// setting on top, capped so the layout stays usable at the largest sizes.
     private static func applyTextScale(to webView: WKWebView) {
-        let scaled = UIFontMetrics.default.scaledValue(for: 1)
-        webView.pageZoom = min(1.6, max(1, scaled))
+        let scale = textScale
+        webView.pageZoom = scale
+        // The page sizes its shell from this zoom, so a text-size change while the
+        // app is open has to be handed over and measured again.
+        webView.evaluateJavaScript(
+            "window.__financeHubPageZoom = \(scale); window.dispatchEvent(new Event('resize'));"
+        )
+    }
+
+    /// The Dynamic Type multiplier, capped so the layout stays usable.
+    private static var textScale: CGFloat {
+        min(1.6, max(1, UIFontMetrics.default.scaledValue(for: 1)))
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {}
