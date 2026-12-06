@@ -53,6 +53,19 @@ test('the production CSS keeps the WebKit glass prefix', () => {
   assert.match(vite, /cssMinify: 'esbuild'/, 'esbuild keeps the prefixed and unprefixed filters instead of collapsing to one');
 });
 
+test('single-layer panes get a stronger specular fill than nested cards', () => {
+  assert.match(
+    css,
+    /:root\[data-theme='glass'\] \.panel \{\s*background-color: rgba\(255, 255, 255, 0\.14\);/,
+    'section panes are not left as flat grey glass',
+  );
+  assert.match(
+    css,
+    /:root\[data-theme='glass'\] \.metric \{\s*background-color: rgba\(255, 255, 255, 0\.16\);/,
+    'metric tiles are not left as flat grey glass',
+  );
+});
+
 test('systems without backdrop filters still get an opaque glass pane', () => {
   const fallback = css.slice(css.indexOf('@supports not ((backdrop-filter'));
   for (const selector of ['card', 'panel', 'hero', 'metric', 'notice', 'auth-card', 'auth-points span', 'auth-theme', 'lock-card', 'tour-card', 'update-card', 'guide-intro', 'guide-toc', 'guide-entry', 'nav-tooltip', 'skip-link', 'update-stats > div', 'update-notes', 'topbar', 'mobile-tabs', 'toast']) {
@@ -89,8 +102,14 @@ test('reduce transparency flattens every glass layer, not only the cards', () =>
 });
 
 test('the phone chrome floats like iOS 26', () => {
-  assert.match(css, /:root\[data-theme='glass'\] [.]main \{\s*padding-bottom: calc\(var\(--phone-tab-h\) \+ env\(safe-area-inset-bottom\) \+ 26px\);/, 'content clears the floating bar');
-  assert.match(css, /:root\[data-theme='glass'\] [.]mobile-tabs \{[\s\S]*?bottom: calc\(8px \+ env\(safe-area-inset-bottom\)\);[\s\S]*?border-radius: 28px;[\s\S]*?-webkit-backdrop-filter: blur\(42px\)/, 'the tab bar is a glass capsule above the home indicator');
+  // The bar is a row inside the visible shell rather than fixed to a layout
+  // viewport that a full-bleed WKWebView makes taller than the screen, which is
+  // what pushed its labels under the bottom edge of the phone.
+  assert.match(css, /[.]app \{[\s\S]*?grid-template-rows: minmax\(0, 1fr\) auto;[\s\S]*?height: var\(--phone-viewport-h, 100dvh\);\s*\}/, 'the tab bar is the last row of the visible shell');
+  assert.match(css, /[.]mobile-tabs \{[^}]*padding-bottom: max\(env\(safe-area-inset-bottom\), 6px\)/, 'the labels stay clear of the home indicator and the screen edge');
+  assert.match(css, /:root\[data-theme='glass'\] [.]mobile-tabs \{[^}]*margin: 0 calc\(10px \+ env\(safe-area-inset-right\)\)[\s\S]*?border-radius: 28px;[\s\S]*?-webkit-backdrop-filter: blur\(42px\)/, 'the tab bar is a glass capsule above the home indicator');
+  assert.match(css, /:root\[data-theme='glass'\] [.]topbar \{[^}]*margin: calc\(env\(safe-area-inset-top\) \+ 8px\)[^}]*border-radius: 26px;/, 'the toolbar floats as the same glass capsule');
+  assert.match(css, /:root\[data-theme='glass'\] [.]topbar [.]month-select,[\s\S]*?border-radius: 999px;/, 'the month and year pickers are glass pills');
   assert.match(css, /:root\[data-theme='glass'\] [.]mobile-tab[.]active \{[\s\S]*?background-image: linear-gradient/, 'the selected tab is a lighter pane');
 });
 

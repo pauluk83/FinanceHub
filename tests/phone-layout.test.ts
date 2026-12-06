@@ -32,8 +32,8 @@ test('every full-bleed screen keeps its content inside the iOS safe areas', () =
   assert.match(css, /\.portal-top \{[\s\S]*?padding-top: calc\([^;]*env\(safe-area-inset-top\)/, 'the people portal header clears the status bar');
   assert.match(css, /\.legal-head \{[\s\S]*?padding-top: calc\([^;]*env\(safe-area-inset-top\)/, 'the legal header clears the status bar');
   assert.match(css, /\.lock-screen \{[\s\S]*?env\(safe-area-inset-top\)/, 'the device lock screen clears the status bar');
-  assert.match(css, /\.mobile-tabs \{[\s\S]*?left: 0;[\s\S]*?padding-left: env\(safe-area-inset-left\)/, 'the tab bar respects landscape side insets');
-  assert.match(css, /:root\[data-theme='glass'\] \.mobile-tabs \{[\s\S]*?left: calc\(10px \+ env\(safe-area-inset-left\)\)/, 'the floating capsule stays inside the landscape inset');
+  assert.match(css, /\.mobile-tabs \{[^}]*padding-left: env\(safe-area-inset-left\)/, 'the tab bar respects landscape side insets');
+  assert.match(css, /:root\[data-theme='glass'\] \.mobile-tabs \{[^}]*margin: 0 calc\(10px \+ env\(safe-area-inset-right\)\)[^;]*calc\(10px \+ env\(safe-area-inset-left\)\)/, 'the floating capsule stays inside the landscape inset');
   assert.match(css, /\.content \{[\s\S]*?padding-left: calc\([^;]*env\(safe-area-inset-left\)/, 'the scrolling content clears the landscape sensor housing');
   assert.match(css, /@media \(min-width: 721px\) \{[\s\S]*?\.sidebar \{[\s\S]*?padding-left: env\(safe-area-inset-left\)/, 'the landscape rail clears the sensor housing');
   assert.match(css, /@media \(min-width: 721px\) \{[\s\S]*?\.topbar \{[\s\S]*?env\(safe-area-inset-top\)/, 'the landscape topbar clears the status bar');

@@ -318,6 +318,37 @@ function usePhoneShell(): boolean {
   return phone;
 }
 
+/**
+ * iOS lays a full-bleed WKWebView out in a viewport taller than the screen (the
+ * status-bar inset is added on top of it), so `100dvh` pushed the phone shell's
+ * bottom edge — and the tab bar with it — below the visible screen. The visual
+ * viewport is the part actually on screen, so its height drives the shell.
+ */
+function useShellHeight(): void {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    const apply = () => {
+      // Pinch-zoom and the on-screen keyboard shrink the visual viewport, but
+      // neither moves the shell's edges; keep the last real height for those.
+      if (viewport.scale > 1.01) return;
+      if (window.innerHeight - viewport.height > 120) return;
+      // The screen is the last word on how tall the phone is, in case this
+      // WebKit build reports the visual viewport as the taller layout one.
+      const screen = window.screen?.height || viewport.height;
+      root.style.setProperty('--phone-viewport-h', `${Math.round(Math.min(viewport.height, screen))}px`);
+    };
+    apply();
+    viewport.addEventListener('resize', apply);
+    window.addEventListener('orientationchange', apply);
+    return () => {
+      viewport.removeEventListener('resize', apply);
+      window.removeEventListener('orientationchange', apply);
+    };
+  }, []);
+}
+
 function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorkspace, onOpenDemo }: { user: AppUser; onSignOut: () => void; localAccount?: LocalAccountControls; demo?: boolean; onChooseWorkspace: (mode: 'account' | 'local') => void; onOpenDemo?: () => void }) {
   const [loaded] = useState<LoadedState>(() => (demo ? { state: demoState(), status: 'ok' } : loadStateWithStatus(user.id)));
   const [state, setState] = useState(() => {
@@ -1230,6 +1261,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
 }
 
 export default function App() {
+  useShellHeight();
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(authConfigured);
   const [recovery, setRecovery] = useState(false);
