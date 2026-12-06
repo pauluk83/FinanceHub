@@ -12,6 +12,7 @@ and the build time.
 - iPhone: the phone toolbar floats as Liquid Glass and the tab bar no longer sits under the home indicator
 - Liquid Glass now covers every Rent section and metric tile while the top four cards stay unchanged
 - Compact the iPhone toolbar, fit the shell to the Dynamic Type zoom that cut off the tab bar, and round the Rent detail tiles
+- Size the iPhone shell from the web view itself so the tab bar cannot fall off the screen
 
 ## [2026.12.5] — 5 December 2026
 

@@ -36,18 +36,24 @@ test('the phone toolbar is one title strip over one control row', () => {
   assert.match(phone, /\.topbar \.badge \{ min-height: 30px;/);
 });
 
-test('the shell fits the page zoom WebKit draws at', () => {
-  // WKWebView renders at the Dynamic Type page zoom without shrinking the
-  // layout viewport, which is what pushed the tab bar off the bottom and the
-  // right-hand cards off the side of the screen.
-  assert.match(phone, /\.app \{[\s\S]*?width: calc\(100% \/ var\(--phone-page-zoom, 1\)\)/);
+test('the shell fits the view the web view is actually painted in', () => {
+  // WebKit can report a page viewport larger than the view (safe-area insets
+  // are added to it), which pushed the tab bar off the bottom and the
+  // right-hand cards off the side of the screen. The native size wins.
+  assert.match(phone, /\.app \{[\s\S]*?width: var\(--phone-viewport-w, calc\(100% \/ var\(--phone-page-zoom, 1\)\)\)/);
   assert.match(phone, /height: var\(--phone-viewport-h, 100dvh\)/);
+  assert.match(phone, /html, body, #root \{ height: var\(--phone-viewport-h, 100%\); \}/);
   const app = readFileSync(new URL('../app/src/App.tsx', import.meta.url), 'utf8');
-  assert.match(app, /__financeHubPageZoom/);
-  assert.match(app, /--phone-page-zoom/);
-  assert.match(app, /Math\.min\(viewport\.height, screen\) \/ zoom/);
+  assert.match(app, /__financeHubViewSize/);
+  assert.match(app, /--phone-viewport-w/);
+  assert.match(app, /--phone-viewport-h/);
+  assert.match(app, /Math\.min\(viewport\.height, screen\) \/ zoom/, 'the browser fallback still measures the visual viewport');
   const web = readFileSync(new URL('../ios/FinanceHub/Sources/FinanceHub/FinanceWebView.swift', import.meta.url), 'utf8');
-  assert.match(web, /window\.__financeHubPageZoom = /, 'the native shell publishes the zoom before the bundle runs');
+  assert.match(web, /final class ShellWebView: WKWebView/, 'the shell web view publishes its own size');
+  assert.match(web, /func publishLayout\(\)/);
+  assert.match(web, /window\.__financeHubViewSize = /);
+  assert.match(web, /size\.width \/ zoom/, 'the published size is in the page\'s zoomed pixels');
+  assert.match(web, /ShellWebView\(frame: \.zero, configuration: configuration\)/, 'the shell view is the one that loads the page');
   assert.match(web, /webView\.pageZoom = scale/);
 });
 

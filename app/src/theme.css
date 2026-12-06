@@ -1606,10 +1606,11 @@ tr.locked td { color: var(--muted); }
   .app {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
-    /* WKWebView draws the page at the Dynamic Type zoom without shrinking the
-       layout viewport, so a full-width shell ran past the right edge and took
-       the right margin of the toolbar and the tab bar with it. */
-    width: calc(100% / var(--phone-page-zoom, 1));
+    /* WebKit can hand the page a viewport wider than the view it paints in, so
+       a full-width shell ran past the right edge and took the toolbar's and the
+       tab bar's right margin with it. The native shell publishes its own width;
+       in a browser the page zoom is all that can move it. */
+    width: var(--phone-viewport-w, calc(100% / var(--phone-page-zoom, 1)));
     height: var(--phone-viewport-h, 100dvh);
   }
   .sidebar { display: none; }

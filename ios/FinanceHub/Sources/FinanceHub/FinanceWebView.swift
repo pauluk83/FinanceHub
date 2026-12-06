@@ -2,6 +2,33 @@ import SwiftUI
 import UIKit
 import WebKit
 
+/// WebKit can hand the page a layout viewport larger than the view it paints in
+/// (the phone's safe-area insets get added to it), so a shell sized from the
+/// page's own viewport ran its bottom row — the tab bar — below the screen edge
+/// and its right-hand cards past the side. The view's size is the truth the page
+/// needs, so this republishes it whenever the view is laid out.
+final class ShellWebView: WKWebView {
+    private var published: CGSize = .zero
+
+    func publishLayout() {
+        let size = bounds.size
+        guard size.width > 0, size.height > 0 else { return }
+        let zoom = pageZoom > 0 ? pageZoom : 1
+        let css = CGSize(width: size.width / zoom, height: size.height / zoom)
+        guard css != published else { return }
+        published = css
+        evaluateJavaScript(
+            "window.__financeHubViewSize = { w: \(Double(css.width)), h: \(Double(css.height)) }; "
+            + "window.dispatchEvent(new Event('resize'));"
+        )
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        publishLayout()
+    }
+}
+
 /// Hosts the hosted FinanceHub bundle. Sign-in, sync and the ledger itself stay
 /// in the web app, so the iPhone reads the same budget as the Windows app.
 struct FinanceWebView: UIViewRepresentable {
@@ -48,7 +75,7 @@ struct FinanceWebView: UIViewRepresentable {
             )
         )
 
-        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let webView = ShellWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
@@ -91,6 +118,7 @@ struct FinanceWebView: UIViewRepresentable {
         webView.evaluateJavaScript(
             "window.__financeHubPageZoom = \(scale); window.dispatchEvent(new Event('resize'));"
         )
+        (webView as? ShellWebView)?.publishLayout()
     }
 
     /// The Dynamic Type multiplier, capped so the layout stays usable.
@@ -119,6 +147,9 @@ struct FinanceWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             webView.scrollView.refreshControl?.endRefreshing()
             loadState.wrappedValue = .ready
+            // The first layout happened before the page loaded, so hand the size
+            // to the document that is actually running now.
+            (webView as? ShellWebView)?.publishLayout()
             // A shared CSV or a quick action can arrive before the page is ready.
             bridge.pageDidLoad()
         }

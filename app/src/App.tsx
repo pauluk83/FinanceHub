@@ -334,23 +334,45 @@ function nativePageZoom(): number {
 }
 
 /**
+ * The web view's own size, published by the iPhone shell. WebKit can hand the
+ * page a layout viewport larger than the view it paints in (the safe-area
+ * insets get added to it), so a shell measured from the page's viewport pushed
+ * the tab bar below the bottom edge and the right-hand cards off the side. The
+ * native size, already divided by the page zoom, is the truth to lay out in.
+ */
+function nativeViewSize(): { width: number; height: number } | null {
+  const size = (window as unknown as { __financeHubViewSize?: { w?: number; h?: number } }).__financeHubViewSize;
+  if (!size || typeof size.w !== 'number' || typeof size.h !== 'number') return null;
+  if (!Number.isFinite(size.w) || !Number.isFinite(size.h) || size.w <= 0 || size.h <= 0) return null;
+  return { width: size.w, height: size.h };
+}
+
+/**
  * iOS lays a full-bleed WKWebView out in a viewport taller than the screen (the
  * status-bar inset is added on top of it), so `100dvh` pushed the phone shell's
- * bottom edge — and the tab bar with it — below the visible screen. The visual
- * viewport is the part actually on screen, so its height drives the shell.
+ * bottom edge — and the tab bar with it — below the visible screen. Where the
+ * native shell can report its size that drives the shell; in a browser the
+ * visual viewport is the part actually on screen.
  */
 function useShellHeight(): void {
   useEffect(() => {
     const viewport = window.visualViewport;
-    if (!viewport) return;
     const root = document.documentElement;
     const apply = () => {
+      const native = nativeViewSize();
+      const zoom = nativePageZoom();
+      root.style.setProperty('--phone-page-zoom', String(zoom));
+      if (native) {
+        root.style.setProperty('--phone-viewport-h', `${Math.round(native.height)}px`);
+        root.style.setProperty('--phone-viewport-w', `${Math.round(native.width)}px`);
+        return;
+      }
+      root.style.removeProperty('--phone-viewport-w');
+      if (!viewport) return;
       // Pinch-zoom and the on-screen keyboard shrink the visual viewport, but
       // neither moves the shell's edges; keep the last real height for those.
       if (viewport.scale > 1.01) return;
       if (window.innerHeight - viewport.height > 120) return;
-      const zoom = nativePageZoom();
-      root.style.setProperty('--phone-page-zoom', String(zoom));
       // The screen is the last word on how tall the phone is, in case this
       // WebKit build reports the visual viewport as the taller layout one, and
       // the zoom turns the layout height into the height actually on screen.
@@ -358,12 +380,12 @@ function useShellHeight(): void {
       root.style.setProperty('--phone-viewport-h', `${Math.round(Math.min(viewport.height, screen) / zoom)}px`);
     };
     apply();
-    viewport.addEventListener('resize', apply);
+    viewport?.addEventListener('resize', apply);
     // A text-size change rewrites the zoom and asks for a fresh measurement.
     window.addEventListener('resize', apply);
     window.addEventListener('orientationchange', apply);
     return () => {
-      viewport.removeEventListener('resize', apply);
+      viewport?.removeEventListener('resize', apply);
       window.removeEventListener('resize', apply);
       window.removeEventListener('orientationchange', apply);
     };
@@ -441,9 +463,10 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     // A visual viewport much shorter than the window is the on-screen keyboard:
     // the panel then drops the room it keeps for the tab bar, which the keyboard
     // covers anyway, so the list fills the space instead of stopping short.
+    const native = nativeViewSize();
     const update = () => setPaletteViewport({
-      top: viewport.offsetTop / nativePageZoom(),
-      height: viewport.height / nativePageZoom(),
+      top: native ? 0 : viewport.offsetTop / nativePageZoom(),
+      height: native ? native.height : viewport.height / nativePageZoom(),
       keyboard: window.innerHeight - viewport.height > 120,
     });
     update();
