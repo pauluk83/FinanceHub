@@ -17,7 +17,7 @@
 
 ## Any feature or behaviour change must update everything
 
-One command does the whole release, and it is the only supported way to ship:
+One command does the web and Windows release, and it is the only supported way to ship those. The iPhone app is a separate xtool build and must be rebuilt as part of every release; see “Every release has three targets” below.
 
 ```bash
 CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npm run release -- "Short description of the change"
@@ -57,6 +57,42 @@ Rules that follow from this:
   alias asset. CI builds on another machine, so its bytes are not compared with a local
   build.
 
+### Every release has three targets
+
+A release is not complete until all three are updated:
+
+- **Web:** the hosted bundle deployed to Cloudflare Pages (the release command does this).
+- **Windows app:** the installer built by the release command and attached by the tagged
+  `Release` workflow.
+- **iPhone app:** the xtool app rebuilt from the same hosted web build, packaged as
+  `release/ios/FinanceHub-<version>.ipa`, hashed, and installed when the phone is connected
+  and trusted.
+
+The release command builds web and Windows and copies the hosted build into the iPhone app.
+The app itself is a separate xtool build, but it is required. After the release command:
+
+```bash
+# in WSL:
+cd ios/FinanceHub && xtool dev build
+# in the Windows shell, from the repository root (these scripts invoke wsl.exe),
+# writes release/ios/FinanceHub-<version>.ipa and its SHA-256, and works with no
+# phone connected:
+npm run ios:package -- --skip-bundle --skip-build
+```
+
+Install it on the phone when connected and trusted:
+
+```bash
+npm run ios:install -- --skip-bundle --skip-build
+```
+
+If the phone is not connected or trusted, stop at the install and report the IPA path and
+hash; say the phone was not updated. Never claim the phone has the new build until the
+install succeeds. If you deployed the web outside `npm run release`, copy it first with
+`npm run bundle:ios -- --skip-build`. The iOS web bundle and the IPA are gitignored;
+`bundle:ios` stamps `Info.plist` from `package.json`, and `ios:package` refuses to package a
+stale app.
+
 ## Hosting constraints
 
 - The Windows installer is **not** hosted on the web host. It is a GitHub Release asset on
@@ -90,18 +126,22 @@ Rules that follow from this:
 The owner wants every completed release build published, not left only on this machine:
 
 1. Build with `npm run release -- "..."`; set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the deploy, or use `--no-deploy` when they are unavailable.
-2. Commit the release output.
-3. Push `main` and the matching `v<version>` tag, then wait for the `Release` workflow to attach the installer.
-4. Deploy the hosted bundle and verify the live page after every build: HTML/JS/CSS hashes, version and build id, and the installer link.
-5. If the Cloudflare token is unavailable, run `npm run deploy:web` from a machine where the owner has authenticated Wrangler (`npx wrangler login`), or use the Cloudflare dashboard's Pages **Create deployment** upload of `dist-web/`.
+2. Build the iPhone app from the same release: the release copied the hosted bundle into the app; run `xtool dev build` in WSL, then `npm run ios:package -- --skip-bundle --skip-build` from the Windows shell and, if the phone is connected and trusted, `npm run ios:install -- --skip-bundle --skip-build`.
+3. Run `npm run release:check`. It must pass before committing or tagging; it fails on a missing, mismatched or stale iPhone IPA.
+4. Commit the release output (exclude unrelated untracked files).
+5. Create `v<version>` after the commit, then push `main` and the tag with `npm run release:push`; it reruns `release:check` and refuses to push on failure. Wait for the `Release` workflow to attach the installer.
+6. Deploy the hosted bundle and verify the live page after every build: HTML/JS/CSS hashes, version and build id, and the installer link.
+7. If the Cloudflare token is unavailable, run `npm run deploy:web` from a machine where the owner has authenticated Wrangler (`npx wrangler login`), or use the Cloudflare dashboard's Pages **Create deployment** upload of `dist-web/`.
 
 ## Verification
 
 - `npm test` — the full suite, including changelog/version coherence.
 - `npx tsc -p app/tsconfig.json --noEmit` — typecheck.
-- `npm run release:check` — release coherence plus live parity against `https://financehub-uk.pages.dev/` (set `HOSTED_ORIGIN` when a custom domain is attached).
+- `npm run release:check` — release coherence, live parity against `https://financehub-uk.pages.dev/` (set `HOSTED_ORIGIN` when a custom domain is attached), and the current iPhone web bundle plus the IPA and its provenance sidecar.
+- For the iPhone, `npm run ios:package -- --skip-bundle --skip-build` writes `release/ios/FinanceHub-<version>.ipa` and `FinanceHub-<version>.ipa.json`; it verifies the built app's `CFBundleShortVersionString` and bundled `web/index.html` asset before packaging. Record the IPA's SHA-256. Install it on the phone when available; otherwise report the path/hash and that the phone was not updated.
 - After deploying, load `https://financehub-uk.pages.dev/` and the `#app-changelog` page
   and confirm the version and build id match the local build and the installer link opens
   the latest GitHub release.
-- After pushing a `v<version>` tag, wait for the `Release` workflow and verify all three
-  assets on the GitHub release; the app's download link must resolve to the new installer.
+- After pushing a `v<version>` tag, wait for the `Release` workflow and verify the published
+  installer, checksum and update assets on the GitHub release; the app's download link must
+  resolve to the new installer.

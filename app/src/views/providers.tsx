@@ -421,14 +421,22 @@ function PaymentPlanReview({ plan, currentPaymentPence, balancePence, latestLabe
   );
 }
 
-/**
- * The provider owns its due date. Editing the day here writes it to the provider
- * record and to every linked bill, where the Bills tab shows it read-only.
- */
-function ProviderDueDayCard({ ds, provider, title, update, notify }: Pick<ViewProps, 'ds' | 'update' | 'notify'> & { provider: string; title: string }) {
+/** The shared day lookup: the linked bill's own day wins over the provider's. */
+function providerDueDayState(ds: ViewProps['ds'], provider: string) {
   const sheetName = sheetNameForProviderKey(provider);
   const linked = ds.bills.filter((bill) => bill.providerKey === provider || (sheetName && bill.linkedSheet === sheetName));
   const current = Math.min(28, Math.max(1, linked[0]?.dueDay ?? providerBilling(ds.providers[provider] ?? {}).paymentDay));
+  return { linked, current };
+}
+
+/**
+ * The provider owns its due date. Editing the day here writes it to the provider
+ * record and to every linked bill, where the Bills tab shows it read-only. The
+ * compact form is the Rent summary tile; the section form serves the other
+ * provider pages.
+ */
+function DueDayEditor({ ds, provider, title, update, notify, compact = false, state }: Pick<ViewProps, 'ds' | 'update' | 'notify'> & { provider: string; title: string; compact?: boolean; state?: ReturnType<typeof providerDueDayState> }) {
+  const { linked, current } = state ?? providerDueDayState(ds, provider);
   const [draft, setDraft] = useState(String(current));
   useEffect(() => setDraft(String(current)), [current]);
   const commit = () => {
@@ -438,32 +446,52 @@ function ProviderDueDayCard({ ds, provider, title, update, notify }: Pick<ViewPr
     update((d) => applyProviderDueDay(d, provider, day));
     notify(`${title} is paid on day ${day}${linked.length ? ' — the linked bill follows' : ''}`);
   };
+  const input = (className: string) => (
+    <input
+      className={className}
+      type="number"
+      min={1}
+      max={28}
+      aria-label={`${title} due day`}
+      title="1–28"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+    />
+  );
+  if (compact) {
+    return (
+      <div className="due-day-metric">
+        <strong className="due-day-value">Day {input('input due-day-input')}</strong>
+        <small className="due-day-hint">{linked.length ? '1–28 · linked bill follows' : '1–28 · no linked bill yet'}</small>
+      </div>
+    );
+  }
+  return (
+    <div className="inline-form">
+      <Field label="Paid on day" hint="1–28, so every month has the day">
+        {input('input')}
+      </Field>
+      <span className="muted small">
+        {linked.length
+          ? `Linked bill${linked.length === 1 ? '' : 's'}: ${linked.map((bill) => bill.name).join(', ')}`
+          : 'No linked bill yet — the day is kept on the provider.'}
+      </span>
+    </div>
+  );
+}
+
+function ProviderDueDayCard({ ds, provider, title, update, notify }: Pick<ViewProps, 'ds' | 'update' | 'notify'> & { provider: string; title: string }) {
+  const state = providerDueDayState(ds, provider);
+  const { current } = state;
   return (
     <Section
       title="Due date"
       sub={`The day of the month ${title} is paid. Changing it here copies the same day to the linked bill on the Bills tab, where the amount and due day are read-only.`}
       actions={<Badge tone="blue">{`Day ${current}`}</Badge>}
     >
-      <div className="inline-form">
-        <Field label="Paid on day" hint="1–28, so every month has the day">
-          <input
-            className="input"
-            type="number"
-            min={1}
-            max={28}
-            aria-label={`${title} due day`}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); e.currentTarget.blur(); } }}
-          />
-        </Field>
-        <span className="muted small">
-          {linked.length
-            ? `Linked bill${linked.length === 1 ? '' : 's'}: ${linked.map((bill) => bill.name).join(', ')}`
-            : 'No linked bill yet — the day is kept on the provider.'}
-        </span>
-      </div>
+      <DueDayEditor ds={ds} provider={provider} title={title} update={update} notify={notify} state={state} />
     </Section>
   );
 }
@@ -858,10 +886,17 @@ function VaultLocked({ go, actions }: { go: (view: string) => void; actions?: Re
   );
 }
 
-function AccessDetails({ items, actions, logo }: { items: { label: string; value?: string; secret?: boolean }[]; actions?: ReactNode; logo?: { src: string; href: string; label: string } }) {
+function AccessDetails({ items, actions, logo, empty }: { items: { label: string; value?: string; secret?: boolean }[]; actions?: ReactNode; logo?: { src: string; href: string; label: string }; empty?: ReactNode }) {
   const visible = items.filter((item) => item.value !== undefined && item.value !== '');
   const [shown, setShown] = useState<Record<string, boolean>>({});
-  if (visible.length === 0 && !logo) return null;
+  if (visible.length === 0 && !logo) {
+    if (!empty) return null;
+    return (
+      <Section title="Account access" sub="Provider login details from the encrypted vault" actions={actions}>
+        {empty}
+      </Section>
+    );
+  }
   return (
     <Section title="Account access" sub="Provider login details from the encrypted vault" actions={actions}>
       <div className="metric-list" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
@@ -929,10 +964,10 @@ function providerAccessDetails(provider: string, secrets: VaultSecrets | undefin
   }
 }
 
-function rentAccountDetails(rent: any): [string, string | undefined][] {
+function rentAccountDetails(rent: any, dueDay: number): [string, string | undefined][] {
   return [
     ['Provider', rent.providerName],
-    ['Tenancy start', rent.tenancyStart ? dateUk(rent.tenancyStart) : '—'],
+    ['Due date', `Day ${dueDay}`],
     ['Rent breakdown', rent.rentBreakdown],
     ['Payment plan', rent.paymentPlan],
     ['Agreement', rent.agreement],
@@ -955,6 +990,8 @@ export function Rent({ ds, engine, year, go, update, notify, vaultSession }: Vie
       </Section>
     );
   }
+  const rentDueDayState = providerDueDayState(ds, 'rent');
+  const rentDueDay = rentDueDayState.current;
   const resolved = rowsForYear(rent, 'entries', year);
   const entries = resolved?.rows ?? [];
   const editableYear = year >= ds.settings.targetYear;
@@ -967,6 +1004,9 @@ export function Rent({ ds, engine, year, go, update, notify, vaultSession }: Vie
     });
   };
   const renderRentDetail = (label: string) => {
+    if (label === 'Due date') {
+      return <DueDayEditor ds={ds} provider="rent" title="Rent" update={update} notify={notify} compact state={rentDueDayState} />;
+    }
     if (label === 'Provider' && rent.providerUrl) {
       return (
         <a className="account-link provider-link" href={rent.providerUrl} target="_blank" rel="noreferrer" aria-label="Swindon Borough Council website">
@@ -1031,7 +1071,7 @@ export function Rent({ ds, engine, year, go, update, notify, vaultSession }: Vie
     <>
       <AccountDetails
         heading="Rent account"
-        details={rentAccountDetails(rent)}
+        details={rentAccountDetails(rent, rentDueDay)}
         renderDetail={renderRentDetail}
         actions={(
           <div className="page-actions">
@@ -1046,56 +1086,63 @@ export function Rent({ ds, engine, year, go, update, notify, vaultSession }: Vie
           <div className="card"><div className="card-title">Balance</div><div className="kpi-value pos">{gbp(ledger.balancePence)}</div><div className="card-sub">{ledger.balancePence >= 0 ? 'Credit' : 'Debt'}</div></div>
         </div>
       </AccountDetails>
-      <ProviderDueDayCard ds={ds} provider="rent" title="Rent" update={update} notify={notify} />
-      <Section title="Change the rent" sub="A dated change rewrites only the future rent rows; what has already passed stays as it is.">
-        <div className="inline-form">
-          <Field label="Monthly rent £" hint={`Current ${gbp(rent.monthlyRentPence ?? 0)}`}>
-            <input
-              className="input"
-              aria-label="Monthly rent"
-              inputMode="decimal"
-              value={rentChange.amount}
-              onChange={(e) => setRentChange({ ...rentChange, amount: e.target.value })}
-            />
-          </Field>
-          <Field label="Apply from" hint="Passed and free-week rows stay untouched">
-            <input
-              className="input"
-              aria-label="Rent change effective date"
-              type="date"
-              value={rentChange.from}
-              onChange={(e) => setRentChange({ ...rentChange, from: e.target.value })}
-            />
-          </Field>
-          <button className="btn primary" onClick={applyRentChange}>Update future rent</button>
-        </div>
-        <div className="muted small" style={{ padding: '0 16px 12px' }}>
-          Weekly charge {gbp(rentWeeklyDraft)} (monthly rent ÷ 4) · {rentTargets.length} future Rent Charge row{rentTargets.length === 1 ? '' : 's'} will update.
-        </div>
-        <div className="inline-form" style={{ borderTop: '1px solid var(--line)' }}>
-          <Field label="Monthly payment £" hint={`Current ${gbp(rent.monthlyPaymentPence ?? 0)}`}>
-            <input
-              className="input"
-              aria-label="Monthly payment"
-              inputMode="decimal"
-              value={rentChange.payment}
-              onChange={(e) => setRentChange({ ...rentChange, payment: e.target.value })}
-            />
-          </Field>
-          <button className="btn primary" onClick={applyRentPaymentChange}>Update future payment</button>
-        </div>
-        <div className="muted small" style={{ padding: '0 16px 16px' }}>
-          {rentPaymentRows.length} future payment row{rentPaymentRows.length === 1 ? '' : 's'} will update; the Rent bill follows from {rentChange.from ? dateUk(rentChange.from) : 'the chosen date'}.
-        </div>
-      </Section>
-      {vaultSession ? (
-        <AccessDetails
-          items={providerAccessDetails('rent', vaultSession.secrets)}
-          actions={rent.portalUrl ? <a className="btn primary" href={rent.portalUrl} target="_blank" rel="noreferrer">Login to your 'My Housing Tenancy'</a> : null}
-        />
-      ) : (
-        <VaultLocked go={go} actions={rent.portalUrl ? <a className="btn primary" href={rent.portalUrl} target="_blank" rel="noreferrer">Login to your 'My Housing Tenancy'</a> : null} />
-      )}
+      <div className="rent-pair">
+        <Section title="Change the rent" sub="A dated change rewrites only the future rent rows; what has already passed stays as it is.">
+          <div className="inline-form">
+            <Field label="Monthly rent £" hint={`Current ${gbp(rent.monthlyRentPence ?? 0)}`}>
+              <input
+                className="input"
+                aria-label="Monthly rent"
+                inputMode="decimal"
+                value={rentChange.amount}
+                onChange={(e) => setRentChange({ ...rentChange, amount: e.target.value })}
+              />
+            </Field>
+            <Field label="Apply from" hint="Passed and free-week rows stay untouched">
+              <input
+                className="input"
+                aria-label="Rent change effective date"
+                type="date"
+                value={rentChange.from}
+                onChange={(e) => setRentChange({ ...rentChange, from: e.target.value })}
+              />
+            </Field>
+            <button className="btn primary" onClick={applyRentChange}>Update future rent</button>
+          </div>
+          <div className="muted small" style={{ padding: '0 16px 12px' }}>
+            Weekly charge {gbp(rentWeeklyDraft)} (monthly rent ÷ 4) · {rentTargets.length} future Rent Charge row{rentTargets.length === 1 ? '' : 's'} will update.
+          </div>
+          <div className="inline-form" style={{ borderTop: '1px solid var(--line)' }}>
+            <Field label="Monthly payment £" hint={`Current ${gbp(rent.monthlyPaymentPence ?? 0)}`}>
+              <input
+                className="input"
+                aria-label="Monthly payment"
+                inputMode="decimal"
+                value={rentChange.payment}
+                onChange={(e) => setRentChange({ ...rentChange, payment: e.target.value })}
+              />
+            </Field>
+            <button className="btn primary" onClick={applyRentPaymentChange}>Update future payment</button>
+          </div>
+          <div className="muted small" style={{ padding: '0 16px 16px' }}>
+            {rentPaymentRows.length} future payment row{rentPaymentRows.length === 1 ? '' : 's'} will update; the Rent bill follows from {rentChange.from ? dateUk(rentChange.from) : 'the chosen date'}.
+          </div>
+        </Section>
+        {vaultSession ? (
+          <AccessDetails
+            items={providerAccessDetails('rent', vaultSession.secrets)}
+            actions={rent.portalUrl ? <a className="btn primary" href={rent.portalUrl} target="_blank" rel="noreferrer">Login to your 'My Housing Tenancy'</a> : null}
+            empty={(
+              <div style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                <div className="muted">No Rent login is stored yet. Add it in the credential vault.</div>
+                <button className="btn" onClick={() => go('settings')}>Add login details</button>
+              </div>
+            )}
+          />
+        ) : (
+          <VaultLocked go={go} actions={rent.portalUrl ? <a className="btn primary" href={rent.portalUrl} target="_blank" rel="noreferrer">Login to your 'My Housing Tenancy'</a> : null} />
+        )}
+      </div>
       {editableYear ? (
         <LedgerEditor ds={ds} provider="rent" title="Rent" cfg={RENT_CONFIG} year={year} update={update} notify={notify} />
       ) : resolved ? (

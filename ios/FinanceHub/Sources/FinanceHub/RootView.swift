@@ -23,7 +23,10 @@ struct RootView: View {
             if let webURL {
                 FinanceWebView(url: webURL, localToken: localToken, loadState: $loadState, lock: lock)
                     .id(attempt)
-                    .ignoresSafeArea(edges: .bottom)
+                    // Full-bleed, like a native app: the page paints the status
+                    // bar and home-indicator areas, and its CSS reserves the
+                    // matching safe-area insets.
+                    .ignoresSafeArea()
             } else {
                 LoadingView()
             }

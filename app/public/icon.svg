@@ -1,5 +1,54 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="FinanceHub">
-  <rect width="512" height="512" rx="112" fill="#0a101c"/>
-  <rect x="72" y="72" width="368" height="368" rx="80" fill="#34d399" opacity="0.14"/>
-  <text x="256" y="316" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="190" font-weight="700" fill="#34d399">FH</text>
+  <defs>
+    <radialGradient id="bg" cx="28%" cy="8%" r="100%">
+      <stop offset="0" stop-color="#12333a"/>
+      <stop offset=".46" stop-color="#081321"/>
+      <stop offset="1" stop-color="#03060c"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="46%" r="50%">
+      <stop offset="0" stop-color="#5eead4" stop-opacity=".72"/>
+      <stop offset=".55" stop-color="#38bdf8" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="94" y1="72" x2="430" y2="446" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e4fffb"/>
+      <stop offset=".3" stop-color="#5eead4"/>
+      <stop offset=".63" stop-color="#7dd3fc"/>
+      <stop offset="1" stop-color="#c4b5fd"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="126" y1="96" x2="390" y2="424" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff" stop-opacity=".34"/>
+      <stop offset=".44" stop-color="#5eead4" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity=".22"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="190" y1="148" x2="320" y2="364" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".52" stop-color="#dbfff8"/>
+      <stop offset="1" stop-color="#8ff2e0"/>
+    </linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="246" r="196" fill="url(#halo)" opacity=".75" filter="url(#glow)"/>
+  <circle cx="256" cy="256" r="170" fill="url(#glass)" stroke="url(#rim)" stroke-width="7"/>
+  <circle cx="256" cy="256" r="153" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="2"/>
+  <ellipse cx="204" cy="176" rx="70" ry="28" transform="rotate(-28 204 176)" fill="#ffffff" opacity=".2" filter="url(#soft)"/>
+  <g fill="none" stroke="#5eead4" stroke-opacity=".28" stroke-width="44" stroke-linecap="round" stroke-linejoin="round" filter="url(#soft)">
+    <path d="M308 188c0-38-46-50-76-30-30 20-22 58 6 82"/>
+    <path d="M238 240v104"/>
+    <path d="M194 286h92"/>
+    <path d="M194 344h112"/>
+  </g>
+  <g fill="none" stroke="url(#mark)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M308 188c0-38-46-50-76-30-30 20-22 58 6 82"/>
+    <path d="M238 240v104"/>
+    <path d="M194 286h92"/>
+    <path d="M194 344h112"/>
+  </g>
+  <circle cx="256" cy="256" r="170" fill="none" stroke="#ffffff" stroke-opacity=".24" stroke-width="2"/>
 </svg>

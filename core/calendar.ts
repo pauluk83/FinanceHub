@@ -121,9 +121,7 @@ export interface SafeToSpend {
   nextIncomeKind: string | null;
   horizonDate: string;
   horizonLabel: string;
-  cashRows: { name: string; balancePence: number }[];
   billRows: { name: string; dueDate: string; amountPence: number }[];
-  savingsRows: { name: string; dueDate: string; amountPence: number }[];
 }
 
 /**
@@ -190,9 +188,7 @@ export function safeToSpend(ds: Dataset, engine: Engine, today = ds.settings.asO
     nextIncomeKind: nextIncome?.kind ?? null,
     horizonDate,
     horizonLabel,
-    cashRows,
     billRows,
-    savingsRows,
   };
 }
 

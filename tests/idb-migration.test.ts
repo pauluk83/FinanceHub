@@ -10,6 +10,7 @@ test('only financehub keys missing from IndexedDB are migrated', () => {
     'financehub.state.v1.last-good.v1': '{"a":2}',
     'other.key': 'keep',
     'financehub.owner.v1': 'u1',
+    'financehub.theme.v1': 'glass',
   };
   const pending = entriesToMigrate(local, new Set(['financehub.state.v1']));
   assert.deepEqual(pending.map(([key]) => key).sort(), [
@@ -18,6 +19,9 @@ test('only financehub keys missing from IndexedDB are migrated', () => {
     'financehub.sync.outbox.v1:u1',
   ]);
   assert.equal(pending.some(([key]) => key === 'other.key'), false);
+  // The boot script reads this synchronously from localStorage before the
+  // IndexedDB cache hydrates, so it must not be moved out of reach.
+  assert.equal(pending.some(([key]) => key === 'financehub.theme.v1'), false);
 });
 
 test('a migrated document is not copied twice', () => {

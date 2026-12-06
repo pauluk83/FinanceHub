@@ -9,6 +9,8 @@
  *
  * The desktop app never uses this module: it has the DPAPI-backed store.
  */
+import { THEME_PREFERENCE_PREFIX } from './themeKeys.ts';
+
 const DB_NAME = 'financehub-cache';
 const DB_VERSION = 1;
 const STORE_NAME = 'documents';
@@ -23,7 +25,13 @@ export function entriesToMigrate(
   cached: ReadonlySet<string>,
 ): [string, string][] {
   return Object.entries(local)
-    .filter(([key, value]) => key.startsWith('financehub.') && typeof value === 'string' && !cached.has(key));
+    .filter(([key, value]) => key.startsWith('financehub.')
+      // The boot script reads the theme synchronously from localStorage before
+      // this cache hydrates. Moving it into IndexedDB would make the next boot
+      // miss it and paint the sign-in screen dark again.
+      && !key.startsWith(THEME_PREFERENCE_PREFIX)
+      && typeof value === 'string'
+      && !cached.has(key));
 }
 
 function open(): Promise<IDBDatabase | null> {

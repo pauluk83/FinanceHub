@@ -88,6 +88,11 @@ export default defineConfig(({ command, mode }) => {
       outDir: fileURLToPath(new URL(hosted ? '../dist-web' : '../dist', import.meta.url)),
       emptyOutDir: true,
       target: 'chrome120',
+      // The iPhone app is a WKWebView: Safari 17 needs the prefixed backdrop
+      // filter for Liquid Glass. esbuild keeps both declarations; the default
+      // minifier collapses them to the WebKit one, which Chrome ignores.
+      cssTarget: ['chrome120', 'safari17'],
+      cssMinify: 'esbuild',
       sourcemap: false,
     },
     ...(hosted

@@ -55,7 +55,7 @@ const pence = (text: string) => Math.round(Number(text.replace(/[^0-9.-]/g, ''))
 test('a Starling name rule sends a person’s payment to their account', async ({ page }) => {
   const balanceValue = page.locator('.card').filter({ hasText: 'Everyday Current balance' }).locator('.kpi-value');
   const balanceBefore = pence(await balanceValue.innerText());
-  await expect(page.getByRole('button', { name: 'Alex Morgan: £60.00 owed' })).toBeVisible();
+  await expect(page.locator('.people-owed-item[title="Alex Morgan"]')).toContainText('£60.00');
 
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByLabel('Comment for Alex Morgan — Loan')).toHaveValue('Alex Morgan — Loan');
@@ -94,7 +94,7 @@ test('a Starling name rule sends a person’s payment to their account', async (
   // sorting step), Alex owes more and the running Starling balance includes the
   // £123.45 exactly once.
   await page.getByRole('button', { name: /Dashboard/ }).click();
-  await expect(page.getByRole('button', { name: 'Alex Morgan: £183.45 owed' })).toBeVisible();
+  await expect(page.locator('.people-owed-item[title="Alex Morgan"]')).toContainText('£183.45');
   const balanceAfter = pence(await balanceValue.innerText());
   expect(balanceAfter).toBe(balanceBefore - 12_345);
 

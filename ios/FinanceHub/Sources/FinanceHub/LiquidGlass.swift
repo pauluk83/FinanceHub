@@ -11,24 +11,31 @@ struct LiquidGlassSurface: UIViewRepresentable {
     func makeUIView(context: Context) -> UIVisualEffectView {
         let view = UIVisualEffectView()
         view.isUserInteractionEnabled = false
-        view.clipsToBounds = true
-        view.layer.cornerCurve = .continuous
-        view.layer.cornerRadius = cornerRadius
         apply(to: view)
         return view
     }
 
     func updateUIView(_ view: UIVisualEffectView, context: Context) {
+        // Setting a fresh UIGlassEffect again on every SwiftUI update makes the
+        // glass re-materialise during unrelated state changes. The shape and
+        // tint only change when the view is rebuilt, so makeUIView owns them.
+        guard view.effect == nil else { return }
         apply(to: view)
     }
 
     private func apply(to view: UIVisualEffectView) {
-        view.layer.cornerRadius = cornerRadius
         if #available(iOS 26.0, *) {
+            // Liquid Glass shapes itself through cornerConfiguration. Clipping
+            // the layer instead would cut off its native specular edge, which
+            // is what made the material look like a flat frosted card.
+            view.cornerConfiguration = .corners(radius: .fixed(Double(cornerRadius)))
             let glass = UIGlassEffect(style: .regular)
             glass.tintColor = tint.map { UIColor($0) }
             view.effect = glass
         } else {
+            view.layer.cornerRadius = cornerRadius
+            view.layer.cornerCurve = .continuous
+            view.clipsToBounds = true
             // Adaptive, so the light theme's lock and loading screens are not
             // forced into a dark material on iOS 17.
             view.effect = UIBlurEffect(style: .systemUltraThinMaterial)
@@ -49,8 +56,14 @@ struct GlassCard<Content: View>: View {
             .background {
                 LiquidGlassSurface(cornerRadius: cornerRadius, tint: tint)
                     .overlay {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(.primary.opacity(0.14), lineWidth: 0.8)
+                        // iOS 26's glass draws its own bright rim. The manual
+                        // stroke is only for the older blurred fallback.
+                        if #available(iOS 26.0, *) {
+                            EmptyView()
+                        } else {
+                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                                .strokeBorder(.primary.opacity(0.14), lineWidth: 0.8)
+                        }
                     }
                     .shadow(color: .black.opacity(0.45), radius: 30, y: 18)
             }

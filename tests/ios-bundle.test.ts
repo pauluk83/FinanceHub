@@ -24,6 +24,14 @@ test('the copy script builds the hosted bundle rather than the desktop one', () 
   assert.doesNotMatch(script, /build:web:store/);
 });
 
+test('the copy script can reuse the released build without rebuilding it', () => {
+  // The release command copies dist-web with --skip-build so the phone carries
+  // the exact bundle the site serves, not a second build made minutes later.
+  assert.match(script, /const skipBuild = process\.argv\.includes\('--skip-build'\)/);
+  assert.match(script, /if \(!skipBuild\) \{/);
+  assert.match(script, /build or deploy the hosted bundle first/);
+});
+
 test('the shell reports the same version as the app it bundles', () => {
   // iOS Settings reads these keys, so they follow package.json rather than a
   // hand-set 1.0 that no longer matches the web build inside the app.

@@ -6,6 +6,9 @@
  * It is the same bundle the site serves, which is deliberate: sign-in, sync, the
  * vault and the AI section keep working, and a release only has to be copied in
  * with `npm run bundle:ios` before the app is rebuilt.
+ *
+ * `npm run bundle:ios -- --skip-build` copies the hosted build the release command
+ * just made, so the phone carries the exact build the site serves.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,6 +19,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SITE = join(ROOT, 'dist-web');
 // SwiftPM resource paths are relative to the target directory, not the package.
 const TARGET = join(ROOT, 'ios', 'FinanceHub', 'Sources', 'FinanceHub', 'Resources', 'web');
+const skipBuild = process.argv.includes('--skip-build');
 
 function fail(message) {
   console.error(`bundle:ios — ${message}`);
@@ -23,13 +27,19 @@ function fail(message) {
 }
 
 // One command string, so Windows and POSIX both run the project's own script.
-try {
-  execSync('npm run build:web:hosted', { cwd: ROOT, stdio: 'inherit' });
-} catch (error) {
-  fail(`the hosted web build failed (${error.message}); the app keeps its previous bundle`);
+if (!skipBuild) {
+  try {
+    execSync('npm run build:web:hosted', { cwd: ROOT, stdio: 'inherit' });
+  } catch (error) {
+    fail(`the hosted web build failed (${error.message}); the app keeps its previous bundle`);
+  }
 }
 
-if (!existsSync(join(SITE, 'index.html'))) fail('dist-web/index.html is missing after the build');
+if (!existsSync(join(SITE, 'index.html'))) {
+  fail(skipBuild
+    ? 'dist-web/index.html is missing; build or deploy the hosted bundle first'
+    : 'dist-web/index.html is missing after the build');
+}
 
 rmSync(TARGET, { recursive: true, force: true });
 mkdirSync(TARGET, { recursive: true });

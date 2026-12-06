@@ -195,6 +195,18 @@ export function prepareRelease(text, version, date = releaseDate()) {
   return addReleaseSection(text, version, date);
 }
 
+/** Why an IPA provenance sidecar does not describe this release, or null. */
+export function ipaProvenanceProblem(stamp, expected) {
+  if (!stamp || typeof stamp !== 'object') return 'iPhone IPA provenance is missing or unreadable — repackage it';
+  if (stamp.version !== expected.version) return `iPhone IPA provenance is for ${stamp.version}, not ${expected.version} — repackage it`;
+  if (!expected.webAsset || stamp.webAsset !== expected.webAsset) {
+    return `iPhone IPA contains ${stamp.webAsset || '(unknown)'}, not ${expected.webAsset || '(no hosted build)'} — run npm run ios:package -- --skip-bundle --skip-build`;
+  }
+  if (stamp.sha256 !== expected.sha256) return 'iPhone IPA hash does not match its provenance — repackage it';
+  if (stamp.bytes !== expected.bytes) return 'iPhone IPA size does not match its provenance — repackage it';
+  return null;
+}
+
 /** Keep the plain-Node fallback in app/src/version.ts in step with the package. */
 export function syncVersionConstant(version, root = ROOT) {
   const file = join(root, 'app', 'src', 'version.ts');
@@ -213,7 +225,7 @@ async function httpsRead(pathname) {
   return response.text();
 }
 
-async function localChecks({ requireUpdateAssets = false, allowTagMismatch = false } = {}) {
+async function localChecks({ requireUpdateAssets = false, allowTagMismatch = false, requireIpa = false } = {}) {
   let failures = 0;
   const pass = (message) => console.log(`PASS  ${message}`);
   const fail = (message) => {
@@ -269,13 +281,14 @@ async function localChecks({ requireUpdateAssets = false, allowTagMismatch = fal
 
   const indexPath = join(SITE, 'index.html');
   let html = '';
+  let hostedBundle = '';
   if (!existsSync(indexPath)) {
     fail('dist-web/index.html is missing — run npm run build:web:hosted');
   } else {
     html = readFileSync(indexPath, 'utf8');
-    const bundle = (html.match(/assets\/index-[A-Za-z0-9_-]+\.js/) || [''])[0];
-    if (!bundle || !existsSync(join(SITE, bundle))) fail('dist-web/index.html references a missing bundle');
-    else pass(`hosted bundle present (${bundle.split('/').pop()})`);
+    hostedBundle = (html.match(/assets\/index-[A-Za-z0-9_-]+\.js/) || [''])[0];
+    if (!hostedBundle || !existsSync(join(SITE, hostedBundle))) fail('dist-web/index.html references a missing bundle');
+    else pass(`hosted bundle present (${hostedBundle.split('/').pop()})`);
   }
 
   let installerSha = '';
@@ -309,6 +322,44 @@ async function localChecks({ requireUpdateAssets = false, allowTagMismatch = fal
   // The installer is published by the Release workflow on a `v<version>` tag.
   // Before the tag exists this is a warning, not a failure: building and deploying
   // the web bundle is a normal part of a release commit.
+  const iosIndex = join(ROOT, 'ios', 'FinanceHub', 'Sources', 'FinanceHub', 'Resources', 'web', 'index.html');
+  if (!existsSync(iosIndex)) {
+    const message = 'iPhone web bundle is missing — run npm run bundle:ios -- --skip-build';
+    if (requireIpa) fail(message); else console.log(`WARN  ${message}`);
+  } else if (hostedBundle && !readFileSync(iosIndex, 'utf8').includes(hostedBundle)) {
+    const message = 'iPhone web bundle does not match dist-web — run npm run bundle:ios -- --skip-build';
+    if (requireIpa) fail(message); else console.log(`WARN  ${message}`);
+  } else if (hostedBundle) {
+    pass('iPhone web bundle matches the hosted build');
+  }
+
+  const ipa = join(ROOT, 'release', 'ios', `FinanceHub-${pkg.version}.ipa`);
+  const ipaStamp = `${ipa}.json`;
+  // The release command runs before the iPhone is packaged, so it warns; the
+  // explicit release:check (and release:push) fails so a stale IPA cannot ship.
+  const reportIpa = (message) => {
+    if (requireIpa) fail(message); else console.log(`WARN  ${message}`);
+  };
+  if (!existsSync(ipa) || !existsSync(ipaStamp)) {
+    reportIpa(`iPhone IPA release/ios/FinanceHub-${pkg.version}.ipa is missing or has no provenance — run npm run ios:package -- --skip-bundle --skip-build`);
+  } else {
+    try {
+      const stamp = JSON.parse(readFileSync(ipaStamp, 'utf8'));
+      const bytes = readFileSync(ipa);
+      const sha = createHash('sha256').update(bytes).digest('hex');
+      const problem = ipaProvenanceProblem(stamp, {
+        version: pkg.version,
+        webAsset: hostedBundle,
+        sha256: sha,
+        bytes: bytes.length,
+      });
+      if (problem) reportIpa(problem);
+      else pass(`iPhone IPA matches ${stamp.webAsset} and its recorded SHA-256`);
+    } catch (error) {
+      reportIpa(`iPhone IPA provenance could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   const repo = repoSlug(pkg.repository);
   if (!installerSha) {
     // Nothing local to report; the GitHub release is still checked below so a
@@ -404,6 +455,8 @@ function buildAndDeploy(deploy) {
   run('npm run dist:win');
   console.log('building hosted web bundle…');
   run('npm run build:web:hosted');
+  console.log('copying the hosted build into the iPhone app…');
+  run('node scripts/ios-bundle.mjs --skip-build');
   if (deploy) {
     console.log('deploying to Cloudflare Pages…');
     run('node scripts/deploy-pages.mjs');
@@ -413,6 +466,8 @@ function buildAndDeploy(deploy) {
   console.log('generating release evidence (SBOM, claims, hashes)…');
   run('node scripts/release-evidence.mjs');
   console.log(`Windows installer: release/FinanceHub-Setup-${appVersion()}.exe`);
+  console.log(`iPhone web bundle updated; next: cd ios/FinanceHub && xtool dev build`);
+  console.log('Then package: npm run ios:package -- --skip-bundle --skip-build');
   console.log(`Publish it with: git tag v${appVersion()} && git push origin v${appVersion()} (GitHub Actions builds and attaches it)`);
 }
 
@@ -495,18 +550,18 @@ async function main(args) {
     && value !== '--version'
     && !(versionIndex >= 0 && index === versionIndex + 1));
   if (clean[0] === 'check') {
-    const failures = await localChecks({ requireUpdateAssets: true });
+    const failures = await localChecks({ requireUpdateAssets: true, requireIpa: true });
     process.exit(failures ? 1 : 0);
   }
   if (clean[0] === 'bump') {
     const version = bump(clean[1], clean.slice(2).join(' '), deploy);
     const failures = await localChecks();
-    console.log(failures ? `release ${version} built but coherence checks failed` : `release ${version} complete`);
+    console.log(failures ? `release ${version} built but coherence checks failed` : `release ${version} web/Windows build complete; finish the iPhone target`);
     process.exit(failures ? 1 : 0);
   }
   const version = release(clean.join(' '), deploy, { version: explicitVersion, allowTagMove });
   const failures = await localChecks({ allowTagMismatch: allowTagMove });
-  console.log(failures ? `release ${version} built but coherence checks failed` : `release ${version} complete`);
+  console.log(failures ? `release ${version} built but coherence checks failed` : `release ${version} web/Windows build complete; finish the iPhone target`);
   process.exit(failures ? 1 : 0);
 }
 

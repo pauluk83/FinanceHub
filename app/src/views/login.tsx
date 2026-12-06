@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   authClient,
   authConfigured,
@@ -13,6 +13,11 @@ import { BUNDLED_APP, HOSTED_WEB } from '../runtime';
 import { APP_VERSION } from '../version';
 import { APP_CHANGELOG } from '../appChangelog.generated';
 import { GITHUB_REPO_URL } from '../installer';
+import { THEMES, themeLabel } from '../themeOptions';
+import { readThemePreference, THEME_PREFERENCE_KEY, writeThemePreference } from '../themePreference';
+import { applyTheme } from '../themeDom';
+import { useSystemTheme } from '../useSystemTheme';
+import type { Theme } from '../types';
 
 type Mode = 'signIn' | 'signUp' | 'reset';
 
@@ -66,6 +71,51 @@ function GoogleIcon() {
   );
 }
 
+function AuthThemePicker() {
+  const [choice, setChoice] = useState<Theme>(() => {
+    const stored = readThemePreference();
+    if (stored) return stored;
+    const current = typeof document === 'undefined' ? null : document.documentElement.dataset.themeChoice;
+    return current && THEMES.some((entry) => entry.id === current) ? current as Theme : 'dark';
+  });
+  const systemTheme = useSystemTheme();
+
+  // Apply immediately so choosing a theme here updates the auth screen before
+  // the user signs in; the choice is stored only when they actually pick one.
+  useEffect(() => {
+    applyTheme(choice, systemTheme);
+  }, [choice, systemTheme]);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== THEME_PREFERENCE_KEY && event.key !== null) return;
+      setChoice(readThemePreference() ?? 'dark');
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  return (
+    <label className="auth-theme">
+      <span>Theme</span>
+      <select
+        aria-label="Theme"
+        value={choice}
+        onChange={(event) => {
+          const next = event.target.value as Theme;
+          if (!THEMES.some((entry) => entry.id === next)) return;
+          writeThemePreference(next);
+          setChoice(next);
+        }}
+      >
+        {THEMES.map((entry) => (
+          <option key={entry.id} value={entry.id}>{themeLabel(entry.id)}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function AuthFrame({
   kicker,
   title,
@@ -111,6 +161,7 @@ export function AuthFrame({
             <p>{subtitle}</p>
             <p className="auth-owner">Designed, built and owned by <strong>Zane Stanton</strong></p>
           </div>
+          <AuthThemePicker />
           {children}
           <div className="auth-legal">
             <span>© 2026 Zane Stanton · FinanceHub™</span>

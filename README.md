@@ -91,19 +91,26 @@ and the desktop app read the same core, and both report the version from `packag
 
 ## Releasing
 
-A release is one command, then one tag:
+A release updates web, Windows and the iPhone, then one tag:
 
 ```bash
 CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npm run release -- "Short description of the change"
-git add -A && git commit -m "…"
+# in WSL:
+cd ios/FinanceHub && xtool dev build
+# back in the Windows shell, from the repository root:
+npm run ios:package -- --skip-bundle --skip-build
+npm run ios:install -- --skip-bundle --skip-build   # if the phone is connected and trusted
+npm run release:check   # fails on a missing, mismatched or stale iPhone IPA
+git add -A -- ':!wack' && git commit -m "…"
 git tag v2026.11.9
-git push origin main v2026.11.9
+npm run release:push    # reruns release:check, then pushes main and the tag
 ```
 
 `npm run release` takes its version from the release date (`YYYY.M.D`), appends the note
 to `CHANGELOG.md`, regenerates the in-app changelog, rebuilds the Windows installer and
-the hosted bundle, deploys the website and checks live parity. Later releases on the same
-day append to the same section. Use `--no-deploy` when the Cloudflare credentials are unavailable.
+the hosted bundle, copies the hosted build into the iPhone app, deploys the website and
+checks live parity. Later releases on the same day append to the same section. Use
+`--no-deploy` when the Cloudflare credentials are unavailable.
 
 Pushing a `v*` tag runs [`.github/workflows/release.yml`](./.github/workflows/release.yml),
 which builds the installer on `windows-latest` and attaches two assets to the GitHub
@@ -113,8 +120,12 @@ Release:
 - `SHA256SUMS.txt` — SHA-256 checksum of the installer
 
 The hosted website no longer carries installer parts. `npm run release:check` verifies the
-version, changelog, generated changelog and hosted bundle; when a GitHub release exists it
-also compares its installer checksum with the local build.
+version, changelog, generated changelog, hosted bundle, and the iPhone bundle plus the IPA
+and its provenance sidecar; when a GitHub release exists it also compares its installer
+checksum with the local build. Build and package the iPhone app before running it, or the
+check fails on the missing IPA. The IPA sidecar records the version, web asset, size and
+SHA-256 so a same-version package for an older web build cannot pass. `npm run release:push`
+runs the same check and refuses to push if it fails.
 
 The Microsoft Store package is a separate AppX build, not part of `npm run release`. It uses
 the blank seed, disables the GitHub updater and takes a four-part package version. See

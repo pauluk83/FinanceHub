@@ -22,6 +22,29 @@ test('the bottom tab bar keeps one size so taps land on the icon under the finge
   assert.doesNotMatch(phone, /\.mobile-tab \{ font-size: clamp\(/);
 });
 
+test('the phone shell paints under the status bar but keeps the title clear', () => {
+  assert.match(phone, /padding: calc\(clamp\(8px, 2\.6vw, 14px\) \+ env\(safe-area-inset-top\)\)/);
+});
+
+test('every full-bleed screen keeps its content inside the iOS safe areas', () => {
+  assert.match(css, /\.auth-shell \{[\s\S]*?padding-top: env\(safe-area-inset-top\)/, 'the signed-out card clears the status bar');
+  assert.match(css, /\.auth-loading \{[^}]*env\(safe-area-inset-top\)/, 'the auth loading screen clears the status bar');
+  assert.match(css, /\.portal-top \{[\s\S]*?padding-top: calc\([^;]*env\(safe-area-inset-top\)/, 'the people portal header clears the status bar');
+  assert.match(css, /\.legal-head \{[\s\S]*?padding-top: calc\([^;]*env\(safe-area-inset-top\)/, 'the legal header clears the status bar');
+  assert.match(css, /\.lock-screen \{[\s\S]*?env\(safe-area-inset-top\)/, 'the device lock screen clears the status bar');
+  assert.match(css, /\.mobile-tabs \{[\s\S]*?left: 0;[\s\S]*?padding-left: env\(safe-area-inset-left\)/, 'the tab bar respects landscape side insets');
+  assert.match(css, /:root\[data-theme='glass'\] \.mobile-tabs \{[\s\S]*?left: calc\(10px \+ env\(safe-area-inset-left\)\)/, 'the floating capsule stays inside the landscape inset');
+  assert.match(css, /\.content \{[\s\S]*?padding-left: calc\([^;]*env\(safe-area-inset-left\)/, 'the scrolling content clears the landscape sensor housing');
+  assert.match(css, /@media \(min-width: 721px\) \{[\s\S]*?\.sidebar \{[\s\S]*?padding-left: env\(safe-area-inset-left\)/, 'the landscape rail clears the sensor housing');
+  assert.match(css, /@media \(min-width: 721px\) \{[\s\S]*?\.topbar \{[\s\S]*?env\(safe-area-inset-top\)/, 'the landscape topbar clears the status bar');
+  assert.match(css, /@media \(min-width: 721px\) \{[\s\S]*?\.content \{[\s\S]*?env\(safe-area-inset-right\)/, 'the landscape content clears the right safe area');
+});
+
+test('the Rent page pairs its action cards at half width', () => {
+  assert.match(css, /\.rent-pair \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 460px\), 1fr\)\); gap: 16px; align-items: start; \}/);
+  assert.match(css, /\.due-day-input \{ width: 64px; min-height: 34px/);
+});
+
 test('a row wider than the phone pans sideways instead of clipping', () => {
   assert.match(phone, /\.content \{ overflow-x: auto/);
   assert.match(phone, /-webkit-overflow-scrolling: touch/);

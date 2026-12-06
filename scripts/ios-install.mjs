@@ -5,6 +5,8 @@
  *   npm run ios:install                 bundle, build, attach, pair, install, launch, screenshot
  *   npm run ios:install -- --skip-bundle
  *   npm run ios:install -- --no-launch --no-shot
+ *   npm run ios:package -- --skip-bundle --skip-build
+ *                                       package release/ios/FinanceHub-<version>.ipa only
  *
  * USB is handled here: if WSL cannot see the phone, this runs
  * scripts/ios-usb-attach.ps1 elevated, which finds the Apple device's bus id,
@@ -21,7 +23,8 @@
  * (FINANCEHUB_STALL, default 20s) rather than sitting on a long timeout.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, unlinkSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -35,10 +38,14 @@ const INSTALL_CAP_SECONDS = Number(process.env.FINANCEHUB_INSTALL_TIMEOUT ?? 90)
 const flags = new Set(process.argv.slice(2));
 const skipBundle = flags.has('--skip-bundle');
 const skipBuild = flags.has('--skip-build');
+const packageOnly = flags.has('--package-only');
 const launch = !flags.has('--no-launch');
 const shot = !flags.has('--no-shot');
 
 const root = process.cwd();
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const appPath = join(root, 'ios', 'FinanceHub', 'xtool', 'FinanceHub.app');
+const IPA_NAME = `FinanceHub-${pkg.version}.ipa`;
 
 /** `D:\finance` → `/mnt/d/finance`, so WSL sees the same checkout. */
 function wslPath(winPath) {
@@ -280,7 +287,61 @@ function isInstalled() {
   return wsl('ideviceinstaller -l 2>&1', 12).includes(BUNDLE_ID);
 }
 
+/** The first web/index.html inside the built app, if xtool has packed one. */
+function findBundledWebIndex(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const child = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'web' && existsSync(join(child, 'index.html'))) return join(child, 'index.html');
+      const found = findBundledWebIndex(child);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * Package the built app as release/ios/FinanceHub-<version>.ipa, verifying first
+ * that it carries the version and web asset from the release. A stale app must
+ * fail here rather than be published as the current build.
+ */
 function makeIpa() {
+  const ipaPath = join(root, 'release', 'ios', IPA_NAME);
+  const stampPath = `${ipaPath}.json`;
+  // Never let a previous package for this version stand in for the current build.
+  for (const file of [ipaPath, stampPath]) {
+    try { if (existsSync(file)) unlinkSync(file); } catch { /* the copy below will fail if it cannot be replaced */ }
+  }
+
+  const plistPath = join(appPath, 'Info.plist');
+  if (!existsSync(appPath) || !existsSync(plistPath)) {
+    console.error(`The built app is missing at ${appPath}; run xtool dev build in WSL first.`);
+    return false;
+  }
+  const appVersion = readFileSync(plistPath, 'utf8')
+    .match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]*)<\/string>/)?.[1] ?? '';
+  if (appVersion !== pkg.version) {
+    console.error(`The built app is ${appVersion || 'unversioned'}, not ${pkg.version}; rebuild it with xtool dev build.`);
+    return false;
+  }
+  const webIndex = findBundledWebIndex(appPath);
+  if (!webIndex) {
+    console.error('The built app has no web/index.html; rebuild it with xtool dev build.');
+    return false;
+  }
+  const hostedIndex = join(root, 'dist-web', 'index.html');
+  if (!existsSync(hostedIndex)) {
+    console.error('dist-web/index.html is missing; run npm run bundle:ios first.');
+    return false;
+  }
+  const hostedHtml = readFileSync(hostedIndex, 'utf8');
+  const hostedAsset = (hostedHtml.match(/assets\/index-[A-Za-z0-9_-]+\.js/) || [''])[0];
+  if (!hostedAsset || !readFileSync(webIndex, 'utf8').includes(hostedAsset)) {
+    console.error(`The built app does not contain ${hostedAsset || 'the hosted web asset'}; run bundle:ios and rebuild it.`);
+    return false;
+  }
+
+  const releaseDir = wslPath(join(root, 'release', 'ios'));
   const script = [
     `cd ${appDir}/xtool`,
     'rm -rf /tmp/financehub-ipa /tmp/FinanceHub.ipa',
@@ -288,8 +349,29 @@ function makeIpa() {
     'cp -a FinanceHub.app /tmp/financehub-ipa/Payload/',
     'cd /tmp/financehub-ipa',
     'zip -qry /tmp/FinanceHub.ipa Payload',
+    `mkdir -p ${releaseDir}`,
+    `cp /tmp/FinanceHub.ipa ${releaseDir}/${IPA_NAME}`,
   ].join(' && ');
-  return (spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' }).status ?? 1) === 0;
+  const result = spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' });
+  if ((result.status ?? 1) !== 0) {
+    console.error(`Could not package the IPA: ${(result.stderr ?? '').trim() || 'zip failed'}`);
+    return false;
+  }
+
+  const bytes = readFileSync(ipaPath);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const stamp = {
+    version: pkg.version,
+    webAsset: hostedAsset,
+    sha256,
+    bytes: bytes.length,
+    packagedAt: new Date().toISOString(),
+  };
+  writeFileSync(stampPath, `${JSON.stringify(stamp, null, 2)}\n`);
+  console.log(`\nIPA: ${ipaPath}`);
+  console.log(`SHA-256: ${sha256}`);
+  console.log(`Provenance: ${stampPath}`);
+  return true;
 }
 
 /**
@@ -381,6 +463,13 @@ async function main() {
       { stdio: 'inherit' },
     );
     if ((build.status ?? 1) !== 0) process.exit(build.status ?? 1);
+  }
+
+  if (packageOnly) {
+    step('packaging the iPhone app');
+    if (!makeIpa()) process.exit(1);
+    console.log('\nPackaged without installing (--package-only).');
+    return;
   }
 
   if (!connectPhone()) process.exit(1);

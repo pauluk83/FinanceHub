@@ -3,8 +3,6 @@ import type { ViewProps } from '../types';
 import { Badge, Section } from '../components';
 import { dateUk, download, gbp, MONTHS, MONTH_LONG, todayIso } from '../format';
 import { calendarIcs, monthCalendar, safeToSpend } from '../../../core/calendar';
-import type { Explanation } from '../../../core/explain';
-import { ExplainButton, ExplainDialog } from '../explain';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -19,7 +17,6 @@ export function CalendarView({ ds, engine, year, month, setMonth, notify }: View
   const days = useMemo(() => monthCalendar(ds, engine, year, month, today), [ds, engine, year, month, today]);
   const safe = useMemo(() => safeToSpend(ds, engine, today), [ds, engine, today]);
   const [selected, setSelected] = useState<string>('');
-  const [explanation, setExplanation] = useState<Explanation | null>(null);
 
   useEffect(() => {
     setSelected('');
@@ -30,20 +27,6 @@ export function CalendarView({ ds, engine, year, month, setMonth, notify }: View
   const monthIn = days.reduce((sum, day) => sum + day.income.reduce((total, entry) => total + entry.amountPence, 0), 0);
   const lead = leadingBlanks(year, month);
   const cells: (typeof days[number] | null)[] = [...Array.from({ length: lead }, () => null), ...days];
-
-  const safeExplanation: Explanation = {
-    key: 'safe-to-spend',
-    title: 'Safe to spend',
-    subtitle: `Cleared cash minus bills before ${safe.horizonLabel}`,
-    totalPence: safe.availablePence,
-    source: 'live',
-    rows: [
-      { label: 'Cleared cash', detail: safe.cashRows.map((row) => row.name).join(', ') || 'No open accounts', amountPence: safe.cashPence },
-      { label: `Bills before ${safe.nextIncomeDate || safe.horizonDate}`, detail: `${safe.billRows.length} payment${safe.billRows.length === 1 ? '' : 's'}`, amountPence: -safe.billsPence },
-      { label: 'Savings contributions', detail: `${safe.savingsRows.length} contribution${safe.savingsRows.length === 1 ? '' : 's'}`, amountPence: -safe.savingsPence },
-    ],
-    note: 'Card balances are not subtracted again: the bills and contributions above are the only deductions.',
-  };
 
   const exportIcs = () => {
     download('financehub-calendar.ics', calendarIcs(ds, engine, { from: today }), 'text/calendar');
@@ -67,7 +50,6 @@ export function CalendarView({ ds, engine, year, month, setMonth, notify }: View
             {safe.availablePence < 0 ? 'Short before income' : `Until ${safe.horizonLabel}`}
           </Badge>
           <div className="muted">Next income {safe.nextIncomeDate ? dateUk(safe.nextIncomeDate) : 'not scheduled'}</div>
-          <ExplainButton onClick={() => setExplanation(safeExplanation)} label="Explain figure" />
           <button className="btn" type="button" onClick={exportIcs}>Export .ics</button>
         </div>
       </section>
@@ -177,8 +159,6 @@ export function CalendarView({ ds, engine, year, month, setMonth, notify }: View
           )}
         </Section>
       )}
-
-      <ExplainDialog explanation={explanation} onClose={() => setExplanation(null)} />
     </>
   );
 }

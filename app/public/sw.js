@@ -5,8 +5,11 @@
  * responses are never stored, so a signed-out device cannot read a synced
  * budget from the cache.
  */
-const CACHE = 'financehub-shell-v2';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/financehub-logo.png'];
+const CACHE = 'financehub-shell-v5';
+const SHELL = ['/', '/index.html', '/theme-boot.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/favicon-32.png', '/notification-badge.png', '/financehub-logo.png'];
+// A new deploy must reach the very first paint. The boot file is unhashed, so
+// serve it network-first instead of letting an old cached copy set the theme.
+const NETWORK_FIRST = new Set(['/theme-boot.js']);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -47,8 +50,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, {
     body: typeof payload.body === 'string' ? payload.body : '',
     tag: typeof payload.tag === 'string' ? payload.tag : 'financehub',
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/icon-192.png',
+    badge: '/notification-badge.png',
     data: { url },
   }));
 });
@@ -74,19 +77,21 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (!isCacheableAsset(url)) return;
 
-  if (request.mode === 'navigate') {
+  if (request.mode === 'navigate' || NETWORK_FIRST.has(url.pathname)) {
     // Network-first so a new deployment is picked up immediately; the cached
-    // shell is the offline fallback only.
+    // shell is the offline fallback only. The same applies to the unhashed
+    // boot script, whose stale copy would otherwise theme the first paint.
+    const cacheKey = request.mode === 'navigate' ? '/index.html' : request;
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put('/index.html', copy)).catch(() => {});
+            caches.open(CACHE).then((cache) => cache.put(cacheKey, copy)).catch(() => {});
           }
           return response;
         })
-        .catch(() => caches.match('/index.html').then((hit) => hit || Response.error())),
+        .catch(() => caches.match(cacheKey).then((hit) => hit || Response.error())),
     );
     return;
   }

@@ -581,6 +581,25 @@ test('every provider page carries the due date card that writes the linked bill'
 
   const rent = render(Rent, viewProps);
   assert.match(rent, /aria-label="Rent due day"/, 'the Rent page carries the same card');
+  assert.doesNotMatch(rent, /Tenancy start/, 'the Rent summary no longer shows Tenancy start');
+  assert.equal((rent.match(/Due date/g) ?? []).length, 1, 'the due date is one summary tile, not a second section');
+  assert.match(rent, /due-day-input/, 'the due date tile keeps the day editable');
+  assert.match(rent, /<span>Due date<\/span><div class="due-day-metric">[\s\S]*?aria-label="Rent due day"/, 'the editable day lives inside the summary tile');
+  const metricList = rent.indexOf('class="metric-list');
+  const dueDate = rent.indexOf('<span>Due date</span>');
+  const pair = rent.indexOf('class="rent-pair"');
+  assert.ok(metricList !== -1 && dueDate > metricList && pair > dueDate, 'Due date is in the top summary and the pair follows it');
+  assert.match(rent, /class="rent-pair"/, 'Change the rent and Account access share a half-width row');
+  const rentPair = rent.slice(pair);
+  assert.match(rentPair, /Change the rent/);
+  assert.match(rentPair, /Account access/);
+
+  // An unlocked but empty vault must not leave the second half of the pair blank.
+  const emptyVault = render(Rent, { ...viewProps, vaultSession: { secrets: {} } });
+  const emptyPair = emptyVault.slice(emptyVault.indexOf('class="rent-pair"'));
+  assert.match(emptyPair, /Change the rent/);
+  assert.match(emptyPair, /Account access/);
+  assert.match(emptyPair, /No Rent login is stored yet/);
 });
 
 test('settings keeps only its own controls, not record or sign-in editors', async () => {
@@ -773,6 +792,7 @@ test('the email verification page blocks sync and offers resend and local use', 
   assert.match(html, /Resend confirmation email/);
   assert.match(html, /Sign out and use this device only/);
   assert.match(html, /Cloud sync stays off/);
+  assert.match(html, /aria-label="Theme"/, 'auth screens can choose the appearance before signing in');
 });
 
 test('the hosted build opens the real budget for a signed-in user', async () => {
@@ -812,6 +832,7 @@ test('a hosted sign-out clears the cached budget only once it is synced', async 
     'financehub.state.v1:abc.last-good.v1',
     'financehub.sync.outbox.v1:abc',
     'financehub.applock.v1',
+    'financehub.theme.v1',
     'sb-project-auth-token',
   ];
 

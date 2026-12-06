@@ -127,7 +127,6 @@ export const USER_GUIDE: GuideEntry[] = [
     ],
     notes: [
       'Valuations are manual. FinanceHub does not fetch live prices, holdings or performance.',
-      'Every figure has an Explain button listing the components and arithmetic behind it.',
     ],
   },
   {
@@ -138,7 +137,6 @@ export const USER_GUIDE: GuideEntry[] = [
     steps: [
       'Use the month selector to move the grid. Days with bills, income, debt, savings or holidays carry a marker; select a day for its detail.',
       'Read safe to spend as cleared cash across active current accounts, minus bills due before the next scheduled income, minus savings contributions in that window. With no income scheduled, the window runs to month end.',
-      'Choose Explain figure to see the exact cash, bill and savings rows behind the total.',
       'Choose Export .ics to import the next 12 months into Google or Apple Calendar. Stable UIDs mean re-importing updates events instead of duplicating them.',
     ],
     notes: [

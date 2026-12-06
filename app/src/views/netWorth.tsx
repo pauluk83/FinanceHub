@@ -3,9 +3,6 @@ import type { ViewProps } from '../types';
 import { Badge, Empty, Field, Section, Table } from '../components';
 import { gbp, parseMoney, pct } from '../format';
 import { ASSET_KINDS, netWorth, netWorthTrend, ownedValuePence, type Asset, type AssetKind, type NetWorthPoint } from '../../../core/assets';
-import { explainNetWorth } from '../../../core/explain';
-import type { Explanation } from '../../../core/explain';
-import { ExplainButton, ExplainDialog } from '../explain';
 import { newId } from '../store';
 
 const KIND_LABEL = Object.fromEntries(ASSET_KINDS.map((kind) => [kind.id, kind.label])) as Record<AssetKind, string>;
@@ -44,7 +41,6 @@ function TrendChart({ points }: { points: NetWorthPoint[] }) {
 }
 
 export function NetWorth({ ds, engine, update, notify }: ViewProps) {
-  const [explanation, setExplanation] = useState<Explanation | null>(null);
   const [draft, setDraft] = useState({ name: '', kind: 'property' as AssetKind, value: '', ownership: '100', notes: '' });
   const asOf = ds.settings.asOfDate;
   const worth = useMemo(() => netWorth(ds, engine, asOf), [ds, engine, asOf]);
@@ -108,7 +104,6 @@ export function NetWorth({ ds, engine, update, notify }: ViewProps) {
         <div className="hero-side">
           <Badge tone="blue">As of {asOf}</Badge>
           <div className="muted">Assets cover <strong>{liabilities === 0 ? '—' : pct(assetsTotal / liabilities, 0)}</strong> of liabilities</div>
-          <ExplainButton onClick={() => setExplanation(explainNetWorth(ds, engine, asOf))} label="Explain net worth" />
         </div>
       </section>
 
@@ -277,8 +272,6 @@ export function NetWorth({ ds, engine, update, notify }: ViewProps) {
           backfilled, so the trend never claims an asset value that was not recorded.
         </p>
       </Section>
-
-      <ExplainDialog explanation={explanation} onClose={() => setExplanation(null)} />
     </>
   );
 }

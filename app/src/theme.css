@@ -32,11 +32,11 @@
   color-scheme: dark;
   --bg: #04070d;
   --bg-2: #070c16;
-  --panel: rgba(255, 255, 255, 0.065);
-  --panel-2: rgba(255, 255, 255, 0.10);
-  --panel-3: rgba(255, 255, 255, 0.145);
-  --line: rgba(255, 255, 255, 0.15);
-  --line-strong: rgba(255, 255, 255, 0.28);
+  --panel: rgba(255, 255, 255, 0.075);
+  --panel-2: rgba(255, 255, 255, 0.115);
+  --panel-3: rgba(255, 255, 255, 0.165);
+  --line: rgba(255, 255, 255, 0.14);
+  --line-strong: rgba(255, 255, 255, 0.26);
   --text: #f5f8ff;
   --muted: #c2cee2;
   --faint: #9aaac4;
@@ -51,8 +51,8 @@
   --violet: #c4b5fd;
   --violet-soft: rgba(196, 181, 253, 0.18);
   --shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
-  --radius: 22px;
-  --radius-sm: 14px;
+  --radius: 26px;
+  --radius-sm: 17px;
 }
 
 /* High-contrast: a black background with white, yellow and green only. */
@@ -117,11 +117,11 @@
    behind them, backdrop blur would have nothing to blur. */
 :root[data-theme='glass'] body {
   background:
-    radial-gradient(1100px 720px at 8% -10%, rgba(94, 234, 212, 0.26), transparent 60%),
-    radial-gradient(900px 680px at 96% 4%, rgba(125, 211, 252, 0.22), transparent 62%),
-    radial-gradient(900px 760px at 52% 108%, rgba(196, 181, 253, 0.22), transparent 64%),
-    radial-gradient(640px 520px at 72% 42%, rgba(56, 189, 248, 0.10), transparent 70%),
-    linear-gradient(158deg, #03060b 0%, #070d19 48%, #04060c 100%);
+    radial-gradient(1200px 780px at 6% -12%, rgba(94, 234, 212, 0.34), transparent 58%),
+    radial-gradient(1000px 720px at 98% -4%, rgba(125, 211, 252, 0.28), transparent 60%),
+    radial-gradient(1000px 820px at 48% 112%, rgba(167, 139, 250, 0.26), transparent 64%),
+    radial-gradient(720px 560px at 74% 44%, rgba(56, 189, 248, 0.12), transparent 70%),
+    linear-gradient(160deg, #04070d 0%, #071019 48%, #05070d 100%);
   background-attachment: fixed;
 }
 
@@ -146,30 +146,94 @@
 :root[data-theme='glass'] .auth-social,
 :root[data-theme='glass'] .auth-local,
 :root[data-theme='glass'] .auth-people,
+:root[data-theme='glass'] .auth-theme,
+:root[data-theme='glass'] .lock-card,
+:root[data-theme='glass'] .tour-card,
+:root[data-theme='glass'] .update-card,
+:root[data-theme='glass'] .guide-intro,
+:root[data-theme='glass'] .guide-toc,
+:root[data-theme='glass'] .guide-entry,
+:root[data-theme='glass'] .nav-tooltip,
+:root[data-theme='glass'] .skip-link,
+:root[data-theme='glass'] .update-stats > div,
+:root[data-theme='glass'] .update-notes,
 :root[data-theme='glass'] .workspace-choice-card,
 :root[data-theme='glass'] .month-btn,
 :root[data-theme='glass'] .toast {
-  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.035) 42%, rgba(255, 255, 255, 0.075) 100%);
-  backdrop-filter: blur(30px) saturate(185%);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.055) 40%, rgba(255, 255, 255, 0.12) 100%);
+  /* Cards are many and static; 32px keeps the frost without making the phone
+     composite a 44px blur for every visible tile on every scroll frame. */
+  backdrop-filter: blur(32px) saturate(190%) brightness(1.05);
+  -webkit-backdrop-filter: blur(32px) saturate(190%) brightness(1.05);
   border-color: var(--line);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.30),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
-    var(--shadow);
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 26px 60px rgba(0, 0, 0, 0.52);
 }
 
 :root[data-theme='glass'] .sidebar {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.015));
   border-right: 1px solid var(--line);
-  backdrop-filter: blur(32px) saturate(160%);
+  backdrop-filter: blur(44px) saturate(170%);
+  -webkit-backdrop-filter: blur(44px) saturate(170%);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05);
 }
 
+/* The sign-in, legal and people screens render before a budget is loaded, but
+   they are part of the same app: let the glass night sky through instead of
+   covering it with the opaque --bg used by the older themes. */
+:root[data-theme='glass'] .auth-shell,
+:root[data-theme='glass'] .legal-shell,
+:root[data-theme='glass'] .portal-page,
+:root[data-theme='glass'] .lock-screen,
+:root[data-theme='glass'] .auth-loading {
+  background: transparent;
+}
+
+:root[data-theme='glass'] .auth-art {
+  background:
+    radial-gradient(900px 520px at 12% 2%, rgba(94, 234, 212, 0.16), transparent 62%),
+    radial-gradient(700px 500px at 92% 88%, rgba(125, 211, 252, 0.14), transparent 65%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.035) 48%, rgba(255, 255, 255, 0.075) 100%);
+  border-color: var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  backdrop-filter: blur(44px) saturate(180%);
+  -webkit-backdrop-filter: blur(44px) saturate(180%);
+}
+
+:root[data-theme='glass'] .auth-points span {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+
+:root[data-theme='glass'] .auth-theme select {
+  background: rgba(4, 9, 18, 0.48);
+  border-color: var(--line-strong);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme='glass'] .legal-head,
+:root[data-theme='glass'] .portal-top {
+  background: linear-gradient(180deg, rgba(10, 16, 28, 0.58), rgba(6, 10, 19, 0.40));
+  border-color: var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(44px) saturate(180%);
+  -webkit-backdrop-filter: blur(44px) saturate(180%);
+}
+
+:root[data-theme='glass'] .auth-card {
+  border-radius: 24px;
+}
+
 :root[data-theme='glass'] .topbar {
-  background: linear-gradient(180deg, rgba(10, 16, 28, 0.72), rgba(6, 10, 19, 0.55));
-  border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(30px) saturate(170%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  background: linear-gradient(180deg, rgba(10, 16, 28, 0.58), rgba(6, 10, 19, 0.40));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(44px) saturate(180%);
+  -webkit-backdrop-filter: blur(44px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 /* Inputs sit darker than the glass so typed figures stay crisp. */
@@ -181,33 +245,36 @@
 :root[data-theme='glass'] .field input,
 :root[data-theme='glass'] .field select,
 :root[data-theme='glass'] .kbd {
-  background: rgba(4, 9, 18, 0.55);
+  background: rgba(4, 9, 18, 0.48);
   border-color: var(--line-strong);
-  border-radius: 12px;
-  backdrop-filter: blur(18px) saturate(150%);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 :root[data-theme='glass'] .btn {
   border-radius: 999px;
   border-color: rgba(255, 255, 255, 0.22);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.055));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(0, 0, 0, 0.22), 0 8px 20px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(18px) saturate(170%);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.07));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.22), 0 8px 20px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
 }
 :root[data-theme='glass'] .btn:hover { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.09)); border-color: rgba(255, 255, 255, 0.36); }
 :root[data-theme='glass'] .btn.ghost { background-image: none; background: rgba(255, 255, 255, 0.045); }
 :root[data-theme='glass'] .btn.primary {
-  background-image: linear-gradient(155deg, #8ef8e6, #38bdf8 52%, #818cf8);
-  border-color: transparent;
-  color: #03131a;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.60), 0 12px 30px rgba(56, 189, 248, 0.36);
+  background-image: linear-gradient(180deg, #8ef8e6, #2dd4bf);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #03201c;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.70), 0 12px 28px rgba(45, 212, 191, 0.30);
 }
 
 /* The sticky table header needs its own pane or rows scroll through it. */
 :root[data-theme='glass'] thead th {
-  background: rgba(6, 11, 21, 0.78);
-  backdrop-filter: blur(22px) saturate(150%);
+  background: rgba(6, 11, 21, 0.72);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
 }
 
 :root[data-theme='glass'] .nav-item.active {
@@ -221,34 +288,178 @@
   box-shadow: 0 10px 26px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
-:root[data-theme='glass'] .tab { border-radius: 999px; }
+:root[data-theme='glass'] .tab {
+  border-radius: 999px;
+}
 :root[data-theme='glass'] .tab.active {
   background-image: linear-gradient(180deg, rgba(94, 234, 212, 0.30), rgba(125, 211, 252, 0.14));
   border-color: rgba(94, 234, 212, 0.45);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
-/* iOS can ask for less transparency; keep the layout and drop the blur. */
+/* iOS 26 makes its chrome float: the phone tab bar is a glass capsule above
+   the home indicator, and the selected tab is a lighter pane inside it. */
+@media (max-width: 720px) {
+  :root[data-theme='glass'] .main {
+    padding-bottom: calc(var(--phone-tab-h) + env(safe-area-inset-bottom) + 26px);
+  }
+  :root[data-theme='glass'] .mobile-tabs {
+    right: calc(10px + env(safe-area-inset-right));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: calc(10px + env(safe-area-inset-left));
+    padding: 5px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 28px;
+    background: rgba(10, 15, 24, 0.55);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+    backdrop-filter: blur(42px) saturate(190%);
+    -webkit-backdrop-filter: blur(42px) saturate(190%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.38),
+      0 18px 42px rgba(0, 0, 0, 0.55);
+  }
+  :root[data-theme='glass'] .mobile-tab {
+    min-height: calc(var(--phone-tab-h) - 10px);
+    border-radius: 22px;
+  }
+  :root[data-theme='glass'] .mobile-tab.active {
+    color: #ffffff;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.09));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 4px 12px rgba(0, 0, 0, 0.25);
+  }
+  /* Cards inside a glass panel are one layer, not another pane: a translucent
+     fill and a specular edge keep the depth without blurring the whole page. */
+  :root[data-theme='glass'] .row-card,
+  :root[data-theme='glass'] .tx-card,
+  :root[data-theme='glass'] .table-wrap tr {
+    border-color: rgba(255, 255, 255, 0.16);
+    border-radius: 20px;
+    background-color: rgba(255, 255, 255, 0.075);
+    background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.035));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  }
+}
+
+/* iOS can ask for less transparency; keep the layout and drop the blur from
+   every glass layer, not just the first few, so no pane is left frosted. */
 @media (prefers-reduced-transparency: reduce) {
   :root[data-theme='glass'] .card,
   :root[data-theme='glass'] .panel,
   :root[data-theme='glass'] .hero,
+  :root[data-theme='glass'] .metric,
+  :root[data-theme='glass'] .notice,
   :root[data-theme='glass'] .settings-switcher,
+  :root[data-theme='glass'] .provider-brand,
+  :root[data-theme='glass'] .provider-card,
+  :root[data-theme='glass'] .portal-note,
+  :root[data-theme='glass'] .portal-owner-card,
+  :root[data-theme='glass'] .portal-inbox-item,
+  :root[data-theme='glass'] .people-owed-item,
+  :root[data-theme='glass'] .feedback-item,
+  :root[data-theme='glass'] .feedback-dialog,
   :root[data-theme='glass'] .palette,
-  :root[data-theme='glass'] .toast {
+  :root[data-theme='glass'] .auth-card,
+  :root[data-theme='glass'] .auth-mode-card,
+  :root[data-theme='glass'] .auth-social,
+  :root[data-theme='glass'] .auth-local,
+  :root[data-theme='glass'] .auth-people,
+  :root[data-theme='glass'] .auth-theme,
+  :root[data-theme='glass'] .lock-card,
+  :root[data-theme='glass'] .tour-card,
+  :root[data-theme='glass'] .update-card,
+  :root[data-theme='glass'] .guide-intro,
+  :root[data-theme='glass'] .guide-toc,
+  :root[data-theme='glass'] .guide-entry,
+  :root[data-theme='glass'] .nav-tooltip,
+  :root[data-theme='glass'] .skip-link,
+  :root[data-theme='glass'] .update-stats > div,
+  :root[data-theme='glass'] .update-notes,
+  :root[data-theme='glass'] .workspace-choice-card,
+  :root[data-theme='glass'] .month-btn,
+  :root[data-theme='glass'] .sidebar,
+  :root[data-theme='glass'] .topbar,
+  :root[data-theme='glass'] .mobile-tabs,
+  :root[data-theme='glass'] .toast,
+  :root[data-theme='glass'] .input,
+  :root[data-theme='glass'] .select,
+  :root[data-theme='glass'] .month-select,
+  :root[data-theme='glass'] .btn,
+  :root[data-theme='glass'] .auth-input,
+  :root[data-theme='glass'] .auth-points span,
+  :root[data-theme='glass'] .field input,
+  :root[data-theme='glass'] .field select,
+  :root[data-theme='glass'] .kbd,
+  :root[data-theme='glass'] thead th {
     backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     background-color: #0b1220;
+  }
+  :root[data-theme='glass'] .auth-art,
+  :root[data-theme='glass'] .legal-head,
+  :root[data-theme='glass'] .portal-top {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-image: none;
+    background-color: #0b1220;
+  }
+  :root[data-theme='glass'] .auth-shell,
+  :root[data-theme='glass'] .legal-shell,
+  :root[data-theme='glass'] .portal-page,
+  :root[data-theme='glass'] .lock-screen,
+  :root[data-theme='glass'] .auth-loading {
+    background: var(--bg);
+  }
+  :root[data-theme='glass'] .tour-backdrop,
+  :root[data-theme='glass'] .update-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(3, 7, 14, 0.86);
   }
 }
 
-/* iOS before 18 has no unprefixed backdrop filter and the build strips the
-   prefixed copy, so those phones get an opaque pane instead of a see-through one. */
-@supports not (backdrop-filter: blur(1px)) {
+/* iOS 17 knows only the prefixed filter; older systems get an opaque pane
+   instead of a see-through one. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root[data-theme='glass'] .card,
   :root[data-theme='glass'] .panel,
   :root[data-theme='glass'] .hero,
   :root[data-theme='glass'] .settings-switcher,
   :root[data-theme='glass'] .palette,
+  :root[data-theme='glass'] .metric,
+  :root[data-theme='glass'] .notice,
+  :root[data-theme='glass'] .provider-brand,
+  :root[data-theme='glass'] .provider-card,
+  :root[data-theme='glass'] .portal-note,
+  :root[data-theme='glass'] .portal-owner-card,
+  :root[data-theme='glass'] .portal-inbox-item,
+  :root[data-theme='glass'] .people-owed-item,
+  :root[data-theme='glass'] .feedback-item,
+  :root[data-theme='glass'] .feedback-dialog,
+  :root[data-theme='glass'] .auth-card,
+  :root[data-theme='glass'] .auth-mode-card,
+  :root[data-theme='glass'] .auth-social,
+  :root[data-theme='glass'] .auth-local,
+  :root[data-theme='glass'] .auth-people,
+  :root[data-theme='glass'] .auth-theme,
+  :root[data-theme='glass'] .auth-points span,
+  :root[data-theme='glass'] .lock-card,
+  :root[data-theme='glass'] .tour-card,
+  :root[data-theme='glass'] .update-card,
+  :root[data-theme='glass'] .guide-intro,
+  :root[data-theme='glass'] .guide-toc,
+  :root[data-theme='glass'] .guide-entry,
+  :root[data-theme='glass'] .nav-tooltip,
+  :root[data-theme='glass'] .skip-link,
+  :root[data-theme='glass'] .update-stats > div,
+  :root[data-theme='glass'] .update-notes,
+  :root[data-theme='glass'] .workspace-choice-card,
+  :root[data-theme='glass'] .month-btn,
+  :root[data-theme='glass'] .auth-art,
+  :root[data-theme='glass'] .legal-head,
+  :root[data-theme='glass'] .portal-top,
+  :root[data-theme='glass'] .sidebar,
+  :root[data-theme='glass'] .topbar,
+  :root[data-theme='glass'] .mobile-tabs,
   :root[data-theme='glass'] .toast {
     background-color: #0b1220;
     background-image: none;
@@ -621,6 +832,10 @@ tr.locked td { color: var(--muted); }
 .settings-pane[hidden] { display: none; }
 
 .two-col { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+
+/* Rent's two action panels sit side by side at half width until the content
+   column is too narrow for the inline forms, then they stack in reading order. */
+.rent-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: start; }
 .list { display: flex; flex-direction: column; }
 .list-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .list-row:last-child { border-bottom: 0; }
@@ -701,6 +916,10 @@ tr.locked td { color: var(--muted); }
 .metric { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .metric span { display: block; color: var(--muted); font-size: 11px; }
 .metric strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.due-day-metric { display: grid; gap: 1px; }
+.due-day-value { display: inline-flex; align-items: center; gap: 6px; }
+.due-day-input { width: 64px; min-height: 34px; padding: 3px 6px; font-size: 14px; text-align: center; }
+.due-day-hint { color: var(--faint); font-size: 10.5px; line-height: 1.2; }
 .metric .metric-address { display: block; font-size: 11.5px; line-height: 1.2; }
 .council-tax-details { grid-auto-rows: 66px; }
 .council-tax-details .metric { height: 66px; overflow: hidden; }
@@ -730,6 +949,12 @@ tr.locked td { color: var(--muted); }
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(clamp(400px, 42vw, 520px), 0.92fr);
   background: var(--bg);
+  /* The iPhone shell is full-bleed; the signed-out screen owns its insets so
+     the card never starts under the status bar or home indicator. */
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
 }
 
 .auth-art {
@@ -871,6 +1096,18 @@ tr.locked td { color: var(--muted); }
 .auth-security { display: flex; align-items: flex-start; gap: 6px; margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--faint); font-size: 10.5px; line-height: 1.45; }
 .auth-security svg { flex: 0 0 auto; color: var(--accent); margin-top: 1px; }
 
+.auth-theme {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 0 14px; padding: 7px 9px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-2); color: var(--muted); font-size: 11.5px;
+}
+.auth-theme > span { font-weight: 600; }
+.auth-theme select {
+  min-width: 142px; max-width: 210px; min-height: 30px; padding: 3px 7px;
+  border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--bg-2); color: var(--text); font-size: 11.5px;
+}
 .auth-owner { margin: 6px 0 0; font-size: 11.5px; color: var(--faint); }
 .auth-owner strong { color: var(--muted); font-weight: 600; }
 .auth-legal { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--faint); font-size: 10.5px; }
@@ -879,10 +1116,10 @@ tr.locked td { color: var(--muted); }
 .auth-legal a:hover, .auth-legal a:focus-visible { color: var(--text); text-decoration: underline; }
 
 .legal-shell { min-height: 100%; background: var(--bg); }
-.legal-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.legal-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); padding-top: calc(14px + env(safe-area-inset-top)); padding-right: calc(20px + env(safe-area-inset-right)); padding-left: calc(20px + env(safe-area-inset-left)); }
 .legal-head .brand { border: 0; padding: 0; margin: 0; }
 .legal-head-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.legal-body { max-width: 820px; margin: 0 auto; padding: 22px 20px 60px; display: grid; gap: 12px; }
+.legal-body { max-width: 820px; margin: 0 auto; padding: 22px calc(20px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); display: grid; gap: 12px; }
 .legal-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .legal-meta { color: var(--faint); font-size: 11.5px; }
 .legal-doc { display: grid; gap: 10px; }
@@ -891,9 +1128,9 @@ tr.locked td { color: var(--muted); }
 .legal-doc p, .legal-doc li { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
 .legal-doc ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .legal-foot { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--faint); font-size: 11px; }
-@media (max-width: 620px) { .legal-head { position: static; flex-wrap: wrap; } .legal-head-actions { margin-left: 0; } .legal-body { padding: 16px 14px 44px; } }
+@media (max-width: 620px) { .legal-head { position: static; flex-wrap: wrap; } .legal-head-actions { margin-left: 0; } .legal-body { padding: 16px calc(14px + env(safe-area-inset-right)) calc(44px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); } }
 
-.auth-loading { min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; background: var(--bg); }
+.auth-loading { min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; background: var(--bg); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .auth-loading > div:last-child { display: grid; gap: 2px; }
 .auth-loading strong { font-size: 14px; }
 .auth-loading span { color: var(--muted); font-size: 12px; }
@@ -1004,11 +1241,14 @@ tr.locked td { color: var(--muted); }
   display: flex; align-items: center; justify-content: space-between; gap: clamp(8px, 2.6vw, 14px); flex-wrap: wrap;
   padding: clamp(10px, 3vw, 14px) clamp(12px, 3.6vw, 22px);
   border-bottom: 1px solid var(--line); background: var(--panel);
+  padding-top: calc(clamp(10px, 3vw, 14px) + env(safe-area-inset-top));
+  padding-right: calc(clamp(12px, 3.6vw, 22px) + env(safe-area-inset-right));
+  padding-left: calc(clamp(12px, 3.6vw, 22px) + env(safe-area-inset-left));
 }
 .portal-top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .portal-body {
   width: min(1040px, 100%); margin: 0 auto; display: grid; gap: clamp(12px, 3.4vw, 18px);
-  padding: clamp(16px, 4vw, 26px) clamp(12px, 3.6vw, 22px) clamp(28px, 6vw, 40px);
+  padding: clamp(16px, 4vw, 26px) calc(clamp(12px, 3.6vw, 22px) + env(safe-area-inset-right)) calc(clamp(28px, 6vw, 40px) + env(safe-area-inset-bottom)) calc(clamp(12px, 3.6vw, 22px) + env(safe-area-inset-left));
 }
 .portal-intro { display: grid; gap: 5px; }
 .portal-intro h1 { margin: 0; font-size: clamp(26px, 3.4vw, 36px); letter-spacing: -0.9px; line-height: 1.1; }
@@ -1131,7 +1371,7 @@ tr.locked td { color: var(--muted); }
   min-height: 100%;
   display: grid;
   place-items: center;
-  padding: 32px 18px;
+  padding: calc(32px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
   background:
     radial-gradient(circle at 22% 8%, var(--accent-soft), transparent 55%),
     radial-gradient(circle at 82% 92%, var(--accent-2-soft), transparent 60%),
@@ -1205,41 +1445,6 @@ tr.locked td { color: var(--muted); }
   .update-card { padding: 18px; }
   .update-stats, .update-live { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-
-/* ------------------------------------------------------- explanations (R8) */
-
-.explain-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(2, 6, 23, 0.62);
-}
-.explain-panel {
-  width: min(680px, 100%);
-  max-height: 86vh;
-  overflow: auto;
-  display: grid;
-  gap: 12px;
-  padding: 18px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-.explain-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.explain-head h2 { margin: 0; font-size: 18px; }
-.explain-head p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
-.explain-source { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.explain-panel table { width: 100%; border-collapse: collapse; }
-.explain-panel td, .explain-panel th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
-.explain-panel .num { text-align: right; }
-.explain-panel tfoot th { border-top: 2px solid var(--line-strong); border-bottom: 0; }
-.explain-trigger { white-space: nowrap; }
-.hero-figure .explain-trigger { margin-top: 4px; padding: 1px 6px; font-size: 10px; opacity: 0.75; }
 
 /* ------------------------------------------------------ net worth (R2) */
 
@@ -1350,8 +1555,14 @@ tr.locked td { color: var(--muted); }
   /* Phone top bar: the title keeps its own row, then the lock badge, the
      month and year pickers and the icons share one compact row. The command
      palette and theme switch live in the More sheet and Settings on a phone,
-     so they leave the bar to make room for the pickers. */
-  .topbar { height: auto; flex: 0 0 auto; flex-wrap: wrap; gap: clamp(6px, 2vw, 10px); padding: clamp(8px, 2.6vw, 14px) clamp(10px, 3.4vw, 18px); }
+     so they leave the bar to make room for the pickers. The top inset keeps
+     the title below the notch while the bar itself paints under the clock. */
+  .topbar {
+    height: auto; flex: 0 0 auto; flex-wrap: wrap; gap: clamp(6px, 2vw, 10px);
+    padding: calc(clamp(8px, 2.6vw, 14px) + env(safe-area-inset-top)) clamp(10px, 3.4vw, 18px) clamp(8px, 2.6vw, 14px);
+    padding-right: calc(clamp(10px, 3.4vw, 18px) + env(safe-area-inset-right));
+    padding-left: calc(clamp(10px, 3.4vw, 18px) + env(safe-area-inset-left));
+  }
   .topbar-left { flex: 1 1 100%; }
   .topbar-right { flex: 1 1 100%; flex-wrap: wrap; gap: 6px; margin-left: 0; }
   .topbar-right .palette-trigger, .topbar-right .theme-toggle { display: none; }
@@ -1368,12 +1579,18 @@ tr.locked td { color: var(--muted); }
   .view-title { font-size: clamp(17px, 4.6vw, 21px); }
   .view-sub { font-size: clamp(11px, 3vw, 12.5px); }
   /* A small side gutter keeps the card borders and shadows off the screen edge. */
-  .content { padding: 0 clamp(6px, 2vw, 12px) clamp(6px, 2vw, 12px); }
+  .content {
+    padding: 0 clamp(6px, 2vw, 12px) clamp(6px, 2vw, 12px);
+    padding-right: calc(clamp(6px, 2vw, 12px) + env(safe-area-inset-right));
+    padding-left: calc(clamp(6px, 2vw, 12px) + env(safe-area-inset-left));
+  }
   .mobile-tabs {
     position: fixed;
     right: 0;
     bottom: 0;
     left: 0;
+    padding-right: env(safe-area-inset-right);
+    padding-left: env(safe-area-inset-left);
     z-index: 50;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1415,7 +1632,6 @@ tr.locked td { color: var(--muted); }
     background: var(--accent);
   }
   .asset-form { grid-template-columns: minmax(0, 1fr); }
-  .explain-panel { width: 100%; max-height: 90vh; }
 
   /* Text follows the display instead of keeping the desktop size: a 320px phone
      gets readable 13.5px body text, a 390px phone about 15px, and a large phone
@@ -1611,4 +1827,33 @@ tr.locked td { color: var(--muted); }
   /* `anywhere` also lowers the min-content width, so a long label inside an
      entry cannot stretch its column past the screen. */
   .guide-book h3, .guide-book h4, .guide-book p, .guide-book li { overflow-wrap: anywhere; }
+}
+
+/* The iPad/laptop-width shell is also full-bleed on the phone in landscape.
+   The sidebar and the right edge must clear the sensor housing and the home
+   indicator, which the <=720px phone rules cannot do at 844x390. This lives at
+   the end of the file so it wins over the 721-1000px rail's 14px padding. */
+@media (min-width: 721px) {
+  /* Widen the rail by the inset rather than padding inside its fixed width:
+     the icon-only 72px rail would otherwise lose half its usable width. */
+  .app { grid-template-columns: calc(248px + env(safe-area-inset-left)) minmax(0, 1fr); }
+  .sidebar {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+  }
+  .topbar {
+    padding-top: env(safe-area-inset-top);
+    padding-right: calc(22px + env(safe-area-inset-right));
+  }
+  .content {
+    padding-right: calc(22px + env(safe-area-inset-right));
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 721px) and (max-width: 880px) {
+  .app { grid-template-columns: calc(clamp(64px, 8.5vw, 82px) + env(safe-area-inset-left)) minmax(0, 1fr); }
+  .topbar { padding-right: calc(14px + env(safe-area-inset-right)); }
+  .content { padding-right: calc(14px + env(safe-area-inset-right)); }
 }

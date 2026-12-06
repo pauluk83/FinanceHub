@@ -11,13 +11,9 @@ import { providerBalancesForYear } from '../../../core/providerSnapshot';
 import { monthLockNetWorthSnapshot } from '../../../core/assets';
 import { targetsSummary } from '../../../core/reports';
 import { buildStatementChecks, reconciliationGate, reconciliationKey, reconciliationRows } from '../../../core/reconciliation';
-import { explainAccount, explainBill, explainCard, explainLock, explainMonth, explainPerson } from '../../../core/explain';
-import type { Explanation } from '../../../core/explain';
-import { ExplainButton, ExplainDialog } from '../explain';
 import { applyIncomeRateChange, incomeRateTargets } from '../incomeSchedule';
 
 export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, lastSavedAt, lastSyncedAt, feedbackItems, openFeedback, userEmail }: ViewProps) {
-  const [explanation, setExplanation] = useState<Explanation | null>(null);
   const d = engine.dashboard(year, month);
   // The Starling tile shows the latest balance that is actually recorded: the
   // dataset's as-of date, or the newest ledger row when that is later. It never
@@ -96,9 +92,9 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
           <span className="eyebrow">Current month</span>
           <h2>{MONTH_LONG[month - 1]} {year}</h2>
           <div className="hero-figures">
-            <div className="hero-figure"><span>Income</span><strong className="amount pos">{gbp(d.current.incomePence)}</strong><ExplainButton label="Explain" onClick={() => setExplanation(explainMonth(ds, engine, year, month, 'income'))} /></div>
-            <div className="hero-figure"><span>Expenses</span><strong className="amount neg">{gbp(d.current.expensesPence)}</strong><ExplainButton label="Explain" onClick={() => setExplanation(explainMonth(ds, engine, year, month, 'expenses'))} /></div>
-            <div className="hero-figure"><span>Net</span><strong className={`amount ${d.current.netPence < 0 ? 'neg' : 'pos'}`}>{gbp(d.current.netPence, { sign: true })}</strong><ExplainButton label="Explain" onClick={() => setExplanation(explainMonth(ds, engine, year, month, 'net'))} /></div>
+            <div className="hero-figure"><span>Income</span><strong className="amount pos">{gbp(d.current.incomePence)}</strong></div>
+            <div className="hero-figure"><span>Expenses</span><strong className="amount neg">{gbp(d.current.expensesPence)}</strong></div>
+            <div className="hero-figure"><span>Net</span><strong className={`amount ${d.current.netPence < 0 ? 'neg' : 'pos'}`}>{gbp(d.current.netPence, { sign: true })}</strong></div>
           </div>
         </div>
         <div className="hero-side">
@@ -254,7 +250,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
         sub="Expected balance at As-Of, with this month's flow, against target"
         actions={<button className="btn ghost sm" onClick={() => go('accounts')}>View accounts</button>}
       >
-          <Table className="dash-accounts-table" head={['Account', 'Flow', 'Balance', 'Target', 'Difference', '', '']} numHead={[1, 2, 3, 4]}>
+          <Table className="dash-accounts-table" head={['Account', 'Flow', 'Balance', 'Target', 'Difference', '']} numHead={[1, 2, 3, 4]}>
             {d.accounts.map((a) => {
               const diff = a.targetPence - a.balancePence;
               return (
@@ -265,7 +261,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
                   <td className="num muted">{gbp(a.targetPence)}</td>
                   <td className={`num ${diff < 0 ? 'amount neg' : 'amount pos'}`}>{gbp(diff, { sign: true })}</td>
                   <td style={{ width: 90 }}><Bar value={a.targetPence === 0 ? 0 : a.balancePence / a.targetPence} tone={diff < 0 ? 'amber' : 'accent'} /></td>
-                  <td><ExplainButton label="?" onClick={() => setExplanation(explainAccount(ds, engine, a.name))} /></td>
                 </tr>
               );
             })}
@@ -287,9 +282,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
                     <span className={diff < 0 ? 'amount neg' : 'amount pos'}>{gbp(diff, { sign: true })}</span>
                   </div>
                   <Bar value={a.targetPence === 0 ? 0 : a.balancePence / a.targetPence} tone={diff < 0 ? 'amber' : 'accent'} />
-                  <div className="row-card-actions">
-                    <ExplainButton label="Explain" onClick={() => setExplanation(explainAccount(ds, engine, a.name))} />
-                  </div>
                 </article>
               );
             })}
@@ -303,7 +295,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
           sub="Opening + charges − refunds/payments"
           actions={<button className="btn ghost sm" onClick={() => go('cards')}>View cards</button>}
         >
-          <Table className="dash-cards-table" head={['Card', 'Balance', 'Limit', 'Used', '', '']} numHead={[1, 2, 3]}>
+          <Table className="dash-cards-table" head={['Card', 'Balance', 'Limit', 'Used', '']} numHead={[1, 2, 3]}>
             {d.cards.map((c) => (
               <tr key={c.name}>
                 <td>{c.name}</td>
@@ -311,7 +303,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
                 <td className="num muted">{gbp(c.limitPence)}</td>
                 <td className="num">{pct(c.utilisation)}</td>
                 <td style={{ width: 80 }}><Bar value={c.utilisation} tone={c.utilisation > 0.5 ? 'red' : 'accent'} /></td>
-                <td><ExplainButton label="?" onClick={() => setExplanation(explainCard(ds, engine, c.name))} /></td>
               </tr>
             ))}
           </Table>
@@ -327,9 +318,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
                   <span>{pct(c.utilisation)} used</span>
                 </div>
                 <Bar value={c.utilisation} tone={c.utilisation > 0.5 ? 'red' : 'accent'} />
-                <div className="row-card-actions">
-                  <ExplainButton label="Explain" onClick={() => setExplanation(explainCard(ds, engine, c.name))} />
-                </div>
               </article>
             ))}
           </div>
@@ -343,16 +331,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
         >
           <div className="people-owed-grid">
             {peopleOwed.map((person) => (
-              <div
-                className="people-owed-item"
-                key={person.shortName}
-                title={person.fullName}
-                aria-label={`${person.fullName || person.shortName}: ${gbp(person.balancePence)} owed`}
-                role="button"
-                tabIndex={0}
-                onClick={() => setExplanation(explainPerson(ds, engine, person.shortName))}
-                onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setExplanation(explainPerson(ds, engine, person.shortName)); }}
-              >
+              <div className="people-owed-item" key={person.shortName} title={person.fullName}>
                 <span className="name">{person.shortName}</span>
                 <span className="amount">{gbp(person.balancePence)}</span>
               </div>
@@ -365,9 +344,9 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
         <Section
           title="Bills due"
           sub={`Resolved for ${MONTH_LONG[month - 1]} — paid automatically on the due date`}
-          actions={<><ExplainButton label="Explain bills" onClick={() => setExplanation(explainMonth(ds, engine, year, month, 'bills'))} /><button className="btn ghost sm" onClick={() => go('bills')}>View bills</button></>}
+          actions={<button className="btn ghost sm" onClick={() => go('bills')}>View bills</button>}
         >
-          <Table className="dash-bills-table ledger-table-start" head={['Bill', 'Due', 'Countdown', 'Method', 'Amount', '']} numHead={[4]}>
+          <Table className="dash-bills-table ledger-table-start" head={['Bill', 'Due', 'Countdown', 'Method', 'Amount']} numHead={[4]}>
             {d.bills.map((b) => {
               const days = daysUntil(b.dueDate, today);
               const tone = b.paid ? 'green' : days < 0 ? 'red' : days <= 7 ? 'amber' : 'neutral';
@@ -378,7 +357,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
                   <td><Badge tone={tone}>{b.paid ? 'Paid' : countdownLabel(days)}</Badge></td>
                   <td className="muted small">{b.paymentMethod || '—'}</td>
                   <td className="num"><strong>{gbp(b.amountPence)}</strong></td>
-                  <td><ExplainButton label="?" onClick={() => setExplanation(explainBill(ds, engine, year, month, b.name))} /></td>
                 </tr>
               );
             })}
@@ -397,9 +375,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
                     <span>Due {dateUk(b.dueDate)}</span>
                     <Badge tone={tone}>{b.paid ? 'Paid' : countdownLabel(days)}</Badge>
                     <span>{b.paymentMethod || '—'}</span>
-                  </div>
-                  <div className="row-card-actions">
-                    <ExplainButton label="Explain" onClick={() => setExplanation(explainBill(ds, engine, year, month, b.name))} />
                   </div>
                 </article>
               );
@@ -436,8 +411,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
           )}
         </Section>
       )}
-
-      <ExplainDialog explanation={explanation} onClose={() => setExplanation(null)} />
     </>
   );
 }
@@ -526,7 +499,6 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
   const endDate = monthEndIso(year, month);
   const [confirmed, setConfirmed] = useState(false);
   const [note, setNote] = useState('');
-  const [explanation, setExplanation] = useState<Explanation | null>(null);
   const localLock = ds.monthLocks?.[key];
 
   // Each statement figure starts at the calculated balance, as chosen for R9.
@@ -606,11 +578,10 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
 
   if (summary.locked) {
     return (
-      <>
       <Section
         title={`Month end — ${MONTH_LONG[month - 1]} ${year}`}
         sub={localLock ? `Locked ${dateUk(localLock.lockedAt.slice(0, 10))}` : 'Locked by the imported workbook'}
-        actions={<><ExplainButton label="Explain lock" onClick={() => setExplanation(explainLock(ds, year, month))} /><Badge tone="amber">🔒 Locked</Badge></>}
+        actions={<Badge tone="amber">🔒 Locked</Badge>}
       >
         <div className="metric-list" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
           <div className="metric"><span>Income</span><strong>{gbp(summary.incomePence)}</strong></div>
@@ -636,8 +607,6 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
         )}
         {localLock && <div className="toolbar" style={{ borderBottom: 0 }}><button className="btn danger" onClick={unlockMonth}>Unlock this month</button></div>}
       </Section>
-      <ExplainDialog explanation={explanation} onClose={() => setExplanation(null)} />
-      </>
     );
   }
 
@@ -645,7 +614,6 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
     <Section
       title={`Month end — ${MONTH_LONG[month - 1]} ${year}`}
       sub="Confirm the expected balances, then lock the month so its figures cannot change"
-      actions={<ExplainButton label="Explain bills" onClick={() => setExplanation(explainMonth(ds, engine, year, month, 'bills'))} />}
     >
       {!complete && (
         <div style={{ padding: '0 16px 16px' }}>
@@ -658,10 +626,10 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
         <div className="metric"><span>Owed to me</span><strong>{gbp(d.totalOwedPence)}</strong></div>
         <div className="metric"><span>Bills this month</span><strong>{gbp(d.billsTotalPence)}</strong></div>
       </div>
-      <Table head={['Type', 'Name', 'Expected balance', '']} numHead={[2]}>
-        {d.accounts.map((a) => <tr key={`bank-${a.name}`}><td>Bank</td><td>{a.name}</td><td className="num"><strong>{gbp(a.balancePence)}</strong></td><td><ExplainButton label="?" onClick={() => setExplanation(explainAccount(ds, engine, a.name))} /></td></tr>)}
-        {d.cards.map((c) => <tr key={`card-${c.name}`}><td>Card</td><td>{c.name}</td><td className="num"><strong>{gbp(c.balancePence)}</strong></td><td><ExplainButton label="?" onClick={() => setExplanation(explainCard(ds, engine, c.name))} /></td></tr>)}
-        {d.owedByPerson.map((p) => <tr key={`person-${p.shortName}`}><td>Person</td><td>{p.shortName}</td><td className="num"><strong>{gbp(p.balancePence)}</strong></td><td><ExplainButton label="?" onClick={() => setExplanation(explainPerson(ds, engine, p.shortName))} /></td></tr>)}
+      <Table head={['Type', 'Name', 'Expected balance']} numHead={[2]}>
+        {d.accounts.map((a) => <tr key={`bank-${a.name}`}><td>Bank</td><td>{a.name}</td><td className="num"><strong>{gbp(a.balancePence)}</strong></td></tr>)}
+        {d.cards.map((c) => <tr key={`card-${c.name}`}><td>Card</td><td>{c.name}</td><td className="num"><strong>{gbp(c.balancePence)}</strong></td></tr>)}
+        {d.owedByPerson.map((p) => <tr key={`person-${p.shortName}`}><td>Person</td><td>{p.shortName}</td><td className="num"><strong>{gbp(p.balancePence)}</strong></td></tr>)}
       </Table>
       {d.accounts.length + d.cards.length + d.owedByPerson.length === 0 && <Empty>No balances to confirm yet.</Empty>}
 
@@ -672,7 +640,7 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
           A difference needs a written note before the month can lock; an unchecked balance never blocks.
         </p>
       </div>
-      <Table head={['Balance', 'Calculated', 'Statement close', 'Difference', '']} numHead={[1, 2, 3]}>
+      <Table head={['Balance', 'Calculated', 'Statement close', 'Difference']} numHead={[1, 2, 3]}>
         {statementRows.map((row) => {
           const id = reconciliationKey(row);
           const raw = statementValueFor(row);
@@ -697,7 +665,6 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
                   : difference === 0 ? <Badge tone="green">Agrees</Badge>
                     : <Badge tone="amber">{gbp(difference, { sign: true })}</Badge>}
               </td>
-              <td><ExplainButton label="?" onClick={() => setExplanation(row.kind === 'card' ? explainCard(ds, engine, row.name) : explainAccount(ds, engine, row.name))} /></td>
             </tr>
           );
         })}
@@ -719,7 +686,6 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
         </Field>
         <div><button className="btn primary" disabled={!complete || !confirmed || gate.blocked} onClick={lockMonth}>Lock {MONTH_LONG[month - 1]} {year}</button></div>
       </div>
-      <ExplainDialog explanation={explanation} onClose={() => setExplanation(null)} />
     </Section>
   );
 }

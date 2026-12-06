@@ -1,8 +1,9 @@
 # FinanceHub for iPhone (xtool)
 
 An iOS app built with [xtool](https://github.com/xtool-org/xtool), which bundles a SwiftPM
-package into a signed `.app` and installs it on a device without a Mac. This is not part of
-`npm run release`: the Windows installer and the hosted web bundle are unaffected.
+package into a signed `.app` and installs it on a device without a Mac. It is a separate
+build from `npm run release` (the Windows installer and hosted web bundle are unaffected by
+it), but every FinanceHub release must rebuild it too.
 
 `FinanceHub/` is an xtool project:
 
@@ -13,6 +14,34 @@ package into a signed `.app` and installs it on a device without a Mac. This is 
   with a loading state, an offline screen with retry, pull to refresh, and external links
   opened in Safari. Sign-in, sync and the ledger stay in the web app, so the phone reads
   the same budget as the Windows app.
+
+## Every release
+
+A release that updates only the web and Windows app is incomplete. `npm run release` copies
+the hosted bundle it just built into the iPhone app. Then build the app:
+
+```bash
+# in WSL:
+cd ios/FinanceHub && xtool dev build
+# in the Windows shell, from the repository root (the scripts invoke wsl.exe):
+npm run ios:package -- --skip-bundle --skip-build
+```
+
+`--package-only` (implied by `ios:package`) writes `release/ios/FinanceHub-<version>.ipa`
+and a `.ipa.json` provenance sidecar, verifies that the built app has the same version and
+web asset as `dist-web`, and prints the SHA-256; no phone is needed. Install it when the
+phone is connected and trusted:
+
+```bash
+npm run ios:install -- --skip-bundle --skip-build
+```
+
+Then run `npm run release:check`; it fails if the IPA or sidecar is missing, mismatched or
+stale. Push the release with `npm run release:push`, which reruns that check and refuses to
+push on failure. If no phone is connected, report the IPA path and hash and say the phone was
+not updated.
+If you deployed the web outside `npm run release`, run `npm run bundle:ios -- --skip-build`
+before building the app.
 
 ## Build and install
 
@@ -131,8 +160,9 @@ replies as `{ ok, … }` or `{ ok: false, error }`, and pushes `financehub:nativ
 `financehub:native-unlocked` events. The web side is `app/src/nativeShell.ts`; it is inert
 anywhere the object is absent, which is every target except this app.
 
-`xtool dev build` compiles the shell without a device. The web half only reaches the phone
-once the hosted bundle is deployed, so a lock change is a normal web release plus a reinstall.
+`xtool dev build` compiles the shell without a device. The phone gets a new web half when
+`bundle:ios` copies the build into the app and the app is reinstalled; deployment only updates
+the website.
 
 ## The app carries its own copy of the web build
 

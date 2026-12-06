@@ -4,7 +4,10 @@ import { availableYears } from '../../core/yearRollover';
 import { syncBillTransactions } from '../../core/billTransactions';
 import { syncProviderPaymentsFromBills } from '../../core/providerBillLink';
 import { pushViewHistory } from './viewHistory';
-import { nextTheme, themeColor, themeLabel } from './themeOptions';
+import { nextTheme, themeLabel } from './themeOptions';
+import { applyTheme } from './themeDom';
+import { useSystemTheme } from './useSystemTheme';
+import { readThemePreference, THEME_PREFERENCE_KEY, writeThemePreference } from './themePreference';
 import type { Dataset, MonthLock } from '../../core/engine';
 import {
   LOCAL_USER_ID,
@@ -319,8 +322,16 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   const [loaded] = useState<LoadedState>(() => (demo ? { state: demoState(), status: 'ok' } : loadStateWithStatus(user.id)));
   const [state, setState] = useState(() => {
     const dataset = structuredClone(loaded.state.dataset);
-    return syncBillTransactions(dataset) ? { ...loaded.state, dataset } : loaded.state;
+    const next = syncBillTransactions(dataset) ? { ...loaded.state, dataset } : loaded.state;
+    // A theme chosen on this device wins over a budget synced from elsewhere:
+    // appearance is a device preference, not budget data.
+    const deviceTheme = readThemePreference();
+    return deviceTheme ? { ...next, theme: deviceTheme } : next;
   });
+  const withDeviceTheme = (next: typeof state): typeof state => {
+    const theme = readThemePreference();
+    return theme ? { ...next, theme } : next;
+  };
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(loaded.state.savedAt ?? null);
   const [recoveryNotice, setRecoveryNotice] = useState(
     loaded.status === 'recovered'
@@ -449,8 +460,10 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     enabled: !user.local && !blocked,
     userId: user.id,
     state,
-    onRestoreLocal: (next) => setState(next),
+    onRestoreLocal: (next) => setState(withDeviceTheme(next)),
     onRemoteState: (next) => {
+      // Keep this device's appearance when a cloud pull brings another theme.
+      next = withDeviceTheme(next);
       setState(() => {
         const dataset = structuredClone(next.dataset);
         return syncBillTransactions(dataset) ? { ...next, dataset } : next;
@@ -482,30 +495,23 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
 
   // "Follow system" resolves against the operating system's light/dark choice
   // and keeps listening, so a theme flip at sunset reaches the app as well.
-  const [systemTheme, setSystemTheme] = useState<Theme>(() => (
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
-  ));
+  const systemTheme = useSystemTheme();
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const media = window.matchMedia('(prefers-color-scheme: light)');
-    const onChange = (event: MediaQueryListEvent) => setSystemTheme(event.matches ? 'light' : 'dark');
-    setSystemTheme(media.matches ? 'light' : 'dark');
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
+    writeThemePreference(state.theme);
+    applyTheme(state.theme, systemTheme);
+  }, [state.theme, systemTheme]);
+
+  // A theme changed in another tab should update this open budget too. The auth
+  // screen has its own listener because it renders before FinanceHub mounts.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== THEME_PREFERENCE_KEY && event.key !== null) return;
+      const theme = readThemePreference() ?? 'dark';
+      setState((prev) => (prev.theme === theme ? prev : { ...prev, theme }));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
-  const resolvedTheme: Theme = state.theme === 'system' ? systemTheme : state.theme;
-  useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = resolvedTheme;
-    // The shell needs the choice, not the resolved colour: with "Follow system"
-    // it must release its native appearance override so the web view can see the
-    // phone's real setting. Reporting only the resolved theme would lock a light
-    // phone to dark after choosing Follow system once.
-    root.dataset.themeChoice = state.theme;
-    // iPhone paints the status-bar area with this, so the glass theme gets a
-    // night sky there instead of the default dark blue.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor(resolvedTheme));
-  }, [resolvedTheme, state.theme]);
 
   useEffect(() => {
     const refresh = () => setFeedbackItems(readFeedbackForOwner(user.id));
@@ -718,6 +724,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
 
   const setTheme = (theme: Theme) => {
     if (blocked) return;
+    writeThemePreference(theme);
     setState((prev) => ({ ...prev, theme }));
   };
 

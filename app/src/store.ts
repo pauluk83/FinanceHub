@@ -15,6 +15,8 @@ import { idbRemove, idbSet, idbValues } from './idbStore';
 import { todayIso } from './format';
 import type { EncryptedVault } from './vault';
 import { randomId } from '../../core/ids.ts';
+import { isThemeChoice } from './themePreference.ts';
+import { THEME_PREFERENCE_PREFIX } from './themeKeys.ts';
 
 export interface AppState {
   version: 1;
@@ -177,7 +179,11 @@ export function hostedKeysToClear(keys: string[], outboxRaw: string | null): str
     }
   }
   if (pending) return [];
-  return keys.filter((key) => key.startsWith('financehub.') && !key.startsWith('financehub.applock.'));
+  // The theme says how this device displays FinanceHub, not anything about the
+  // budget. Keep it so signing out can show the same Liquid Glass sign-in screen.
+  return keys.filter((key) => key.startsWith('financehub.')
+    && !key.startsWith('financehub.applock.')
+    && !key.startsWith(THEME_PREFERENCE_PREFIX));
 }
 
 /**
@@ -465,7 +471,7 @@ function decodeState(raw: string | null): AppState | null {
     // A-07: repair the shape instead of refusing to open a damaged document.
     const repaired = repairDataset(parsed.dataset);
     if (!repaired) return null;
-    const theme: Theme = parsed.theme === 'glass' || parsed.theme === 'light' || parsed.theme === 'contrast' || parsed.theme === 'system' ? parsed.theme : 'dark';
+    const theme: Theme = isThemeChoice(parsed.theme) ? parsed.theme : 'dark';
     const base: AppState = { ...parsed, dataset: repaired.dataset, theme };
     return normaliseHolidayYears(ensureAsOfCoversTransactions(healPlanYears(applyDataFixes(hydrateProviderPaid(hydrateRentMatched(hydrateParkXmasPlan(hydrateProviderDetails(base))))))));
   } catch {

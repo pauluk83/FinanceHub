@@ -4,10 +4,22 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.5",
-  "buildId": "70691b9d4343",
-  "builtAt": "2026-12-05",
+  "version": "2026.12.6",
+  "buildId": "47c96c2bd15b",
+  "builtAt": "2026-12-06",
   "releases": [
+    {
+      "version": "2026.12.6",
+      "date": "6 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Liquid Glass across login and the app, refreshed app icons, tidier provider and rent pages, no Explain dialogs, and verified iPhone packaging"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.5",
       "date": "5 December 2026",
