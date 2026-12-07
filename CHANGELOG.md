@@ -5,6 +5,14 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.7] — 7 December 2026
+
+### Changed
+- Windows Hello unlocks the app and the credential vault, the window opens maximised, and the Rent balance card follows today
+- Keep a vault locked by hand closed until Windows Hello is asked again, and tidy the Hello-only lock hint
+- Close the last Windows Hello bypasses and require the full installer until the Hello helper is present
+- Give a Windows Hello lock a vault-passphrase way back in, and hide the Hello vault button until a passphrase is saved
+
 ## [2026.12.6] — 6 December 2026
 
 ### Changed

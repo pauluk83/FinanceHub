@@ -45,6 +45,8 @@ export interface ViewProps {
   /** Device-only PIN lock; null when this workspace has no lock or syncs to an account. */
   appLock: AppLockConfig | null;
   setAppLock: (config: AppLockConfig | null) => void;
+  /** Windows Hello, when the Windows app can offer it. */
+  windowsHello?: { available: boolean; enabled: boolean; setEnabled: (enabled: boolean) => void };
   lockNow: () => void;
   vaultSession: UnlockedVault | null;
   setVault: (vault: EncryptedVault | null) => void;

@@ -11,10 +11,11 @@ import { sheetNameForProviderKey } from '../billSheets';
 import { ensureRowsForEdit, rowsForEdit, rowsForYear } from '../../../core/providerYears';
 import { carryForwardProviderYears } from '../../../core/providerCarry';
 import { applyProviderPayment, PAYMENT_PLANS } from '../../../core/providerBillLink';
-import { applyMonthlyPaymentChange, applyMonthlyRentChange, rentChangeTargets, rentPaymentTargets, weeklyRentPence } from '../../../core/rent';
+import { applyMonthlyPaymentChange, applyMonthlyRentChange, rentBalanceThrough, rentChangeTargets, rentPaymentTargets, weeklyRentPence } from '../../../core/rent';
 import { buildExcelWorkbook, buildPrintReport } from '../../../core/exporters';
 import { printHtml } from '../print';
 import type { VaultSecrets } from '../vault';
+import { useToday } from '../useToday';
 
 const asset = (file: string) => `${import.meta.env.BASE_URL}${file}`;
 
@@ -995,7 +996,15 @@ export function Rent({ ds, engine, year, go, update, notify, vaultSession }: Vie
   const resolved = rowsForYear(rent, 'entries', year);
   const entries = resolved?.rows ?? [];
   const editableYear = year >= ds.settings.targetYear;
-  const ledger = engine.rentLedger(year === ds.settings.targetYear ? ds.settings.asOfDate : `${year}-12-31`);
+  const today = useToday();
+  // The card follows the calendar: a charge dated this week belongs in the
+  // current balance even before the As-of date is moved forward.
+  const ledger = engine.rentLedger(rentBalanceThrough({
+    year,
+    targetYear: ds.settings.targetYear,
+    asOfDate: ds.settings.asOfDate,
+    today,
+  }));
   const updateRentField = (field: string, value: string) => {
     update((d) => {
       const current = d.providers.rent;

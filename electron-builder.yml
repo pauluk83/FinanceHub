@@ -17,6 +17,10 @@ files:
   - '!node_modules/**'
 
 asar: true
+# The Windows Hello helper is spawned by the OS, so it has to sit outside
+# app.asar where Windows can execute it.
+asarUnpack:
+  - electron/windows-hello/*.exe
 compression: maximum
 
 # Chromium ships 55 locale packs (~49 MB); this app is English only.

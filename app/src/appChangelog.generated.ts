@@ -4,10 +4,25 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.6",
-  "buildId": "21218e02e22e",
-  "builtAt": "2026-12-06",
+  "version": "2026.12.7",
+  "buildId": "b2e8acc05a58",
+  "builtAt": "2026-12-07",
   "releases": [
+    {
+      "version": "2026.12.7",
+      "date": "7 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Windows Hello unlocks the app and the credential vault, the window opens maximised, and the Rent balance card follows today",
+            "Keep a vault locked by hand closed until Windows Hello is asked again, and tidy the Hello-only lock hint",
+            "Close the last Windows Hello bypasses and require the full installer until the Hello helper is present",
+            "Give a Windows Hello lock a vault-passphrase way back in, and hide the Hello vault button until a passphrase is saved"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.6",
       "date": "6 December 2026",

@@ -14,7 +14,7 @@ import { GITHUB_REPO_URL } from '../../installer';
 import { MenuLayoutSection } from '../menuLayout';
 import { AiSettings } from '../aiSettings';
 import { AccountSecuritySection } from '../accountSecurity';
-import { AppLockSection } from '../appLock';
+import { AppLockSection, WindowsHelloSection } from '../appLock';
 import { NativeLockSection } from '../nativeLock';
 import { isNativeShell } from '../../nativeShell';
 import { EncryptedBackupSection } from '../backup';
@@ -33,7 +33,7 @@ const SETTINGS_PANES: { id: SettingsPane; label: string; summary: string }[] = [
   { id: 'app', label: 'App', summary: 'Sidebar layout, updates and legal information.' },
 ];
 
-export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, userId, userEmail, isLocal, signOut, localAccount, workspace, vault, appLock, setAppLock, vaultSession, setVault, setVaultSession, syncConflicts, resolveSyncConflict, exportSyncConflict, purgeSyncConflicts, year, setYear }: ViewProps) {
+export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, userId, userEmail, isLocal, signOut, localAccount, workspace, vault, appLock, setAppLock, windowsHello, vaultSession, setVault, setVaultSession, syncConflicts, resolveSyncConflict, exportSyncConflict, purgeSyncConflicts, year, setYear }: ViewProps) {
   const restoreInput = useRef<HTMLInputElement>(null);
   const [settingsPane, setSettingsPane] = useState<SettingsPane>('account');
   const activeSettingsPane = SETTINGS_PANES.find((pane) => pane.id === settingsPane) ?? SETTINGS_PANES[0];
@@ -192,6 +192,8 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
       <AccountSecuritySection isLocal={isLocal} notify={notify} signOut={signOut} userEmail={userEmail} />
 
       {isNativeShell() && <NativeLockSection notify={notify} />}
+      <WindowsHelloSection hello={windowsHello} vaultUnlocked={Boolean(vaultSession)} notify={notify} />
+
       <AppLockSection config={appLock} onChange={setAppLock} workspace={workspace} notify={notify} />
 
       <Section
@@ -274,7 +276,7 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
         )}
       </Section>
 
-      <CredentialVault ds={ds} update={update} notify={notify} vault={vault} vaultSession={vaultSession} setVault={setVault} setVaultSession={setVaultSession} />
+      <CredentialVault ds={ds} update={update} notify={notify} vault={vault} vaultSession={vaultSession} setVault={setVault} setVaultSession={setVaultSession} windowsHello={windowsHello} />
       </div>
 
       <div className="settings-pane" hidden={settingsPane !== 'ai'}>

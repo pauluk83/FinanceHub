@@ -44,6 +44,16 @@ contextBridge.exposeInMainWorld('financeHubDesktop', {
   print: {
     pdf: (html, filename) => ipcRenderer.invoke('print:pdf', { html, filename }),
   },
+  windowsHello: {
+    status: () => ipcRenderer.invoke('windows-hello:status'),
+    verify: (message) => ipcRenderer.invoke('windows-hello:verify', message),
+    relock: () => ipcRenderer.invoke('windows-hello:relock'),
+  },
+  vaultPassphrase: {
+    read: () => ipcRenderer.invoke('vault-passphrase:read'),
+    save: (passphrase) => ipcRenderer.invoke('vault-passphrase:save', passphrase),
+    forget: () => ipcRenderer.invoke('vault-passphrase:forget'),
+  },
   updater: {
     check: (current) => ipcRenderer.invoke('updater:check', current),
     download: () => ipcRenderer.invoke('updater:download'),

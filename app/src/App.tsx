@@ -84,11 +84,16 @@ import { useLocale } from './useLocale';
 import type { EncryptedVault, UnlockedVault } from './vault';
 import { sealVault, unlockVault } from './vault';
 import { readAppLock, writeAppLock } from './appLockStore';
-import { shouldAutoLock, type AppLockConfig } from './appLock';
+import type { AppLockConfig } from './appLock';
+import {
+  forgetStoredVaultPassphrase, lockIdleMinutes, readStoredVaultPassphrase, readWindowsHelloPreference,
+  relockWindowsHello, verifyWindowsHello, windowsHelloAvailable, windowsHelloSupported, writeWindowsHelloPreference,
+} from './windowsHello';
 import { changedBudgetSections } from './budgetChangelog';
 import { appendAudit, diffRecords } from '../../core/audit';
 import { buildBudgetNotifications, unreadBudgetNotifications } from '../../core/notifications';
 import { AppLockScreen } from './views/appLock';
+import { useToday } from './useToday';
 import {
   isNativeShell, onNativeAdd, onNativeFile, onNativeFileError, onNativeLinkError, onNativeLockChange,
   onNativeNavigate, onShellError, readNativeVaultPassphrase, readPendingNativeAdd, readPendingNativeFile,
@@ -287,25 +292,6 @@ function readStorageMode(): StorageMode | null {
   return null;
 }
 
-/**
- * Today's date, refreshed just after midnight so a bill due today starts
- * reducing the Starling balance without needing a reload.
- */
-function useToday(): string {
-  const [today, setToday] = useState(todayIso);
-  useEffect(() => {
-    let timer = 0;
-    const schedule = () => {
-      const now = new Date();
-      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
-      timer = window.setTimeout(() => { setToday(todayIso()); schedule(); }, midnight.getTime() - now.getTime());
-    };
-    schedule();
-    return () => window.clearTimeout(timer);
-  }, []);
-  return today;
-}
-
 /** The phone shell, used for the bottom tabs and the phone layout. */
 function usePhoneShell(): boolean {
   const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches);
@@ -487,10 +473,45 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   const [query, setQuery] = useState('');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [vaultSession, setVaultSession] = useState<UnlockedVault | null>(null);
-  // The PIN lock is device-only: never offered in the demo or an account workspace.
+  // The PIN lock and Windows Hello are device-only: never offered in the demo or
+  // an account workspace.
   const deviceOnly = !demo && user.local;
+  // Windows Hello is offered in every desktop workspace, including a signed-in
+  // cloud one: it protects this device and the vault stored on it. The PIN lock
+  // stays device-only because it is a screen barrier for a local copy.
+  const helloDevice = !demo && windowsHelloSupported();
   const [appLock, setAppLockState] = useState<AppLockConfig | null>(() => (deviceOnly ? readAppLock() : null));
-  const [appLocked, setAppLocked] = useState(() => deviceOnly && Boolean(readAppLock()));
+  const [helloAvailable, setHelloAvailable] = useState<boolean | null>(null);
+  const [helloEnabled, setHelloEnabledState] = useState(() => helloDevice && readWindowsHelloPreference());
+  const [appLocked, setAppLocked] = useState(() => (deviceOnly && Boolean(readAppLock()))
+    || (helloDevice && readWindowsHelloPreference()));
+
+  useEffect(() => {
+    if (!helloDevice) return;
+    let live = true;
+    void windowsHelloAvailable().then((available) => { if (live) setHelloAvailable(available); });
+    return () => { live = false; };
+  }, [helloDevice]);
+
+  // Locking ends the verification window: a PIN unlock afterwards must not hand
+  // back a passphrase that an earlier Hello check released.
+  useEffect(() => {
+    if (appLocked) void relockWindowsHello();
+  }, [appLocked]);
+
+  const setHelloEnabled = (enabled: boolean) => {
+    writeWindowsHelloPreference(enabled);
+    setHelloEnabledState(enabled);
+    if (!enabled) {
+      void forgetStoredVaultPassphrase();
+      setAppLocked(Boolean(appLock));
+    }
+  };
+
+  const helloUnlock = async () => {
+    const result = await verifyWindowsHello('Unlock FinanceHub');
+    return result.verified;
+  };
 
   // iPhone shell: Face ID (or the device passcode) has already been answered
   // before the web view is visible, and the Keychain holds the vault passphrase.
@@ -498,6 +519,31 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   const shellVaultUnlock = isNativeShell();
   const [shellUnlockTick, setShellUnlockTick] = useState(0);
   const vaultCiphertext = state.vault?.ciphertext ?? null;
+  // Windows mirrors the iPhone Keychain: once Hello has opened the app, a
+  // passphrase kept behind it reopens the vault without a second prompt. It is
+  // tried once per unlock, so the vault's own Lock button is not undone a moment
+  // later by this effect.
+  const helloVaultTried = useRef(false);
+  useEffect(() => {
+    if (appLocked) helloVaultTried.current = false;
+  }, [appLocked]);
+  useEffect(() => {
+    const vault = state.vault;
+    if (!helloEnabled || appLocked || vaultSession || !vault || helloVaultTried.current) return;
+    helloVaultTried.current = true;
+    let live = true;
+    void readStoredVaultPassphrase().then(async (stored) => {
+      if (!live || stored.state !== 'ok') return;
+      try {
+        const session = await unlockVault(vault, stored.passphrase);
+        if (live) setVaultSession(session);
+      } catch {
+        // Re-keyed elsewhere: the vault stays locked behind its passphrase.
+      }
+    });
+    return () => { live = false; };
+  }, [helloEnabled, appLocked, vaultSession, vaultCiphertext]);
+
   useEffect(() => {
     const vault = state.vault;
     if (!shellVaultUnlock || vaultSession || !vault) return;
@@ -693,14 +739,15 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
 
   // Real activity restarts the idle window; a hidden or background window still
   // locks, because the check compares elapsed wall-clock time.
+  const lockAfterMinutes = lockIdleMinutes(appLock);
   useEffect(() => {
-    if (!appLock || appLocked || demo) return;
+    if ((!appLock && !helloEnabled) || appLocked || demo) return;
     let lastActivity = Date.now();
     const bump = () => { lastActivity = Date.now(); };
     const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove'] as const;
     for (const name of events) window.addEventListener(name, bump, { passive: true });
     const timer = window.setInterval(() => {
-      if (!shouldAutoLock(appLock, lastActivity, Date.now())) return;
+      if (Date.now() - lastActivity < lockAfterMinutes * 60_000) return;
       setAppLocked(true);
       setVaultSession(null);
       setPalette(false);
@@ -709,7 +756,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
       for (const name of events) window.removeEventListener(name, bump);
       window.clearInterval(timer);
     };
-  }, [appLock, appLocked, demo]);
+  }, [appLock, helloEnabled, appLocked, demo, lockAfterMinutes]);
 
   const notify = (message: string) => {
     setToast(message);
@@ -769,7 +816,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   };
 
   const lockNow = () => {
-    if (!appLock) return;
+    if (!appLock && !helloEnabled) return;
     setAppLocked(true);
     // A locked app must not leave provider credentials unlocked in memory.
     setVaultSession(null);
@@ -840,12 +887,19 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     void sync.syncNow();
   };
 
-  if (appLocked && appLock) {
+  if (appLocked && (appLock || helloEnabled)) {
     return (
       <AppLockScreen
         config={appLock}
+        helloAvailable={helloAvailable}
+        helloEnabled={helloEnabled}
+        vault={state.vault ?? null}
+        onHelloUnlock={helloUnlock}
         onUnlocked={() => setAppLocked(false)}
-        onRemoved={() => setAppLock(null)}
+        onRemoved={() => {
+          if (appLock) setAppLock(null);
+          else { setHelloEnabled(false); setAppLocked(false); }
+        }}
       />
     );
   }
@@ -888,6 +942,9 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     vault: state.vault ?? null,
     appLock,
     setAppLock,
+    windowsHello: helloDevice
+      ? { available: helloAvailable === true, enabled: helloEnabled, setEnabled: setHelloEnabled }
+      : undefined,
     lockNow,
     vaultSession,
     setVault,
@@ -1132,11 +1189,11 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
             >
               {themeLabel(nextTheme(state.theme))}
             </button>
-            {deviceOnly && appLock && (
+            {((deviceOnly && appLock) || helloEnabled) && (
               <button
                 className="btn ghost"
                 onClick={lockNow}
-                title={`Lock FinanceHub now (also locks after ${appLock.idleMinutes} minutes idle)`}
+                title={`Lock FinanceHub now (also locks after ${lockAfterMinutes} minutes idle)`}
                 aria-label="Lock FinanceHub"
               >
                 🔒 Lock

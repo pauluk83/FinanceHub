@@ -27,9 +27,10 @@ release also attaches `SHA256SUMS.txt` for verification.
 - **Application changelog** at `#app-changelog` and in Tools, generated from
   [`CHANGELOG.md`](./CHANGELOG.md) on every build.
 - **Credential vault** for provider logins: PBKDF2-SHA-256 + AES-256-GCM, unlocked by a
-  passphrase that is never stored or synced.
-- **Local app lock** for device-only workspaces: a 4–8 digit PIN, idle auto-lock and
-  throttled retries. This is a screen barrier, not database encryption.
+  passphrase that is never sent or synced. On Windows it can be kept in the DPAPI store
+  behind Windows Hello, and on the iPhone in the Keychain behind Face ID.
+- **Local app lock** for device-only workspaces: a 4–8 digit PIN or Windows Hello, idle
+  auto-lock and throttled retries. This is a screen barrier, not database encryption.
 - **Cloud sync** (optional): Supabase sign-in, whole-document sync, an outbox with
   retries, conflict snapshots and a conflict-review screen.
 - **People statements**: device-local read-only statement sign-ins scoped to one person.

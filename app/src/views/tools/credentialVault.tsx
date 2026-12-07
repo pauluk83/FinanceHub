@@ -6,6 +6,7 @@ import {
   VAULT_MAX_HINT, VAULT_MIN_PASSPHRASE, type VaultField, type VaultSecrets,
 } from '../../vault';
 import { forgetNativeVaultPassphrase, isNativeShell, saveNativeVaultPassphrase } from '../../nativeShell';
+import { readStoredVaultPassphrase, storeVaultPassphrase, verifyWindowsHello, windowsHelloStatus } from '../../windowsHello';
 
 const VAULT_PROVIDERS: { key: string; label: string; fields: { key: VaultField; label: string }[] }[] = [
   { key: 'rent', label: 'Rent', fields: [{ key: 'username', label: 'Username' }, { key: 'password', label: 'Password' }, { key: 'chargeLetterPassword', label: 'Charge letter password' }] },
@@ -21,7 +22,7 @@ function vaultErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'The credential vault could not be opened.';
 }
 
-export function CredentialVault({ ds, update, notify, vault, vaultSession, setVault, setVaultSession }: Pick<ViewProps, 'ds' | 'update' | 'notify' | 'vault' | 'vaultSession' | 'setVault' | 'setVaultSession'>) {
+export function CredentialVault({ ds, update, notify, vault, vaultSession, setVault, setVaultSession, windowsHello }: Pick<ViewProps, 'ds' | 'update' | 'notify' | 'vault' | 'vaultSession' | 'setVault' | 'setVaultSession' | 'windowsHello'>) {
   const [passphrase, setPassphrase] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [draft, setDraft] = useState<VaultSecrets>(() => vaultSession?.secrets ?? {});
@@ -31,6 +32,7 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
   const [newPassphrase, setNewPassphrase] = useState('');
   const [newConfirmation, setNewConfirmation] = useState('');
   const [newHint, setNewHint] = useState('');
+  const [helloStored, setHelloStored] = useState(false);
   const legacy = useMemo(() => legacySecrets(ds), [ds]);
   const hasLegacy = Object.keys(legacy).length > 0;
 
@@ -41,6 +43,15 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
   useEffect(() => {
     setNewHint(vault?.hint ?? '');
   }, [vault?.hint]);
+
+  // The Hello button only appears once this device actually holds a passphrase:
+  // prompting for nothing is a dead end.
+  useEffect(() => {
+    if (!windowsHello?.enabled) { setHelloStored(false); return; }
+    let live = true;
+    void windowsHelloStatus().then((status) => { if (live) setHelloStored(status.passphraseSaved); });
+    return () => { live = false; };
+  }, [windowsHello?.enabled, vaultSession]);
 
   const create = async () => {
     setError('');
@@ -59,7 +70,9 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
       setVault(created.vault);
       setVaultSession(created.session);
       // iPhone: keep the passphrase behind Face ID so the vault reopens with the app.
+      // Windows: same idea, kept in the DPAPI store behind a Windows Hello check.
       if (isNativeShell()) void saveNativeVaultPassphrase(passphrase);
+      else if (windowsHello?.enabled) await storeVaultPassphrase(passphrase);
       setDraft(initial);
       if (Object.keys(initial).length) update((dataset) => stripLegacySecrets(dataset));
       setPassphrase('');
@@ -81,11 +94,42 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
       const session = await unlockVault(vault, passphrase);
       setVaultSession(session);
       if (isNativeShell()) void saveNativeVaultPassphrase(passphrase);
+      else if (windowsHello?.enabled) await storeVaultPassphrase(passphrase);
       setDraft(session.secrets);
       setPassphrase('');
       notify('Credential vault unlocked');
     } catch (reason) {
       setError(vaultErrorMessage(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const helloUnlock = async () => {
+    if (!vault) return;
+    setError('');
+    setBusy(true);
+    const check = await verifyWindowsHello('Unlock the FinanceHub credential vault');
+    if (!check.verified) {
+      setBusy(false);
+      setError(check.message ?? 'Windows Hello did not verify you.');
+      return;
+    }
+    const stored = await readStoredVaultPassphrase();
+    if (stored.state !== 'ok') {
+      setBusy(false);
+      setError(stored.state === 'none'
+        ? 'No passphrase is saved yet. Unlock the vault with its passphrase once while Windows Hello is on.'
+        : 'Windows Hello could not release the saved passphrase. Use the passphrase instead.');
+      return;
+    }
+    try {
+      const session = await unlockVault(vault, stored.passphrase);
+      setVaultSession(session);
+      setDraft(session.secrets);
+      notify('Credential vault unlocked with Windows Hello');
+    } catch {
+      setError('The saved passphrase no longer opens this vault. Unlock it with the passphrase and it will be saved again.');
     } finally {
       setBusy(false);
     }
@@ -124,6 +168,7 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
       setVault(rotated.vault);
       setVaultSession(rotated.session);
       if (isNativeShell()) void saveNativeVaultPassphrase(newPassphrase);
+      else if (windowsHello?.enabled) await storeVaultPassphrase(newPassphrase);
       setDraft(rotated.session.secrets);
       setNewPassphrase('');
       setNewConfirmation('');
@@ -173,7 +218,10 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
     >
       <div style={{ padding: 16, display: 'grid', gap: 14 }}>
         <div className="muted small">
-          The vault is protected with a passphrase you choose. Only ciphertext is stored in the budget and synced to your account; the passphrase is never stored, sent or recoverable. Use the same passphrase on Windows and the hosted app. An optional hint is stored unencrypted so the locked screen can show it — never put the passphrase itself in it.
+          The vault is protected with a passphrase you choose. Only ciphertext is stored in the budget and synced to your account; the passphrase is never sent and cannot be recovered by FinanceHub. Use the same passphrase on Windows and the hosted app. An optional hint is stored unencrypted so the locked screen can show it — never put the passphrase itself in it.
+          {windowsHello?.enabled
+            ? ' Windows Hello is on, so this device also keeps the passphrase in the Windows-protected store and only releases it after a Hello check.'
+            : ''}
         </div>
 
         {hasLegacy && !vault && (
@@ -210,6 +258,11 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn primary" onClick={unlock} disabled={busy || !passphrase}>{busy ? 'Unlocking…' : 'Unlock vault'}</button>
+              {windowsHello?.enabled && windowsHello.available && helloStored && (
+                <button className="btn" onClick={() => void helloUnlock()} disabled={busy}>
+                  Unlock with Windows Hello
+                </button>
+              )}
               <button className="btn ghost" onClick={deleteVault} disabled={busy}>Delete vault and start again</button>
             </div>
             {vault.hint && (
@@ -218,7 +271,7 @@ export function CredentialVault({ ds, update, notify, vault, vaultSession, setVa
               </div>
             )}
             <div className="muted small">
-              <strong>Forgotten passphrase?</strong> There is no reset and no recovery key — the passphrase is never stored, so nobody can unlock the ciphertext without it. The hint above is the only reminder this vault keeps. If it does not help, delete the vault and create a new one: your budget, transactions, bills and provider ledgers stay exactly as they are, and only the saved provider logins are lost.
+              <strong>Forgotten passphrase?</strong> There is no reset and no recovery key — the passphrase is never sent to FinanceHub, so nobody can unlock the ciphertext without it. If Windows Hello is on, turning it off also forgets any passphrase kept on this device. If the hint does not help, delete the vault and create a new one: your budget, transactions, bills and provider ledgers stay exactly as they are, and only the saved provider logins are lost.
             </div>
           </>
         )}

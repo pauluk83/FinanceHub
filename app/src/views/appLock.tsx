@@ -14,7 +14,9 @@ import {
   type AppLockConfig,
 } from '../appLock';
 import { readLockAttempts, saveLockAttempts } from '../appLockStore';
+import { unlockVault, type EncryptedVault } from '../vault';
 import { APP_VERSION } from '../version';
+import { WINDOWS_HELLO_IDLE_MINUTES, verifyWindowsHello } from '../windowsHello';
 
 function idleLabel(minutes: number): string {
   return minutes === 1 ? '1 minute' : `${minutes} minutes`;
@@ -33,10 +35,20 @@ function LockIcon() {
 
 export function AppLockScreen({
   config,
+  helloAvailable,
+  helloEnabled,
+  vault,
+  onHelloUnlock,
   onUnlocked,
   onRemoved,
 }: {
-  config: AppLockConfig;
+  config: AppLockConfig | null;
+  /** The encrypted vault, used as proof when Windows Hello cannot be used. */
+  vault: EncryptedVault | null;
+  /** null while the first availability check is still running. */
+  helloAvailable: boolean | null;
+  helloEnabled: boolean;
+  onHelloUnlock: () => Promise<boolean>;
   onUnlocked: () => void;
   onRemoved: () => void;
 }) {
@@ -46,6 +58,12 @@ export function AppLockScreen({
   const [forgot, setForgot] = useState(false);
   const [attempts, setAttempts] = useState(() => readLockAttempts());
   const [now, setNow] = useState(() => Date.now());
+  const [helloBusy, setHelloBusy] = useState(false);
+  const [helloError, setHelloError] = useState('');
+  const [escapeOpen, setEscapeOpen] = useState(false);
+  const [escapePassphrase, setEscapePassphrase] = useState('');
+  const [escapeError, setEscapeError] = useState('');
+  const [escapeBusy, setEscapeBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const waiting = attempts.blockedUntil - now;
@@ -92,15 +110,141 @@ export function AppLockScreen({
     );
   };
 
-  const removeLock = () => {
+  const unlockWithHello = async () => {
+    setHelloError('');
+    setHelloBusy(true);
+    const result = await onHelloUnlock();
+    setHelloBusy(false);
+    if (result) onUnlocked();
+    else setHelloError(config
+      ? 'Windows Hello did not confirm it was you. Use your PIN, or try again.'
+      : 'Windows Hello did not confirm it was you. Try again, or turn the lock off below.');
+  };
+
+  const removeLock = async () => {
     if (!window.confirm(
       'Remove the app lock and open FinanceHub?\n\n'
       + 'The budget and its data are not deleted. The lock is only a screen barrier, '
       + 'so removing it does not change or expose anything that was not already on this device.',
     )) return;
+    // With Windows Hello on, removing the lock is itself a way past it, so it
+    // needs the same check. When Hello is unavailable the lock can still be
+    // removed, or a removed Hello device would strand the workspace.
+    if (helloEnabled && helloAvailable === true) {
+      setHelloError('');
+      setHelloBusy(true);
+      const confirmed = await onHelloUnlock();
+      setHelloBusy(false);
+      if (!confirmed) {
+        setHelloError('Windows Hello did not confirm it was you, so the lock stayed on.');
+        return;
+      }
+    }
     saveLockAttempts({ failures: 0, blockedUntil: 0 });
     onRemoved();
   };
+
+  /**
+   * The way out when Hello cannot confirm it is you (a broken camera, a Hello
+   * PIN that no longer works). It is not a one-tap bypass: a vault passphrase
+   * has to open the vault first, and without a vault it asks for a confirmation.
+   */
+  const unlockWithoutHello = async () => {
+    setEscapeError('');
+    if (vault) {
+      if (!escapePassphrase) {
+        setEscapeError('Enter the credential vault passphrase.');
+        return;
+      }
+      setEscapeBusy(true);
+      try {
+        await unlockVault(vault, escapePassphrase);
+      } catch {
+        setEscapeBusy(false);
+        setEscapeError('That passphrase did not unlock the vault.');
+        return;
+      }
+      setEscapeBusy(false);
+    } else if (!window.confirm('Open FinanceHub and turn the Windows Hello lock off?')) {
+      return;
+    }
+    saveLockAttempts({ failures: 0, blockedUntil: 0 });
+    onRemoved();
+  };
+
+  // Windows Hello without a PIN: the Hello check is the whole lock.
+  if (!config) {
+    return (
+      <div className="lock-screen" role="dialog" aria-modal="true" aria-label="FinanceHub is locked">
+        <div className="lock-card">
+          <div className="lock-mark"><LockIcon /></div>
+          <span className="auth-kicker">Windows Hello</span>
+          <h1>FinanceHub is locked</h1>
+          <p className="lock-sub">Confirm it is you with Windows Hello to open this workspace.</p>
+          <div className="lock-form">
+            <button
+              className="btn primary auth-submit"
+              type="button"
+              onClick={() => void unlockWithHello()}
+              disabled={helloBusy || helloAvailable !== true}
+            >
+              {helloBusy
+                ? 'Waiting for Windows Hello…'
+                : helloAvailable === null ? 'Checking Windows Hello…' : 'Unlock with Windows Hello'}
+            </button>
+            {helloError && <div className="auth-alert auth-error" role="alert">{helloError}</div>}
+            {helloAvailable === true && !escapeOpen && (
+              <button type="button" className="auth-link lock-link" onClick={() => setEscapeOpen(true)}>
+                Can't use Windows Hello?
+              </button>
+            )}
+            {helloAvailable === true && escapeOpen && (
+              <>
+                {vault && (
+                  <label className="auth-field">
+                    <span>Vault passphrase</span>
+                    <input
+                      className="auth-input"
+                      type="password"
+                      autoComplete="off"
+                      value={escapePassphrase}
+                      onChange={(event) => setEscapePassphrase(event.target.value)}
+                      onKeyDown={(event) => { if (event.key === 'Enter') void unlockWithoutHello(); }}
+                      disabled={escapeBusy}
+                    />
+                  </label>
+                )}
+                <button className="btn" type="button" onClick={() => void unlockWithoutHello()} disabled={escapeBusy}>
+                  {escapeBusy ? 'Checking…' : 'Open and turn the lock off'}
+                </button>
+                {escapeError && <div className="auth-alert auth-error" role="alert">{escapeError}</div>}
+                <button
+                  type="button"
+                  className="auth-link lock-link"
+                  onClick={() => { setEscapeOpen(false); setEscapeError(''); }}
+                >
+                  Back to Windows Hello
+                </button>
+              </>
+            )}
+            {helloAvailable === false && (
+              <>
+                <div className="auth-alert auth-notice" role="status">
+                  Windows Hello is not available on this device. Turn the lock off to open the workspace.
+                </div>
+                <button type="button" className="auth-link lock-link" onClick={() => void removeLock()}>
+                  Turn off the Windows Hello lock
+                </button>
+              </>
+            )}
+          </div>
+          <p className="lock-foot">
+            Locks after {idleLabel(WINDOWS_HELLO_IDLE_MINUTES)} idle · v{APP_VERSION}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="lock-screen" role="dialog" aria-modal="true" aria-label="FinanceHub is locked">
@@ -113,6 +257,21 @@ export function AppLockScreen({
             ? 'A PIN cannot be recovered or reset from here.'
             : 'Enter the PIN set for this device to open the local workspace.'}
         </p>
+
+        {helloEnabled && helloAvailable === true && !forgot && (
+          <div className="lock-form lock-hello">
+            <button
+              className="btn primary auth-submit"
+              type="button"
+              onClick={() => void unlockWithHello()}
+              disabled={helloBusy || busy || counting}
+            >
+              {helloBusy ? 'Waiting for Windows Hello…' : 'Unlock with Windows Hello'}
+            </button>
+            {helloError && <div className="auth-alert auth-error" role="alert">{helloError}</div>}
+            <div className="lock-divider"><span>or use your PIN</span></div>
+          </div>
+        )}
 
         {!forgot ? (
           <form className="lock-form" onSubmit={(event) => void submit(event)} noValidate>
@@ -156,8 +315,8 @@ export function AppLockScreen({
                 the workspace without changing or deleting any data.
               </span>
             </div>
-            <button className="btn primary auth-submit" type="button" onClick={removeLock}>
-              Remove the app lock and open
+            <button className="btn primary auth-submit" type="button" onClick={() => void removeLock()}>
+              {helloBusy ? 'Checking Windows Hello…' : 'Remove the app lock and open'}
             </button>
             <button className="btn ghost auth-submit" type="button" onClick={() => setForgot(false)}>
               Back to PIN entry
@@ -382,10 +541,75 @@ export function AppLockSection({
           <p className="muted small" style={{ margin: 0 }}>
             The lock is on for this workspace. It starts locked whenever FinanceHub opens, and the
             top bar has a <strong>Lock</strong> button. Provider credentials unlocked in the vault are
-            sealed again when this PIN locks the app; on the iPhone the Face ID lock covers the whole
+            sealed again when the app locks; on the iPhone the Face ID lock covers the whole
             app instead and leaves the vault open.
           </p>
         )}
+      </div>
+    </Section>
+  );
+}
+
+export function WindowsHelloSection({
+  hello,
+  vaultUnlocked,
+  notify,
+}: {
+  hello?: { available: boolean; enabled: boolean; setEnabled: (enabled: boolean) => void };
+  vaultUnlocked: boolean;
+  notify: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!hello) return null;
+
+  const toggle = async () => {
+    setError('');
+    if (hello.enabled) {
+      hello.setEnabled(false);
+      notify('Windows Hello off — the saved vault passphrase was forgotten');
+      return;
+    }
+    setBusy(true);
+    const result = await verifyWindowsHello('Turn on Windows Hello unlock for FinanceHub');
+    setBusy(false);
+    if (!result.verified) {
+      setError(result.message ?? 'Windows Hello did not verify you, so nothing changed.');
+      return;
+    }
+    hello.setEnabled(true);
+    notify('Windows Hello on — it unlocks this app and the saved vault passphrase');
+  };
+
+  return (
+    <Section
+      title="Windows Hello"
+      sub="Unlock FinanceHub, and the credential vault, with your face, fingerprint or Hello PIN"
+      actions={(
+        <Badge tone={hello.enabled ? 'green' : hello.available ? 'amber' : 'neutral'}>
+          {hello.enabled ? 'On' : hello.available ? 'Off' : 'Not available'}
+        </Badge>
+      )}
+    >
+      <div style={{ padding: 16, display: 'grid', gap: 12 }}>
+        <p className="muted small" style={{ margin: 0 }}>
+          {hello.available
+            ? 'Windows Hello can open this app and the credential vault. While it is on, the vault passphrase is kept in the Windows-protected store and released only for two minutes after a successful Hello check. Turning it off forgets that copy.'
+            : 'Windows Hello is not set up for this Windows account. Set it up in Windows Settings, then reopen FinanceHub.'}
+        </p>
+        {hello.enabled && (
+          <p className="muted small" style={{ margin: 0 }}>
+            {vaultUnlocked
+              ? 'Lock and unlock the vault with its passphrase once more so Windows Hello can reopen it next time.'
+              : 'The vault opens with Windows Hello after it has been unlocked once with its passphrase while this is on.'}
+          </p>
+        )}
+        {error && <div className="auth-alert auth-error" role="alert">{error}</div>}
+        <div>
+          <button className="btn" type="button" disabled={!hello.available || busy} onClick={() => void toggle()}>
+            {busy ? 'Checking…' : hello.enabled ? 'Turn off Windows Hello' : 'Turn on Windows Hello'}
+          </button>
+        </div>
       </div>
     </Section>
   );

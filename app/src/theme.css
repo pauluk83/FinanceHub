@@ -1455,6 +1455,21 @@ tr.locked td { color: var(--muted); }
 .lock-link { justify-self: center; }
 .lock-foot { margin: 4px 0 0; color: var(--faint); font-size: 11px; }
 
+/* Windows Hello: the same button leads the lock card and the app-lock settings. */
+.lock-hello { margin-bottom: 2px; }
+.lock-divider {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  color: var(--faint);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.lock-divider::before,
+.lock-divider::after { content: ''; height: 1px; background: var(--line); }
+
 /* ------------------------------------------------- app update */
 .update-backdrop {
   position: fixed; inset: 0; z-index: 120;

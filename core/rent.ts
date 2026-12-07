@@ -99,6 +99,25 @@ export function rentPaymentPenceForMonth(rent: RentProvider, year: number, month
 }
 
 /**
+ * The date the Rent balance card reads through. The live year follows today,
+ * so a charge that has already landed shows on the card instead of waiting for
+ * the As-of date to be moved; it never reads behind As-of, and a year that is
+ * not the target year keeps its closing balance.
+ */
+export function rentBalanceThrough({ year, targetYear, asOfDate, today }: {
+  year: number;
+  targetYear: number;
+  asOfDate: string;
+  today: string;
+}): string {
+  if (year !== targetYear) return `${year}-12-31`;
+  // A target year that has not started (or has already ended) has no "today"
+  // inside it, so the card reads that year's own closing balance.
+  if (Number(today.slice(0, 4)) !== year) return `${year}-12-31`;
+  return today > asOfDate ? today : asOfDate;
+}
+
+/**
  * Rent ledger as of a date, computed by SUMIFS over the amount column rather
  * than by row order: the brought-forward row is part of the amount column, so
  * charges plus payments is the balance.

@@ -25,7 +25,8 @@ Data flows:
    (`settings.state_json`) and reads it back on the same or another device.
 3. Provider logins, when saved, are encrypted in the browser with a user passphrase
    (PBKDF2-SHA-256 + AES-256-GCM) before being placed in the synced document. The
-   passphrase is never stored.
+   passphrase is never sent to us. When the device lock is on it is kept only on that
+   device behind Face ID (iPhone Keychain) or Windows Hello (DPAPI store).
 4. Encrypted backups and restore points are created locally. Automatic daily restore
    points use a random key held in the device secure store; manual exports use the
    user's passphrase.
@@ -54,7 +55,7 @@ mass-market service.
 | Account takeover exposes the cloud budget | Medium / High | Supabase Auth, PKCE, passkeys available, session revocation, RLS, private deployment | Medium until passkey enrolment and enforcement are tested |
 | Cloud database or backup access exposes financial data | Low–Medium / High | RLS, anon key only in client, service-role key server-side, processor controls, encrypted vault | Medium; cloud document is plaintext at rest |
 | Stolen device exposes local budget | Medium / High | OS account, DPAPI/Keychain value store, optional PIN app lock, no plaintext provider secrets | Medium; local budget is readable by the OS user |
-| Provider credentials leak | Low / High | Client-side E2EE vault, legacy fields stripped, passphrase never stored | Low–Medium; forgotten passphrase means no recovery |
+| Provider credentials leak | Low / High | Client-side E2EE vault, legacy fields stripped, passphrase never sent | Low–Medium; forgotten passphrase means no recovery |
 | Backup is lost or unreadable | Medium / Medium | Seven restore points, automatic daily point, encrypted export, safety copy before restore | Low |
 | Deletion is incomplete | Medium / High | `delete_my_account` cascades from `auth.users`; local copies and exports are separate | Medium until the throwaway-account test passes |
 | Sync conflict snapshots retain old data | Low / Medium | Local 25-conflict cap and two bounded snapshot pairs; cloud metadata, with historical rows to verify; purge action | Low after purge is verified |
@@ -173,7 +174,7 @@ before the production conditions in A.7 are closed.
 | R2 | Cloud database or backup access exposes the full financial record | Low–Medium / High | RLS, anon key only in client, service-role key server-side, provider controls; document is not E2EE | Medium–High; unsigned proposal to accept the risk instead of wider encryption | Owner + engineering |
 | R3 | Hosted-web XSS or shared-device access steals the hosted session or account settings | Medium / High | CSP, React escaping, no third-party scripts; no secure browser storage | High until the public web is demo/account-settings-only, no real budget is loaded, and the live build is checked | Engineering |
 | R4 | Stolen Windows device exposes the local budget | Medium / High | Windows account, DPAPI per-value encryption, optional PIN lock; SQLite not SQLCipher | Medium; owner position is to keep DPAPI and narrow the at-rest claim, implementation pending | Engineering |
-| R5 | Provider credentials leak from the vault or an old revision | Low / High | AES-256-GCM, PBKDF2 600k, passphrase never stored, legacy fields stripped; old ciphertext can remain | Low–Medium; rotate provider passwords after suspected exposure | Owner + engineering |
+| R5 | Provider credentials leak from the vault or an old revision | Low / High | AES-256-GCM, PBKDF2 600k, passphrase never sent, legacy fields stripped; old ciphertext can remain | Low–Medium; rotate provider passwords after suspected exposure | Owner + engineering |
 | R6 | Named person’s portal data is read on a shared device | Medium / Medium | Portal is device-local, password-hashed and read-only; no server access control | Medium; disclose device-local nature and offer deletion | Product |
 | R7 | Feedback contains sensitive free text and is stored unencrypted | Low–Medium / Medium | Local only, 2,000-character cap, 100-item cap, user deletion | Low–Medium | Product |
 | R8 | Exported plain JSON backup is lost or shared | Medium / High | User-initiated export, warning, encrypted backup option; credentials stripped | Medium; user-controlled residual risk | Owner |

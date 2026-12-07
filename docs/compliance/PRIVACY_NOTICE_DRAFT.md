@@ -102,8 +102,10 @@ privacy notice also apply.
 
 If you choose to save logins for provider websites, the username, password, charge-letter
 password and access-bill value are encrypted on your device with a passphrase you choose.
-The passphrase is never stored or sent to us. Only the encrypted vault is placed in the
-synced budget. If you forget the passphrase, the saved logins cannot be recovered.
+The passphrase is never sent to us. If you turn on the device lock it is kept on that
+device only, behind Face ID on the iPhone or Windows Hello on Windows; otherwise it is not
+stored at all. Only the encrypted vault is placed in the synced budget. If you forget the
+passphrase, the saved logins cannot be recovered.
 
 ### People portal
 

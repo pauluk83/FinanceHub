@@ -6,13 +6,47 @@ import { buildEngine, type Dataset } from '../core/engine.ts';
 import {
   applyMonthlyPaymentChange,
   applyMonthlyRentChange,
+  rentBalanceThrough,
   rentChangeTargets,
+  rentLedgerThrough,
   weeklyRentPence,
 } from '../core/rent.ts';
 
 test('weekly rent is one quarter of the monthly rent', () => {
   assert.equal(weeklyRentPence(46472), 11618);
   assert.equal(weeklyRentPence(50000), 12500);
+});
+
+test('the rent balance card follows today, never behind the as-of date', () => {
+  const live = { year: 2026, targetYear: 2026, asOfDate: '2026-11-30', today: '2026-12-07' };
+  assert.equal(rentBalanceThrough(live), '2026-12-07', 'a charge after as-of still shows on the card');
+
+  // A future-dated as-of date is the better picture, so it wins.
+  assert.equal(rentBalanceThrough({ ...live, asOfDate: '2026-12-31' }), '2026-12-31');
+
+  // A year that is not the live year keeps its own closing balance.
+  assert.equal(rentBalanceThrough({ ...live, year: 2025 }), '2025-12-31');
+  assert.equal(rentBalanceThrough({ ...live, year: 2027 }), '2027-12-31');
+
+  // A target year that has not started reads its own close, not a date in the
+  // year that happens to be today.
+  assert.equal(
+    rentBalanceThrough({ year: 2027, targetYear: 2027, asOfDate: '2026-11-30', today: '2026-12-07' }),
+    '2027-12-31',
+  );
+});
+
+test('the card reads the current balance through today from the ledger', () => {
+  const rent = {
+    entries: [
+      { date: '2026-11-27', description: 'Payment from Zane', amountPence: 50000, balancePence: 50000 },
+      { date: '2026-11-29', description: 'Rent Charge', amountPence: -11618, balancePence: 38382 },
+      { date: '2026-12-06', description: 'Rent Charge', amountPence: -11618, balancePence: 26764 },
+    ],
+  };
+  const through = rentBalanceThrough({ year: 2026, targetYear: 2026, asOfDate: '2026-11-30', today: '2026-12-07' });
+  assert.equal(rentLedgerThrough(rent, through).balancePence, 26764);
+  assert.equal(rentLedgerThrough(rent, '2026-11-30').balancePence, 38382);
 });
 
 test('rent change updates only future non-zero rent charges and recalculates balances', () => {

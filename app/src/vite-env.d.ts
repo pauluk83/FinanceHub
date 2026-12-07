@@ -81,5 +81,15 @@ interface Window {
     bank?: { starling?: DesktopStarlingBridge };
     updater?: import('./update').DesktopUpdaterBridge;
     print?: import('./print').DesktopPrintBridge;
+    windowsHello?: {
+      status(): Promise<{ ok: boolean; value?: { supported: boolean; available: boolean; enabled: boolean; passphraseSaved?: boolean; reason?: string }; error?: string }>;
+      verify(message: string): Promise<{ ok: boolean; value?: { ok: boolean; verified: boolean; reason: string; error?: string }; error?: string }>;
+      relock(): Promise<{ ok: boolean; value?: { ok: boolean }; error?: string }>;
+    };
+    vaultPassphrase?: {
+      read(): Promise<{ ok: boolean; value?: { state: 'ok'; passphrase: string } | { state: 'none' } | { state: 'locked' } | { state: 'disabled' }; error?: string }>;
+      save(passphrase: string): Promise<{ ok: boolean; value?: { ok: boolean; error?: string }; error?: string }>;
+      forget(): Promise<{ ok: boolean; value?: { ok: boolean; error?: string }; error?: string }>;
+    };
   };
 }

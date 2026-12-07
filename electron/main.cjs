@@ -7,6 +7,7 @@ const fs = require('fs');
 const { spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 const { createSecureStore } = require('./secure-store.cjs');
+const { createWindowsHello, nativeWindowHandle } = require('./windows-hello.cjs');
 const { writePdf } = require('./print-pdf.cjs');
 const { pdfFileName } = require('./pdf-name.cjs');
 const { parseOAuthCallback } = require('./oauthCallback.cjs');
@@ -18,6 +19,7 @@ const {
 } = require('./update-core.cjs');
 
 let secureStore = null;
+let windowsHello = null;
 let mainWindow = null;
 let oauthServer = null;
 let closeAllowed = false;
@@ -373,6 +375,34 @@ function registerSecureStorage() {
   });
 }
 
+/**
+ * Windows Hello: the app lock and the saved vault passphrase both go through
+ * this. The passphrase is only released after a real Hello verification, and
+ * only when the opt-in preference is on.
+ */
+function registerWindowsHello() {
+  windowsHello = createWindowsHello({ getSecureStore: () => secureStore });
+
+  const reply = async (event, action) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted renderer' };
+    try {
+      return { ok: true, value: await action() };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Windows Hello failed' };
+    }
+  };
+
+  ipcMain.handle('windows-hello:status', (event) => reply(event, () => windowsHello.status()));
+  ipcMain.handle('windows-hello:verify', (event, message) => reply(event, () => windowsHello.verify({
+    hwnd: nativeWindowHandle(mainWindow),
+    message: typeof message === 'string' ? message : 'Unlock FinanceHub',
+  })));
+  ipcMain.handle('windows-hello:relock', (event) => reply(event, () => windowsHello.lock()));
+  ipcMain.handle('vault-passphrase:read', (event) => reply(event, () => windowsHello.readPassphrase()));
+  ipcMain.handle('vault-passphrase:save', (event, passphrase) => reply(event, () => windowsHello.savePassphrase(passphrase)));
+  ipcMain.handle('vault-passphrase:forget', (event) => reply(event, () => windowsHello.forgetPassphrase()));
+}
+
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
@@ -514,6 +544,18 @@ function installedAsarPath() {
   return path.join(process.resourcesPath, 'app.asar');
 }
 
+/**
+ * The Windows Hello helper sits outside app.asar, so a delta update that only
+ * swaps the asar cannot install it. Until the helper is present, an in-app
+ * update has to go through the full installer.
+ */
+function windowsHelloInstalled() {
+  if (process.platform !== 'win32' || !app.isPackaged) return true;
+  const unpacked = path.join(process.resourcesPath, 'app.asar.unpacked', 'electron', 'windows-hello', 'FinanceHub-Hello.exe');
+  return fs.existsSync(unpacked);
+}
+
+
 async function readInstalledAsar() {
   try {
     return await fs.promises.readFile(installedAsarPath());
@@ -592,7 +634,7 @@ async function checkForUpdate(current) {
     const plan = buildBlockPlan(oldAsar, manifest);
     const requiresFullInstaller = Boolean(
       manifest.runtime?.electron && manifest.runtime.electron !== process.versions.electron,
-    );
+    ) || !windowsHelloInstalled();
     updateManifest = manifest;
     updatePlan = plan;
     return publishUpdate(updateAvailable(manifest, plan, requiresFullInstaller));
@@ -975,6 +1017,10 @@ function createWindow() {
   });
 
   mainWindow = win;
+  // Open maximised: the ledger tables want the width. Maximising before the
+  // first show avoids a visible resize, and the size above stays the restore
+  // size if the window is later un-maximised.
+  win.maximize();
   closeAllowed = false;
   closeRequested = false;
   win.on('close', (event) => {
@@ -1030,6 +1076,7 @@ if (!hasSingleInstanceLock) {
 
     installWebContentsGuards();
     registerSecureStorage();
+    registerWindowsHello();
     registerStarlingBank();
     registerUpdater();
     registerPrint();
