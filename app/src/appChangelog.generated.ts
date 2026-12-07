@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.7",
-  "buildId": "b2e8acc05a58",
+  "buildId": "72abe78a9e5e",
   "builtAt": "2026-12-07",
   "releases": [
     {
@@ -18,7 +18,12 @@ export const APP_CHANGELOG: AppChangelog = {
             "Windows Hello unlocks the app and the credential vault, the window opens maximised, and the Rent balance card follows today",
             "Keep a vault locked by hand closed until Windows Hello is asked again, and tidy the Hello-only lock hint",
             "Close the last Windows Hello bypasses and require the full installer until the Hello helper is present",
-            "Give a Windows Hello lock a vault-passphrase way back in, and hide the Hello vault button until a passphrase is saved"
+            "Give a Windows Hello lock a vault-passphrase way back in, and hide the Hello vault button until a passphrase is saved",
+            "iPhone: Edit and Add cost line on a holiday now bring the form into view, so a tap on a trip far down the list is no longer ignored",
+            "iPhone: every field under the finger is 16px and the shell keeps its place, so tapping the month picker or a bill input cannot zoom the app and leave the tab bar off the screen",
+            "iPhone: saving a holiday or a cost line returns to that trip, and the menu, feedback and update sheets follow the phone shell instead of a wider page",
+            "iPhone: the holiday form opens at its fields, and a renamed or moved trip is scrolled back to after saving",
+            "iPhone: tapping Edit on another trip while a form is open brings the form back into view"
           ]
         }
       ]

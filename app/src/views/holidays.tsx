@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ViewProps } from '../types';
 import { Badge, Empty, Field, Section, Table } from '../components';
 import { dateUk, gbp, parseMoney } from '../format';
@@ -102,6 +102,11 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
   const [openTrips, setOpenTrips] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<HolidayDraft>(emptyDraft);
+  const formRef = useRef<HTMLDivElement | null>(null);
+  const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
+  const returnKey = useRef<string | null>(null);
+  // `nonce` only makes a repeat reveal of the same key a new effect run.
+  const [reveal, setReveal] = useState<{ key: string; nonce: number } | null>(null);
   const allRows = collectRows(ds);
   // The tracker follows the year in the top bar, like every other ledger page.
   const rows = allRows.filter((row) => row.year === year);
@@ -132,6 +137,68 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
   // Trip totals, not every row: a trip whose total already covers its cost lines is counted once.
   const totalSpend = trips.reduce((sum, trip) => sum + (trip.totalPence ?? 0), 0);
 
+  /**
+   * Both forms are conditional and only one is mounted at a time, so one ref can
+   * follow whichever form is open. A null detach is ignored: the effect only
+   * reads the ref while a form is showing, and a new form attaches its node
+   * before that effect runs.
+   */
+  const trackForm = (node: HTMLDivElement | null) => {
+    if (node) formRef.current = node;
+  };
+
+  // The form opens at the top of the section, above the list. On a phone a row
+  // near the bottom of a long tracker sits thousands of pixels below it, so
+  // tapping Edit or Add cost line changed state that was never on screen and
+  // looked like it did nothing. Bring the form into view whenever it opens or
+  // the row being edited changes (a form may already be open).
+  useEffect(() => {
+    if (!formOpen && !costFor) return;
+    const frame = requestAnimationFrame(() => {
+      // 'start', not 'nearest': the holiday form is taller than a phone's
+      // content pane, and 'nearest' aligns its bottom edge, which hides the
+      // name, dates and payment fields under the toolbar.
+      formRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [formOpen, costFor, editing]);
+
+  /** The trip row a row belongs to, so cancelling can return the user to it. */
+  const tripKeyFor = (row: HolidayRow) => trips
+    .find((trip) => [trip.headline, ...trip.extras].some((candidate) => candidate.year === row.year && candidate.index === row.index))
+    ?.key ?? null;
+
+  /**
+   * The trip key a saved holiday will have after the update. The key includes the
+   * dates, so an edit that moves the trip changes it: the reveal has to target
+   * the new key, not the one from when the form opened. Null when the holiday
+   * lands in another year, where this page's list cannot show it.
+   */
+  const savedTripKey = (saved: Holiday, holidayYear: number, removed: HolidayRow | null): string | null => {
+    if (holidayYear !== year) return null;
+    const others = rows
+      .filter((row) => !removed || row.year !== removed.year || row.index !== removed.index)
+      .map((row) => row.holiday);
+    return groupHolidayTrips([...others, saved], (holiday) => holiday)
+      .find((candidate) => candidate.headline === saved || candidate.extras.includes(saved))
+      ?.key ?? null;
+  };
+
+  // After saving, the form closes and the list moves back up: without this the
+  // new or changed row would sit off-screen again, which reads as the save
+  // having done nothing.
+  const revealTrip = (key: string | null) => {
+    if (key) setReveal({ key, nonce: Date.now() });
+  };
+
+  useEffect(() => {
+    if (!reveal) return;
+    const frame = requestAnimationFrame(() => {
+      rowRefs.current.get(reveal.key)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reveal]);
+
   const toggleTrip = (key: string) => setOpenTrips((current) => {
     const next = new Set(current);
     if (next.has(key)) next.delete(key);
@@ -144,6 +211,7 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
     setEditing(null);
     setAdding(true);
     setDraft(emptyDraft());
+    returnKey.current = null;
   };
 
   const openCostLine = (target: CostTarget) => {
@@ -151,6 +219,7 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
     setEditing(null);
     setCostDraft({ label: '', amount: '', paid: '✓ Paid', ref: '', notes: '' });
     setCostFor(target);
+    returnKey.current = target.key;
   };
 
   const saveCostLine = () => {
@@ -176,19 +245,24 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
     setOpenTrips((current) => new Set(current).add(costFor.key));
     notify(`${label} added to ${costFor.trip}`);
     setCostFor(null);
+    revealTrip(costFor.key);
   };
 
   const openEdit = (row: HolidayRow) => {
     setAdding(false);
     setEditing(row);
     setDraft(draftFor(row.holiday));
+    returnKey.current = tripKeyFor(row);
   };
 
   const closeForm = () => {
+    const key = returnKey.current;
+    returnKey.current = null;
     setEditing(null);
     setAdding(false);
     setCostFor(null);
     setDraft(emptyDraft());
+    revealTrip(key);
   };
 
   const save = () => {
@@ -236,6 +310,9 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
     });
 
     notify(editing ? `${event} updated` : `${event} added to the holiday tracker`);
+    // The saved row can carry a new trip key (renamed, or moved to new dates),
+    // so compute where it will land instead of reusing the one from open time.
+    returnKey.current = savedTripKey(next, year, editing);
     closeForm();
   };
 
@@ -268,7 +345,7 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
       </div>
 
       {costFor && (
-        <div style={{ padding: 16, borderBottom: '1px solid var(--line)' }}>
+        <div ref={trackForm} style={{ padding: 16, borderBottom: '1px solid var(--line)' }}>
           <h3 className="card-title">Add a cost line to {costFor.trip}</h3>
           <p className="card-sub">
             {costFor.start ? `${dateUk(costFor.start)} → ${dateUk(costFor.end || costFor.start)}` : 'No dates on this trip'} — the cost line shares the trip's dates and is totalled with it.
@@ -290,13 +367,13 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
           </div>
           <div className="toolbar" style={{ borderBottom: 0, padding: '12px 0 0' }}>
             <button className="btn primary" onClick={saveCostLine}>Add cost line</button>
-            <button className="btn" onClick={() => setCostFor(null)}>Cancel</button>
+            <button className="btn" onClick={closeForm}>Cancel</button>
           </div>
         </div>
       )}
 
       {formOpen && (
-        <div style={{ padding: 16, borderBottom: '1px solid var(--line)' }}>
+        <div ref={trackForm} style={{ padding: 16, borderBottom: '1px solid var(--line)' }}>
           <div className="form-grid">
             <Field label="Holiday name"><input className="input" placeholder="e.g. Unity - Mum" value={draft.event} onChange={(e) => setDraft({ ...draft, event: e.target.value })} /></Field>
             <Field label="Start date"><input className="input" type="date" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} /></Field>
@@ -369,6 +446,11 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
             return (
               <tr
                 key={`${row.year}-${row.index}-${row.holiday.event ?? 'holiday'}`}
+                ref={extra ? undefined : (node) => {
+                  // Keep the last live element for a trip; a detach can arrive
+                  // after its replacement, so only ever overwrite.
+                  if (node) rowRefs.current.set(trip.key, node);
+                }}
                 style={extra ? { background: 'rgba(148, 163, 184, 0.08)' } : undefined}
               >
                 <td style={extra ? { paddingLeft: 30 } : undefined}>

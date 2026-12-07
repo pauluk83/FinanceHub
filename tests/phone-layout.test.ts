@@ -42,7 +42,7 @@ test('the shell fits the view the web view is actually painted in', () => {
   // right-hand cards off the side of the screen. The native size wins.
   assert.match(phone, /\.app \{[\s\S]*?width: var\(--phone-viewport-w, calc\(100% \/ var\(--phone-page-zoom, 1\)\)\)/);
   assert.match(phone, /height: var\(--phone-viewport-h, 100dvh\)/);
-  assert.match(phone, /html, body, #root \{ height: var\(--phone-viewport-h, 100%\); \}/);
+  assert.match(phone, /html, body, #root \{[\s\S]*?height: var\(--phone-viewport-h, 100%\);[\s\S]*?\}/);
   const app = readFileSync(new URL('../app/src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /__financeHubViewSize/);
   assert.match(app, /--phone-viewport-w/);
@@ -74,6 +74,45 @@ test('every full-bleed screen keeps its content inside the iOS safe areas', () =
 test('the Rent page pairs its action cards at half width', () => {
   assert.match(css, /\.rent-pair \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 460px\), 1fr\)\); gap: 16px; align-items: start; \}/);
   assert.match(css, /\.due-day-input \{ width: 64px; min-height: 34px/);
+});
+
+test('every phone field is 16px so iOS cannot zoom the app on focus', () => {
+  // iOS zooms the page for a focused control under 16px and never zooms back
+  // out, which is what made the app look resized with the tab bar off-screen.
+  // Class rules (the month picker, the More search, inline bill inputs) beat the
+  // old bare `input` rule, so the floor is important and covers those types.
+  assert.match(css, /@media \(max-width: 720px\) \{\s*input:not\(\[type='checkbox'\]\)[\s\S]*?font-size: 16px !important;/);
+  assert.match(css, /select,\s*textarea,\s*\.input, \.select, \.input\.compact, \.select\.compact/);
+  assert.match(css, /html \{ touch-action: manipulation; \}/, 'a double tap cannot zoom the shell');
+});
+
+test('the document is the shell so a drag cannot shift the tab bar', () => {
+  // With the page zoomed, a `100%` body was wider than the shell and a sideways
+  // drag could pull the whole app out of position, tab bar included.
+  assert.match(phone, /html, body, #root \{\s*width: var\(--phone-viewport-w, 100%\);\s*height: var\(--phone-viewport-h, 100%\);\s*\}/);
+  const web = readFileSync(new URL('../ios/FinanceHub/Sources/FinanceHub/FinanceWebView.swift', import.meta.url), 'utf8');
+  assert.match(web, /alwaysBounceHorizontal = false/);
+  assert.match(web, /keyboardWillHideNotification/);
+  assert.match(web, /setContentOffset\(\.zero, animated: false\)/);
+});
+
+test('opening a holiday form brings it into view and saving returns to the trip', () => {
+  const holidays = readFileSync(new URL('../app/src/views/holidays.tsx', import.meta.url), 'utf8');
+  assert.match(holidays, /const formRef = useRef<HTMLDivElement \| null>\(null\)/);
+  assert.match(holidays, /formRef\.current\?\.scrollIntoView\(\{ block: 'start', behavior: 'smooth' \}\)/);
+  assert.match(holidays, /\}, \[formOpen, costFor, editing\]\)/);
+  assert.match(holidays, /ref=\{trackForm\}/, 'both conditional forms are tracked by the same ref');
+  assert.match(holidays, /rowRefs\.current\.get\(reveal\.key\)\?\.scrollIntoView\(\{ block: 'start'/);
+  assert.match(holidays, /revealTrip\(costFor\.key\)/);
+  assert.match(holidays, /returnKey\.current = savedTripKey\(next, year, editing\)/);
+  assert.match(holidays, /const key = returnKey\.current;\s*returnKey\.current = null;/);
+});
+
+test('phone overlays fill the shell, not a wider layout viewport', () => {
+  assert.match(css, /^\.app \{ position: relative;/m);
+  assert.match(phone, /\.palette-backdrop,\s*\.toast,\s*\.tour-backdrop,\s*\.feedback-backdrop,\s*\.update-backdrop \{\s*position: absolute;\s*\}/);
+  assert.match(phone, /\.feedback-dialog \{ max-height: calc\(var\(--phone-viewport-h, 100vh\) - 40px\); \}/);
+  assert.match(phone, /\.update-card \{ max-height: calc\(var\(--phone-viewport-h, 100vh\) - 48px\); \}/);
 });
 
 test('a row wider than the phone pans sideways instead of clipping', () => {

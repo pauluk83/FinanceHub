@@ -80,9 +80,11 @@ struct FinanceWebView: UIViewRepresentable {
         webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
         webView.scrollView.contentInsetAdjustmentBehavior = .never
-        // A row wider than the phone can be dragged sideways instead of clipped.
-        webView.scrollView.alwaysBounceHorizontal = true
-        webView.scrollView.showsHorizontalScrollIndicator = true
+        // The page scrolls inside its own content pane, so the web view itself
+        // holds no scrollable area. Letting it bounce sideways let a drag shift
+        // the whole shell — tab bar included — into the margin beside the app.
+        webView.scrollView.alwaysBounceHorizontal = false
+        webView.scrollView.showsHorizontalScrollIndicator = false
         webView.isOpaque = false
         // Let the adaptive root show through the moments before the page paints.
         webView.backgroundColor = .clear
@@ -101,6 +103,7 @@ struct FinanceWebView: UIViewRepresentable {
         }
 
         context.coordinator.webView = webView
+        context.coordinator.observeKeyboard(webView)
         bridge.attach(webView)
         // Ignore anything WebKit cached earlier: a new bundle must load, not the
         // copy from a previous install of the app.
@@ -133,11 +136,34 @@ struct FinanceWebView: UIViewRepresentable {
         private let homeURL: URL
         let bridge: ShellBridge
         weak var webView: WKWebView?
+        private var keyboardObserver: NSObjectProtocol?
 
         init(loadState: Binding<LoadState>, homeURL: URL, lock: AppLockModel) {
             self.loadState = loadState
             self.homeURL = homeURL
             self.bridge = ShellBridge(lock: lock)
+        }
+
+        /// The keyboard insets the web view to keep a focused field visible, and
+        /// the page can stay scrolled up by that inset after it closes — which
+        /// leaves the bottom tab bar below the screen. The page is never meant
+        /// to scroll as a document, so put it back at the top-left once the
+        /// keyboard has gone. A pinch-zoomed page keeps its own offset.
+        func observeKeyboard(_ webView: WKWebView) {
+            keyboardObserver = NotificationCenter.default.addObserver(
+                forName: UIResponder.keyboardWillHideNotification,
+                object: nil,
+                queue: .main
+            ) { [weak webView] _ in
+                guard let scrollView = webView?.scrollView, scrollView.zoomScale <= 1.01 else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    scrollView.setContentOffset(.zero, animated: false)
+                }
+            }
+        }
+
+        deinit {
+            if let keyboardObserver { NotificationCenter.default.removeObserver(keyboardObserver) }
         }
 
         @objc func pullToRefresh() {
