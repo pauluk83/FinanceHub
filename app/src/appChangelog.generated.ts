@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.8",
-  "buildId": "d0fbc8edeebd",
+  "buildId": "781b37bc620d",
   "builtAt": "2026-12-08",
   "releases": [
     {
@@ -20,7 +20,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "The glass £ app icon is the logo in the sidebar and on every sign-in, legal, portal and update card, and the sidebar reads Income & Expenses Planner",
             "Settings can hide the email and password form, the sample budget card and the theme switcher on the sign-in page",
             "The iPhone tab bar opens a More sheet with every other section on a swipe up",
-            "Futuristic command-deck layout for the web shell"
+            "Futuristic command-deck layout for the web shell",
+            "Dashboard answers first: month verdict, grouped KPIs, Up next rail, collapsible icon sidebar"
           ]
         }
       ]

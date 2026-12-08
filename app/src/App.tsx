@@ -474,6 +474,18 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   // away instead of a trip through search.
   const tabSwipeY = useRef<number | null>(null);
   const [collapsedNav, setCollapsedNav] = useState<string[]>(readCollapsedNav);
+  // The icon rail is a device preference like the collapsed sections: it says
+  // nothing about the budget, so it never enters the dataset or the changelog.
+  const [rail, setRail] = useState(() => {
+    try { return window.localStorage.getItem('financehub.rail.v1') === '1'; } catch { return false; }
+  });
+  const toggleRail = () => {
+    setRail((current) => {
+      const next = !current;
+      try { window.localStorage.setItem('financehub.rail.v1', next ? '1' : '0'); } catch { /* a blocked store just reopens the full sidebar */ }
+      return next;
+    });
+  };
   const [paletteViewport, setPaletteViewport] = useState<{ top: number; height: number; keyboard: boolean } | null>(null);
   // iOS pins `position: fixed` to the layout viewport, so the keyboard covers the
   // bottom of the palette. Sizing the backdrop to the visual viewport keeps the
@@ -1119,7 +1131,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   };
 
   return (
-    <div className="app" data-view={view} data-group={currentGroup ?? 'deck'}>
+    <div className={rail ? 'app rail' : 'app'} data-view={view} data-group={currentGroup ?? 'deck'}>
       {navTip && (
         <div className="nav-tooltip" role="tooltip" style={{ top: navTip.top, left: navTip.left }}>
           <strong>{navTip.label}</strong>
@@ -1134,6 +1146,16 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
               <div className="brand-title">FinanceHub™</div>
               <div className="brand-sub">Income &amp; Expenses Planner</div>
             </div>
+            <button
+              type="button"
+              className="rail-toggle"
+              onClick={toggleRail}
+              aria-expanded={!rail}
+              aria-label={rail ? 'Expand the sidebar' : 'Collapse the sidebar to icons'}
+              title={rail ? 'Expand the sidebar' : 'Collapse the sidebar to icons'}
+            >
+              <span aria-hidden="true">{rail ? '»' : '«'}</span>
+            </button>
           </div>
           <div className="deck-line" aria-hidden="true">
             <span className="deck-pulse" />

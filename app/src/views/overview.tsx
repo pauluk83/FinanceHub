@@ -84,6 +84,40 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
   const debtsTotal = debts.reduce((sum, debt) => sum + Math.max(0, debt.balancePence || 0), 0);
   const debtsMonthly = debts.reduce((sum, debt) => sum + (debt.monthlyPaymentPence || 0), 0);
   const feedbackWho = latestFeedback?.person === userEmail ? 'you' : latestFeedback?.person ?? 'someone';
+  // The month verdict: one glanceable judgment instead of three figures to
+  // combine in your head. A locked month reports its final net; an open month
+  // reports whether spending is still inside the income.
+  const verdict = d.current.locked
+    ? {
+        tone: 'amber' as const,
+        title: `${MONTH_LONG[month - 1]} is locked`,
+        detail: `Final figures — net ${gbp(d.current.netPence, { sign: true })} on ${gbp(d.current.incomePence)} income.`,
+      }
+    : d.current.netPence < 0
+      ? {
+          tone: 'red' as const,
+          title: `Over budget by ${gbp(-d.current.netPence)}`,
+          detail: `${gbp(d.current.expensesPence)} out of ${gbp(d.current.incomePence)} income — the shortfall comes from savings or next month.`,
+        }
+      : spentShare > 0.9 && incomeTotal > 0
+        ? {
+            tone: 'amber' as const,
+            title: 'Close to the line',
+            detail: `${pct(spentShare, 0)} of ${gbp(incomeTotal)} income is already spent or scheduled.`,
+          }
+        : {
+            tone: 'green' as const,
+            title: 'On track',
+            detail: incomeTotal > 0
+              ? `${gbp(incomeTotal - expenseTotal, { sign: true })} still unspent from ${gbp(incomeTotal)} income.`
+              : 'No income recorded yet — add PIP, Universal Credit or account income on Income.',
+          };
+  // The rail answers "what needs me next": unpaid bills first, soonest due
+  // date first. The full schedule stays in the Bills due table below.
+  const dueNext = [...d.bills]
+    .filter((bill) => !bill.paid)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, 4);
 
   return (
     <>
@@ -148,35 +182,63 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
         </Section>
       )}
 
-      <div className="kpi-grid">
-        <Card title="YTD income" value={gbp(ytd.incomePence)} sub={`${MONTHS[month - 1]} ${year} year to date`} tone="pos" />
-        <Card title="YTD expenses" value={gbp(ytd.expensesPence)} sub="Bills, people, cards and cash" tone="neg" />
-        <Card title="Net" value={gbp(ytd.netPence, { sign: true })} sub="Income minus expenses" tone={ytd.netPence < 0 ? 'neg' : 'pos'} />
-        <Card title="Total owed" value={gbp(d.totalOwedPence)} sub="People accounts, opening + lent − repaid" />
-        <Card title="Account balance" value={gbp(accountTotalRecorded)} sub={`Across ${accountsRecorded.length} bank accounts`} />
-        <Card
-          title={`${mainAccount} balance`}
-          value={gbp(starlingLive)}
-          sub={`Recorded to ${dateUk(recordedThrough)}`}
-          tone={starlingLive < 0 ? 'neg' : 'pos'}
-        />
-        <Card
-          title="Savings"
-          value={gbp(savingsTotal)}
-          sub={savingsAccounts.length === 0 ? 'No savings accounts yet' : `${savingsAccounts.length} savings ${savingsAccounts.length === 1 ? 'account' : 'accounts'}`}
-          tone={savingsTotal > 0 ? 'pos' : 'neutral'}
-          onClick={() => go('savings')}
-        />
-        <Card title="Card balance" value={gbp(d.cardBalancePence)} sub={`${pct(d.cardUtilisation)} of ${gbp(d.cardLimitPence)}`} tone={d.cardBalancePence > 0 ? 'warn' : 'neutral'} />
-        <Card
-          title="Debts"
-          value={gbp(debtsTotal)}
-          sub={debts.length === 0 ? 'No debts recorded' : `${gbp(debtsMonthly)} a month`}
-          tone={debtsTotal > 0 ? 'warn' : 'neutral'}
-          onClick={() => go('debts')}
-        />
-        <Card title="Bills this month" value={gbp(d.billsTotalPence)} sub={`${d.bills.length} scheduled bills`} />
-        <IncomeAndHolidayCards ds={ds} engine={engine} year={year} />
+      <section className="verdict" data-tone={verdict.tone} aria-label="Month verdict">
+        <span className="verdict-mark" aria-hidden="true" />
+        <div className="verdict-copy">
+          <strong>{verdict.title}</strong>
+          <span>{verdict.detail}</span>
+        </div>
+        {!d.current.locked && incomeTotal > 0 && (
+          <div className="verdict-meter">
+            <Bar value={Math.min(spentShare, 1)} tone={spentShare > 0.9 ? 'red' : spentShare > 0.75 ? 'amber' : 'accent'} />
+            <span>{pct(spentShare, 0)} spent</span>
+          </div>
+        )}
+      </section>
+
+      <div className="deck-grid">
+        <div className="deck-main">
+      <div className="kpi-cluster">
+        <div className="kpi-cluster-head"><span>Cash on hand</span></div>
+        <div className="kpi-grid">
+          <Card title="Account balance" value={gbp(accountTotalRecorded)} sub={`Across ${accountsRecorded.length} bank accounts`} />
+          <Card
+            title={`${mainAccount} balance`}
+            value={gbp(starlingLive)}
+            sub={`Recorded to ${dateUk(recordedThrough)}`}
+            tone={starlingLive < 0 ? 'neg' : 'pos'}
+          />
+          <Card
+            title="Savings"
+            value={gbp(savingsTotal)}
+            sub={savingsAccounts.length === 0 ? 'No savings accounts yet' : `${savingsAccounts.length} savings ${savingsAccounts.length === 1 ? 'account' : 'accounts'}`}
+            tone={savingsTotal > 0 ? 'pos' : 'neutral'}
+            onClick={() => go('savings')}
+          />
+        </div>
+      </div>
+      <div className="kpi-cluster">
+        <div className="kpi-cluster-head"><span>Owed and owing</span></div>
+        <div className="kpi-grid">
+          <Card title="Total owed" value={gbp(d.totalOwedPence)} sub="People accounts, opening + lent − repaid" />
+          <Card title="Card balance" value={gbp(d.cardBalancePence)} sub={`${pct(d.cardUtilisation)} of ${gbp(d.cardLimitPence)}`} tone={d.cardBalancePence > 0 ? 'warn' : 'neutral'} />
+          <Card
+            title="Debts"
+            value={gbp(debtsTotal)}
+            sub={debts.length === 0 ? 'No debts recorded' : `${gbp(debtsMonthly)} a month`}
+            tone={debtsTotal > 0 ? 'warn' : 'neutral'}
+            onClick={() => go('debts')}
+          />
+          <Card title="Bills this month" value={gbp(d.billsTotalPence)} sub={`${d.bills.length} scheduled bills`} />
+        </div>
+      </div>
+      <div className="kpi-cluster">
+        <div className="kpi-cluster-head"><span>Year so far</span></div>
+        <div className="kpi-grid">
+          <Card title="YTD income" value={gbp(ytd.incomePence)} sub={`${MONTHS[month - 1]} ${year} year to date`} tone="pos" />
+          <Card title="YTD expenses" value={gbp(ytd.expensesPence)} sub="Bills, people, cards and cash" tone="neg" />
+          <Card title="Net" value={gbp(ytd.netPence, { sign: true })} sub="Income minus expenses" tone={ytd.netPence < 0 ? 'neg' : 'pos'} />
+        </div>
       </div>
 
       <div className="grid cols-2">
@@ -417,6 +479,39 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
           )}
         </Section>
       )}
+        </div>
+        <aside className="deck-side" aria-label="Up next">
+          <div className="deck-side-head">
+            <span>Up next</span>
+            <span className="deck-side-count">{dueNext.length === 0 ? 'clear' : `${dueNext.length} due`}</span>
+          </div>
+          <IncomeAndHolidayCards ds={ds} engine={engine} year={year} />
+          <section className="panel due-next">
+            <header className="panel-head">
+              <div>
+                <h2>Due next</h2>
+                <p>Unpaid bills, soonest first</p>
+              </div>
+              <button className="btn ghost sm" onClick={() => go('bills')}>View bills</button>
+            </header>
+            {dueNext.length === 0 ? (
+              <Empty>Nothing due — every bill is paid.</Empty>
+            ) : (
+              <div className="list">
+                {dueNext.map((bill) => {
+                  const days = daysUntil(bill.dueDate, today);
+                  return (
+                    <div className="list-row" key={bill.name}>
+                      <div className="title">{bill.name}<div className="sub">{dateUk(bill.dueDate)} · {gbp(bill.amountPence)}</div></div>
+                      <Badge tone={days < 0 ? 'red' : days <= 7 ? 'amber' : 'neutral'}>{countdownLabel(days)}</Badge>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </aside>
+      </div>
     </>
   );
 }
