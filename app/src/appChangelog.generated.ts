@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.8",
-  "buildId": "185b68a5a131",
+  "buildId": "03078aefb1ac",
   "builtAt": "2026-12-08",
   "releases": [
     {
@@ -25,7 +25,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Monthly matches the dashboard: verdict strip and Up next rail",
             "Migrate secure storage to async safeStorage APIs",
             "Month end is a three-step close with a status strip and lock checklist",
-            "Google login failures now surface on the login screen; session writes await storage"
+            "Google login failures now surface on the login screen; session writes await storage",
+            "Google sign-in recovers the PKCE verifier cleared before the browser returned"
           ]
         }
       ]

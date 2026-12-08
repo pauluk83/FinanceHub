@@ -11,15 +11,40 @@ export const authConfigured = Boolean(url && anonKey);
 /** On desktop, Supabase sessions are stored in DPAPI/Keychain-backed SQLite, not localStorage. */
 const desktopBridge = typeof window !== 'undefined' ? window.financeHubDesktop : undefined;
 const secureStorage = desktopBridge?.secureStorage;
+/**
+ * The PKCE verifier is written when a sign-in flow starts and read back when the
+ * browser returns. The auth library also clears every stored verifier whenever it
+ * decides there is no session — a window reload while the user is at Google does
+ * exactly that — so the last value written for each verifier key is kept for the
+ * lifetime of this page and put back before the code is exchanged.
+ */
+const pendingVerifiers = new Map<string, string>();
+const VERIFIER_KEY_SUFFIX = '-code-verifier';
+
 const sessionStorage = secureStorage
   ? {
       getItem: (key: string) => secureStorage.getItem(key),
       // Return the bridge promises so the auth library awaits each write
       // before reading back indexes and verifiers.
-      setItem: (key: string, value: string) => secureStorage.setItem(key, value),
+      setItem: (key: string, value: string) => {
+        if (key.endsWith(VERIFIER_KEY_SUFFIX)) pendingVerifiers.set(key, value);
+        return secureStorage.setItem(key, value);
+      },
       removeItem: (key: string) => secureStorage.removeItem(key),
     }
   : undefined;
+
+/** Put back a verifier that was cleared after the flow started but before it returned. */
+async function restorePendingVerifiers(): Promise<void> {
+  if (!secureStorage || pendingVerifiers.size === 0) return;
+  for (const [key, value] of pendingVerifiers) {
+    try {
+      if (await secureStorage.getItem(key) === null) await secureStorage.setItem(key, value);
+    } catch {
+      /* the exchange still reports a missing verifier if this copy cannot be restored */
+    }
+  }
+}
 
 /** Listeners for the desktop OAuth callback result (the browser leg reports here). */
 type DesktopOAuthListener = (result: { ok: boolean; error?: unknown }) => void;
@@ -61,6 +86,9 @@ export function authRedirectTo(): string {
   return `${window.location.origin}${window.location.pathname}`;
 }
 
+/** Codes already exchanged: a repeated loopback request would reuse a spent code. */
+const handledCodes = new Set<string>();
+
 if (authClient && desktopBridge?.oauth) {
   desktopBridge.oauth.onCallback(({ code, error }) => {
     if (error || !code) {
@@ -69,14 +97,27 @@ if (authClient && desktopBridge?.oauth) {
       for (const listener of desktopOAuthListeners) listener({ ok: false, error: failure });
       return;
     }
-    void authClient.auth.exchangeCodeForSession(code).then(({ error: exchangeError }) => {
+    if (handledCodes.has(code)) return;
+    handledCodes.add(code);
+
+    void (async () => {
+      await restorePendingVerifiers();
+      let { error: exchangeError } = await authClient.auth.exchangeCodeForSession(code);
+      // A missing verifier is thrown before any network call, so one retry with
+      // the copy we kept cannot spend the code twice.
+      if (exchangeError?.name === 'AuthPKCECodeVerifierMissingError') {
+        await restorePendingVerifiers();
+        ({ error: exchangeError } = await authClient.auth.exchangeCodeForSession(code));
+      }
       if (exchangeError) {
         console.error('Desktop OAuth session exchange failed:', exchangeError.message);
         for (const listener of desktopOAuthListeners) listener({ ok: false, error: exchangeError });
         return;
       }
+      pendingVerifiers.clear();
+      handledCodes.clear();
       for (const listener of desktopOAuthListeners) listener({ ok: true });
-    });
+    })();
   });
 }
 
