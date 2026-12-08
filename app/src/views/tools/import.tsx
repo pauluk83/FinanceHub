@@ -41,6 +41,9 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
   const duplicateCount = staging.filter((r) => r.duplicateWith).length;
   const outsideCount = staging.filter((r) => r.outOfWindow).length;
   const ready = staging.filter((r) => r.add && !r.outOfWindow);
+  // Newest first, so the rows loaded last are seen without scrolling. The file's
+  // own order is kept for rows on the same date.
+  const reviewRows = [...staging].sort((a, b) => b.date.localeCompare(a.date));
 
   const isStarlingRow = (id: string) => id.startsWith('starling_');
   /** A person target only applies to a Starling import; a bank target applies anywhere. */
@@ -366,24 +369,12 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
           <div className="metric"><span>Duplicates (±1 day)</span><strong>{duplicateCount}</strong></div>
           <div className="metric"><span>Out of window</span><strong>{outsideCount}</strong></div>
         </div>
-        {staging.some((row) => row.pending) && (
-          <div style={{ padding: '0 16px' }}>
-            <div className="notice info">Pending bank rows are ticked like settled ones. Untick any you expect to change — a pending amount or date can still move before it settles.</div>
-          </div>
-        )}
         {error && <div style={{ padding: 14 }}><div className="notice danger">{error}</div></div>}
         {staging.length > 0 ? (
           <>
-            <div style={{ padding: '0 16px 12px' }} className="muted small">
-              Starling rows can land on the account chosen above or on a person’s account; other imports stay on the
-              account chosen above. Saving or applying a rule moves no money; when a person row is added, the running
-              {ds.settings.primaryAccount || 'main'} balance includes it once. For a tracked person, a row before the
-              balance anchor is already in the opening balance; a visibility-only person’s row still comes out of
-              Starling. The name only says who the payment was for.
-            </div>
             <div style={{ maxHeight: 460, overflow: 'auto' }}>
               <Table head={['Add?', 'Date', 'Comment', 'Account', 'Type', 'Amount', 'Category', 'Tags', 'Rule', 'Flag']}>
-                {staging.map((r) => (
+                {reviewRows.map((r) => (
                   <tr key={r.id} className={r.duplicateWith || r.outOfWindow ? 'locked' : ''}>
                     <td><input type="checkbox" checked={r.add} disabled={r.outOfWindow} onChange={() => toggle(r.id)} aria-label={`Add ${r.description}`} /></td>
                     <td className="muted nowrap">{dateUk(r.date)}</td>
