@@ -13,7 +13,7 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     /// Where the page's resolved theme is kept for the native surfaces. The page
     /// owns the choice; this is only the copy the shell reads between loads.
     static let themeDefaultsKey = "financehub.theme"
-    private static let nativeThemes: Set<String> = ["glass", "dark", "light", "contrast", "system"]
+    private static let nativeThemes: Set<String> = ["futuristic", "glass", "dark", "light", "contrast", "system"]
     static let handlerName = "financehubNative"
 
     private weak var webView: WKWebView?

@@ -15,7 +15,7 @@ import { idbRemove, idbSet, idbValues } from './idbStore';
 import { todayIso } from './format';
 import type { EncryptedVault } from './vault';
 import { randomId } from '../../core/ids.ts';
-import { isThemeChoice } from './themePreference.ts';
+import { DEFAULT_THEME, isThemeChoice } from './themePreference.ts';
 import { THEME_PREFERENCE_PREFIX } from './themeKeys.ts';
 
 export interface AppState {
@@ -242,7 +242,7 @@ export function seedState(): AppState {
   return normaliseHolidayYears(healPlanYears(applyDataFixes(hydrateProviderPaid(hydrateRentMatched({
     version: 1,
     dataset: structuredClone(seed) as unknown as Dataset,
-    theme: 'dark',
+    theme: DEFAULT_THEME,
     savedAt: new Date().toISOString(),
   })))));
 }
@@ -471,7 +471,7 @@ function decodeState(raw: string | null): AppState | null {
     // A-07: repair the shape instead of refusing to open a damaged document.
     const repaired = repairDataset(parsed.dataset);
     if (!repaired) return null;
-    const theme: Theme = isThemeChoice(parsed.theme) ? parsed.theme : 'dark';
+    const theme: Theme = isThemeChoice(parsed.theme) ? parsed.theme : DEFAULT_THEME;
     const base: AppState = { ...parsed, dataset: repaired.dataset, theme };
     return normaliseHolidayYears(ensureAsOfCoversTransactions(healPlanYears(applyDataFixes(hydrateProviderPaid(hydrateRentMatched(hydrateParkXmasPlan(hydrateProviderDetails(base))))))));
   } catch {

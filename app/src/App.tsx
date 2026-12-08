@@ -4,10 +4,12 @@ import { availableYears } from '../../core/yearRollover';
 import { syncBillTransactions } from '../../core/billTransactions';
 import { syncProviderPaymentsFromBills } from '../../core/providerBillLink';
 import { pushViewHistory } from './viewHistory';
-import { nextTheme, themeLabel } from './themeOptions';
+import { nextTheme, themeColor, themeLabel } from './themeOptions';
 import { applyTheme } from './themeDom';
 import { useSystemTheme } from './useSystemTheme';
-import { readThemePreference, THEME_PREFERENCE_KEY, writeThemePreference } from './themePreference';
+import { DEFAULT_THEME, readThemePreference, THEME_PREFERENCE_KEY, writeThemePreference } from './themePreference';
+import { BrandMark } from './brandMark';
+import { NavIcon } from './navIcons';
 import type { Dataset, MonthLock } from '../../core/engine';
 import {
   LOCAL_USER_ID,
@@ -249,6 +251,11 @@ function isTyping(el: EventTarget | null) {
   return el instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName);
 }
 
+/** The catalogue labels carry a leading glyph; the theme button draws its own dot. */
+function themeOptionText(label: string) {
+  return label.replace(/^[^\p{L}\p{N}]+\s+/u, '');
+}
+
 type AppUser = { id: string; email: string | null; local: boolean };
 
 function syncStatusLabel(sync: { enabled: boolean; phase: string; pending: number; conflicts: number; message?: string }) {
@@ -290,6 +297,29 @@ function readStorageMode(): StorageMode | null {
     /* localStorage may be unavailable; fall through to the chooser */
   }
   return null;
+}
+
+const NAV_COLLAPSED_KEY = 'financehub.nav.collapsed.v1';
+
+/**
+ * Collapsed sidebar sections are a device preference like the theme: they say
+ * nothing about the budget, so they never enter the dataset or the changelog.
+ */
+function readCollapsedNav(): string[] {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(NAV_COLLAPSED_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((entry): entry is string => typeof entry === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCollapsedNav(groups: string[]) {
+  try {
+    window.localStorage.setItem(NAV_COLLAPSED_KEY, JSON.stringify(groups));
+  } catch {
+    /* a blocked store just shows the sections open again */
+  }
 }
 
 /** The phone shell, used for the bottom tabs and the phone layout. */
@@ -437,6 +467,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   const [feedbackTab, setFeedbackTab] = useState<'send' | 'inbox' | null>(null);
   const [feedbackItems, setFeedbackItems] = useState<PortalFeedback[]>(() => readFeedbackForOwner(user.id));
   const [palette, setPalette] = useState(false);
+  const [collapsedNav, setCollapsedNav] = useState<string[]>(readCollapsedNav);
   const [paletteViewport, setPaletteViewport] = useState<{ top: number; height: number; keyboard: boolean } | null>(null);
   // iOS pins `position: fixed` to the layout viewport, so the keyboard covers the
   // bottom of the palette. Sizing the backdrop to the visual viewport keeps the
@@ -471,6 +502,17 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [palette]);
   const [query, setQuery] = useState('');
+  const openPalette = () => {
+    setPalette(true);
+    setQuery('');
+  };
+  const toggleNavGroup = (group: string) => {
+    setCollapsedNav((current) => {
+      const next = current.includes(group) ? current.filter((entry) => entry !== group) : [...current, group];
+      writeCollapsedNav(next);
+      return next;
+    });
+  };
   const [saveError, setSaveError] = useState<string | null>(null);
   const [vaultSession, setVaultSession] = useState<UnlockedVault | null>(null);
   // The PIN lock and Windows Hello are device-only: never offered in the demo or
@@ -627,7 +669,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== THEME_PREFERENCE_KEY && event.key !== null) return;
-      const theme = readThemePreference() ?? 'dark';
+      const theme = readThemePreference() ?? DEFAULT_THEME;
       setState((prev) => (prev.theme === theme ? prev : { ...prev, theme }));
     };
     window.addEventListener('storage', onStorage);
@@ -730,6 +772,14 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
       }
       if (e.key === 'Escape') setPalette(false);
       if (isTyping(e.target)) return;
+      // A bare slash opens the same search as Ctrl+K, the way most modern
+      // desktop apps do; it is ignored while a field has focus.
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setPalette(true);
+        setQuery('');
+        return;
+      }
       if (e.key === '[') setMonth((m) => (m === 1 ? 12 : m - 1));
       if (e.key === ']') setMonth((m) => (m === 12 ? 1 : m + 1));
     };
@@ -968,6 +1018,8 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     ?? defaultNavItems(state.dataset).find((item) => item.id === view)
     ?? allItems[0]
     ?? { id: 'dashboard', label: 'Dashboard', icon: '' };
+  const currentGroup = visibleNav.find((group) => group.items.some((item) => item.id === view))?.group
+    ?? defaultNavItems(state.dataset).find((item) => item.id === view)?.group;
   const locked = engine.monthlySummary(activeYear, month).locked;
   const filtered = allItems.filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase()));
   const searchResults = useMemo(
@@ -1061,47 +1113,78 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
         </div>
       )}
       <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">FH</div>
-          <div className="brand-text">
-            <div className="brand-title">FinanceHub™</div>
-            <div className="brand-sub">Income &amp; Expenses {activeYear}</div>
+        <div className="sidebar-brand">
+          <div className="brand">
+            <BrandMark />
+            <div className="brand-text">
+              <div className="brand-title">FinanceHub™</div>
+              <div className="brand-sub">Income &amp; Expenses Planner</div>
+            </div>
           </div>
+          <button
+            type="button"
+            className="nav-search"
+            onClick={openPalette}
+            aria-label="Search sections and this budget"
+            title="Search sections and this budget (Ctrl+K or /)"
+          >
+            <NavIcon name="search" />
+            <span className="nav-search-label">Search or jump to…</span>
+            <span className="kbd" aria-hidden>Ctrl</span>
+            <span className="kbd" aria-hidden>K</span>
+          </button>
         </div>
         <nav className="nav" aria-label="Sections">
-          {visibleNav.map((group) => (
-            <div className="nav-group" key={group.group}>
-              <div
-                className="nav-group-title"
-                onMouseEnter={(event) => showNavTip(event, group.group, NAV_GROUP_TIPS[group.group])}
-                onMouseLeave={hideNavTip}
-              >
-                {group.group}
-              </div>
-              {group.items.map((item) => (
+          {visibleNav.map((group) => {
+            const collapsed = collapsedNav.includes(group.group);
+            const listId = `nav-group-${group.group.toLowerCase()}`;
+            return (
+              <div className={`nav-group ${collapsed ? 'is-collapsed' : ''}`} key={group.group}>
                 <button
-                  key={item.id}
-                  className={`nav-item ${view === item.id ? 'active' : ''}`}
-                  onClick={() => { navigate(item.id); hideNavTip(); }}
-                  onMouseEnter={(event) => showNavTip(event, item.label, item.tip)}
+                  type="button"
+                  className="nav-group-title"
+                  onClick={() => toggleNavGroup(group.group)}
+                  aria-expanded={!collapsed}
+                  aria-controls={listId}
+                  onMouseEnter={(event) => showNavTip(event, group.group, NAV_GROUP_TIPS[group.group])}
                   onMouseLeave={hideNavTip}
-                  onFocus={(event) => showNavTip(event, item.label, item.tip)}
                   onBlur={hideNavTip}
-                  aria-current={view === item.id ? 'page' : undefined}
                 >
-                  <span className="nav-icon" aria-hidden>{item.icon}</span>
-                  <span className="nav-label">{item.label}</span>
+                  <span>{group.group}</span>
+                  <span className="nav-chevron" aria-hidden><NavIcon name="chevron" /></span>
                 </button>
-              ))}
-            </div>
-          ))}
+                <div className="nav-group-items" id={listId}>
+                  {group.items.map((item) => (
+                    <button
+                      key={item.id}
+                      className={`nav-item ${view === item.id ? 'active' : ''}`}
+                      onClick={() => { navigate(item.id); hideNavTip(); }}
+                      onMouseEnter={(event) => showNavTip(event, item.label, item.tip)}
+                      onMouseLeave={hideNavTip}
+                      onFocus={(event) => showNavTip(event, item.label, item.tip)}
+                      onBlur={hideNavTip}
+                      aria-current={view === item.id ? 'page' : undefined}
+                    >
+                      <span className="nav-icon" aria-hidden><NavIcon name={item.id} /></span>
+                      <span className="nav-label">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </nav>
         <div className={`sidebar-account ${user.local ? 'is-local' : ''} ${localAccount ? 'has-account' : ''}`}>
-          <div className="sidebar-identity">
-            <span>{demo ? 'Sample workspace' : user.local ? (localAccount ? 'Local workspace · account' : 'Local workspace') : 'Signed in as'}</span>
-            <strong title={demo ? 'Demo data only' : localAccount?.email ?? user.email ?? undefined}>
-              {demo ? 'Demo data only' : user.local ? (localAccount?.email ?? 'This device') : user.email ?? 'Account'}
-            </strong>
+          <div className="sidebar-user">
+            <span className="avatar" aria-hidden="true">
+              {(demo ? 'Demo data only' : localAccount?.email ?? user.email ?? 'Local workspace').trim().charAt(0).toUpperCase()}
+            </span>
+            <div className="sidebar-identity">
+              <span>{demo ? 'Sample workspace' : user.local ? (localAccount ? 'Local workspace · account' : 'Local workspace') : 'Signed in as'}</span>
+              <strong title={demo ? 'Demo data only' : localAccount?.email ?? user.email ?? undefined}>
+                {demo ? 'Demo data only' : user.local ? (localAccount?.email ?? 'This device') : user.email ?? 'Account'}
+              </strong>
+            </div>
           </div>
           {localAccount ? (
             <div className="sidebar-account-actions">
@@ -1144,42 +1227,57 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
         <header className="topbar">
           <div className="topbar-left">
             {viewHistory.length > 0 && (
-              <button className="btn ghost sm back-button" type="button" onClick={goBack} aria-label="Back to the previous section">← Back</button>
+              <button
+                className="btn ghost icon-btn back-button"
+                type="button"
+                onClick={goBack}
+                aria-label="Back to the previous section"
+                title="Back to the previous section"
+              >
+                <NavIcon name="back" />
+              </button>
             )}
             <h1 className="view-title">{current.label}</h1>
-            <p className="view-sub">{SUBTITLES[view] ?? 'FinanceHub'}</p>
+            <p className="view-sub">
+              {currentGroup && <span className="view-crumb">{currentGroup}</span>}
+              <span className="view-sub-text">{SUBTITLES[view] ?? 'FinanceHub'}</span>
+            </p>
           </div>
           <div className="topbar-right">
-            <select
-              className="month-select year-picker"
-              aria-label="Viewing year"
-              value={activeYear}
-              onChange={(e) => setActiveYear(Number(e.target.value))}
-              title={`Viewing ${activeYear}; the target year is ${state.dataset.settings.targetYear}`}
-            >
-              {yearOptions.map((option) => (
-                <option value={option} key={option}>{option}</option>
-              ))}
-            </select>
-            <select
-              className="month-select month-picker"
-              aria-label="Viewing month"
-              value={month}
-              onChange={(e) => setMonth(Number(e.target.value))}
-            >
-              {MONTHS.map((m, i) => (
-                <option value={i + 1} key={m}>{m} {activeYear}</option>
-              ))}
-            </select>
+            <div className="period-control" role="group" aria-label="Period being viewed">
+              <select
+                className="month-select year-picker"
+                aria-label="Viewing year"
+                value={activeYear}
+                onChange={(e) => setActiveYear(Number(e.target.value))}
+                title={`Viewing ${activeYear}; the target year is ${state.dataset.settings.targetYear}`}
+              >
+                {yearOptions.map((option) => (
+                  <option value={option} key={option}>{option}</option>
+                ))}
+              </select>
+              <select
+                className="month-select month-picker"
+                aria-label="Viewing month"
+                value={month}
+                onChange={(e) => setMonth(Number(e.target.value))}
+              >
+                {MONTHS.map((m, i) => (
+                  <option value={i + 1} key={m}>{m} {activeYear}</option>
+                ))}
+              </select>
+            </div>
             <span className="topbar-status">
               <Badge tone={locked ? 'amber' : 'green'}>{locked ? '🔒 Locked' : '● Open'}</Badge>
             </span>
+            <span className="topbar-divider" aria-hidden="true" />
             <button
-              className="btn ghost palette-trigger"
-              onClick={() => { setPalette(true); setQuery(''); }}
-              title="Command palette (Ctrl+K)"
+              className="btn ghost icon-btn palette-trigger"
+              onClick={openPalette}
+              title="Search sections and this budget (Ctrl+K or /)"
+              aria-label="Search sections and this budget"
             >
-              <span className="kbd">Ctrl</span><span className="kbd">K</span>
+              <NavIcon name="search" />
             </button>
             <button
               className="btn theme-toggle"
@@ -1187,39 +1285,40 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
               aria-label={`Switch to ${nextTheme(state.theme)} theme`}
               title={`Switch to ${nextTheme(state.theme)} theme`}
             >
-              {themeLabel(nextTheme(state.theme))}
+              <span className="theme-dot" style={{ background: themeColor(nextTheme(state.theme)) }} aria-hidden="true" />
+              {themeOptionText(themeLabel(nextTheme(state.theme)))}
             </button>
             {((deviceOnly && appLock) || helloEnabled) && (
               <button
-                className="btn ghost"
+                className="btn ghost icon-btn"
                 onClick={lockNow}
                 title={`Lock FinanceHub now (also locks after ${lockAfterMinutes} minutes idle)`}
                 aria-label="Lock FinanceHub"
               >
-                🔒 Lock
+                <NavIcon name="lock" />
               </button>
             )}
             <button
-              className="btn ghost"
+              className="btn ghost icon-btn"
               type="button"
               onClick={() => navigate('alerts')}
               title={`${notificationUnread} unread bill or balance alert${notificationUnread === 1 ? '' : 's'}`}
               aria-label={`Notifications${notificationUnread ? `, ${notificationUnread} unread` : ''}`}
             >
-              <span aria-hidden="true">🔔</span>
+              <NavIcon name="alerts" />
               {notificationUnread > 0 && <span className="feedback-count">{notificationUnread > 9 ? '9+' : notificationUnread}</span>}
             </button>
             {!demo && (
               <button
-                className="btn ghost feedback-trigger"
+                className="btn ghost icon-btn feedback-trigger"
                 type="button"
                 onClick={() => setFeedbackTab(feedbackUnread > 0 ? 'inbox' : 'send')}
                 title="Feedback & suggestions"
+                aria-label={`Feedback and suggestions${feedbackUnread ? `, ${feedbackUnread} unread` : ''}`}
               >
-                <span aria-hidden="true">💬</span>
-                <span className="feedback-trigger-label">Feedback</span>
+                <NavIcon name="feedback" />
                 {feedbackUnread > 0 && (
-                  <span className="feedback-count" aria-label={`${feedbackUnread} unread feedback messages`}>
+                  <span className="feedback-count" aria-hidden="true">
                     {feedbackUnread > 9 ? '9+' : feedbackUnread}
                   </span>
                 )}
@@ -1268,17 +1367,17 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
               onClick={() => navigate(tab.id)}
               aria-current={view === tab.id ? 'page' : undefined}
             >
-              <span className="mobile-tab-icon" aria-hidden>{tab.icon}</span>
+              <span className="mobile-tab-icon" aria-hidden><NavIcon name={tab.id} /></span>
               <span>{tab.label}</span>
             </button>
           ))}
           <button
             type="button"
             className="mobile-tab"
-            onClick={() => { setPalette(true); setQuery(''); }}
+            onClick={openPalette}
             aria-label="More sections"
           >
-            <span className="mobile-tab-icon" aria-hidden>⋯</span>
+            <span className="mobile-tab-icon" aria-hidden><NavIcon name="more" /></span>
             <span>More</span>
           </button>
         </nav>

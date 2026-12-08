@@ -4,10 +4,24 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.7",
-  "buildId": "72abe78a9e5e",
-  "builtAt": "2026-12-07",
+  "version": "2026.12.8",
+  "buildId": "e8477a1b1fe3",
+  "builtAt": "2026-12-08",
   "releases": [
+    {
+      "version": "2026.12.8",
+      "date": "8 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Futuristic is the new default appearance: graphite panes with a 96px instrument grid, a signal-lime rail on the readout, stencilled labels and ion-cyan data",
+            "The app shell is rebuilt for navigation: a searchable navigation pane with collapsible sections and one drawn icon set, a single command bar with a grouped year and month, and a floating tab bar on the phone",
+            "The glass £ app icon is the logo in the sidebar and on every sign-in, legal, portal and update card, and the sidebar reads Income & Expenses Planner"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.7",
       "date": "7 December 2026",

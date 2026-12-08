@@ -7,7 +7,7 @@ export const THEMES = THEME_CATALOG;
 
 const CYCLE: Theme[] = ['dark', ...THEME_IDS.filter((id) => id !== 'dark')];
 
-export const themeEntry = (theme: Theme) => THEMES.find((entry) => entry.id === theme) ?? THEMES[1];
+export const themeEntry = (theme: Theme) => THEMES.find((entry) => entry.id === theme) ?? THEMES[0];
 /** Resolved at call time so a language change relabels the topbar immediately. */
 export const themeLabel = (theme: Theme) =>
   theme === 'system' ? `🖥 ${t('theme.system')}` : themeEntry(theme).label;

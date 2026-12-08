@@ -128,12 +128,12 @@ test('the phone chrome floats like iOS 26', () => {
 test('one theme catalogue drives the picker, the topbar and the browser colour', async () => {
   const { THEMES, nextTheme, themeColor, themeLabel } = await import('../app/src/themeOptions.ts');
   const { isThemeChoice } = await import('../app/src/themePreference.ts');
-  assert.deepEqual(THEMES.map((entry) => entry.id), ['glass', 'dark', 'light', 'contrast', 'system']);
+  assert.deepEqual(THEMES.map((entry) => entry.id), ['futuristic', 'glass', 'dark', 'light', 'contrast', 'system']);
   for (const entry of THEMES) assert.equal(isThemeChoice(entry.id), true, `${entry.id} is accepted from storage`);
   assert.equal(isThemeChoice('sepia'), false, 'unknown themes are rejected');
   assert.equal(themeColor('glass'), '#04070d', 'matches the glass --bg');
   assert.match(themeLabel('glass'), /Liquid glass/);
-  assert.equal(nextTheme('dark'), 'glass');
+  assert.equal(nextTheme('dark'), 'futuristic');
   assert.equal(nextTheme('system'), 'dark', 'the cycle wraps');
 
   const settings = readFileSync(new URL('../app/src/views/tools/settings.tsx', import.meta.url), 'utf8');
@@ -178,7 +178,7 @@ test('the saved theme paints the signed-out screens before React mounts', async 
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => { values.set(key, value); },
   };
-  assert.equal(readThemePreference(storage), null, 'no saved theme starts from the default');
+  assert.equal(readThemePreference(storage), 'futuristic', 'a new device opens on the new default');
   assert.equal(writeThemePreference('glass', storage), true);
   assert.equal(readThemePreference(storage), 'glass');
   assert.equal(values.get(THEME_PREFERENCE_KEY), 'glass');

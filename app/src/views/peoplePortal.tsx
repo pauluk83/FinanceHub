@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Dataset } from '../../../core/engine';
 import { Badge, Empty, Field, Section, Table } from '../components';
+import { BrandMark } from '../brandMark';
 import { dateTimeUk, dateUk, gbp } from '../format';
 import {
   addPortalFeedback,
@@ -476,7 +477,7 @@ export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
     <div className="portal-page">
       <header className="portal-top">
         <div className="brand">
-          <div className="brand-mark">FH</div>
+          <BrandMark />
           <div className="brand-text">
             <div className="brand-title">FinanceHub</div>
             <div className="brand-sub">People statement</div>

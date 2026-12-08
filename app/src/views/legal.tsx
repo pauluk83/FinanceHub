@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { BrandMark } from '../brandMark';
 import {
   LEGAL_COPYRIGHT,
   LEGAL_DOCS,
@@ -50,7 +51,7 @@ export function LegalPage({ initial, onClose }: { initial: LegalDocId; onClose: 
     <div className="legal-shell">
       <header className="legal-head">
         <div className="brand">
-          <div className="brand-mark">FH</div>
+          <BrandMark />
           <div className="brand-text">
             <div className="brand-title">FinanceHub™</div>
             <div className="brand-sub">Legal &amp; privacy</div>

@@ -1,5 +1,6 @@
 import type { Dataset } from '../../core/engine';
 import { blankDataset, seedState, type AppState } from './store';
+import { DEFAULT_THEME } from './themePreference';
 
 export const DEMO_USER_ID = 'demo';
 export const DEMO_MAIN_ACCOUNT = 'Everyday Current';
@@ -91,7 +92,7 @@ export function demoState(): AppState {
   return {
     version: 1,
     dataset,
-    theme: 'dark',
+    theme: DEFAULT_THEME,
     savedAt: new Date().toISOString(),
   };
 }

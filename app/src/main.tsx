@@ -28,7 +28,9 @@ class AppErrorBoundary extends React.Component<BoundaryProps, { error: Error | n
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 32 }}>
         <div className="card" style={{ maxWidth: 560, padding: 28 }}>
-          <div className="brand-mark" style={{ marginBottom: 16 }}>FH</div>
+          <span className="brand-mark" style={{ marginBottom: 16 }}>
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" />
+          </span>
           <h1 style={{ margin: '0 0 8px', fontSize: 22 }}>FinanceHub could not open this view</h1>
           <p className="muted" style={{ margin: '0 0 18px' }}>
             Your saved budget has not been reset. Reload the app to try again. If the problem continues, restore a known-good backup rather than starting a blank budget.
@@ -58,7 +60,7 @@ async function start() {
     rootElement.innerHTML = `
       <div style="min-height:100vh;display:grid;place-items:center;padding:32px">
         <div class="card" style="max-width:600px;padding:28px">
-          <div class="brand-mark" style="margin-bottom:16px">FH</div>
+          <span class="brand-mark" style="margin-bottom:16px"><img src="${import.meta.env.BASE_URL}icon.svg" alt=""></span>
           <h1 style="margin:0 0 8px;font-size:22px">FinanceHub cannot reach its data store</h1>
           <p class="muted" style="margin:0 0 18px">
             Open FinanceHub from the <strong>FinanceHub Browser</strong> shortcut. It starts the local

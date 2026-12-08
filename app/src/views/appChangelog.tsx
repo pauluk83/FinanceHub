@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import { Badge, Section } from '../components';
 import { APP_CHANGELOG, type AppChangelogRelease } from '../appChangelog.generated';
 import { HOSTED_WEB } from '../runtime';
+import { BrandMark } from '../brandMark';
 import { APP_VERSION } from '../version';
 import {
   GITHUB_REPO_URL,
@@ -101,7 +102,7 @@ export function AppChangelogPage({ onClose }: { onClose: () => void }) {
     <div className="legal-shell">
       <header className="legal-head">
         <div className="brand">
-          <div className="brand-mark">FH</div>
+          <BrandMark />
           <div className="brand-text">
             <div className="brand-title">FinanceHub™</div>
             <div className="brand-sub">Application changelog</div>

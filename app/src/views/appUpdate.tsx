@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { APP_CHANGELOG } from '../appChangelog.generated';
 import { APP_VERSION } from '../version';
 import { installerDownloadUrl } from '../installer';
+import { BrandMark } from '../brandMark';
 import {
   formatBytes,
   formatEta,
@@ -68,7 +69,7 @@ export function UpdatePanel({ state, ...actions }: { state: DesktopUpdateState }
     <div className="update-backdrop">
       <section className="update-card" role="dialog" aria-modal="true" aria-labelledby="update-title">
         <div className="update-head">
-          <div className="brand-mark">FH</div>
+          <BrandMark />
           <div>
             <div className="update-eyebrow">FinanceHub update</div>
             <h2 id="update-title">

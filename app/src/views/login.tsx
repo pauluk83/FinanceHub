@@ -10,11 +10,12 @@ import {
   type AuthProvider,
 } from '../auth';
 import { BUNDLED_APP, HOSTED_WEB } from '../runtime';
+import { BrandMark } from '../brandMark';
 import { APP_VERSION } from '../version';
 import { APP_CHANGELOG } from '../appChangelog.generated';
 import { GITHUB_REPO_URL } from '../installer';
 import { THEMES, themeLabel } from '../themeOptions';
-import { readThemePreference, THEME_PREFERENCE_KEY, writeThemePreference } from '../themePreference';
+import { DEFAULT_THEME, readThemePreference, THEME_PREFERENCE_KEY, writeThemePreference } from '../themePreference';
 import { applyTheme } from '../themeDom';
 import { useSystemTheme } from '../useSystemTheme';
 import type { Theme } from '../types';
@@ -76,7 +77,7 @@ function AuthThemePicker() {
     const stored = readThemePreference();
     if (stored) return stored;
     const current = typeof document === 'undefined' ? null : document.documentElement.dataset.themeChoice;
-    return current && THEMES.some((entry) => entry.id === current) ? current as Theme : 'dark';
+    return current && THEMES.some((entry) => entry.id === current) ? current as Theme : DEFAULT_THEME;
   });
   const systemTheme = useSystemTheme();
 
@@ -89,7 +90,7 @@ function AuthThemePicker() {
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== THEME_PREFERENCE_KEY && event.key !== null) return;
-      setChoice(readThemePreference() ?? 'dark');
+      setChoice(readThemePreference() ?? DEFAULT_THEME);
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -131,10 +132,10 @@ export function AuthFrame({
     <div className="auth-shell">
       <aside className="auth-art" aria-hidden="true">
         <div className="auth-brand">
-          <div className="brand-mark">FH</div>
+          <BrandMark />
           <div>
             <div className="brand-title">FinanceHub™</div>
-            <div className="brand-sub">Income &amp; expenses</div>
+            <div className="brand-sub">Income &amp; Expenses Planner</div>
           </div>
         </div>
         <div className="auth-art-copy">
@@ -331,7 +332,7 @@ export function EmailVerificationPage({
 export function AuthLoading() {
   return (
     <div className="auth-loading">
-      <div className="brand-mark">FH</div>
+      <BrandMark />
       <div>
         <strong>FinanceHub™</strong>
         <span>Checking your secure session…</span>

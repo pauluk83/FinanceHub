@@ -1,5 +1,6 @@
 import type { ViewProps } from '../types';
 import { Badge, Section, Table } from '../components';
+import { NavIcon } from '../navIcons';
 import {
   NAV_GROUPS,
   defaultNavItems,
@@ -75,7 +76,7 @@ export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' |
           return (
             <tr key={item.id}>
               <td>
-                <strong><span className="nav-icon" aria-hidden>{item.icon}</span> {item.label}</strong>
+                <strong><span className="nav-icon" aria-hidden><NavIcon name={item.id} /></span> {item.label}</strong>
                 {group !== item.group && <div className="muted small">Moved from {item.group}</div>}
               </td>
               <td><Badge tone="neutral">{group}</Badge></td>
