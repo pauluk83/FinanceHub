@@ -24,6 +24,7 @@ and the build time.
 - Google sign-in keeps its PKCE verifier across a reload
 - Google sign-in substitutes a saved verifier when the library cleared it
 - Desktop Google sign-in exchanges the code with the saved verifier
+- Read the string inside the async decrypt result so saved data loads again
 
 ## [2026.12.7] — 7 December 2026
 

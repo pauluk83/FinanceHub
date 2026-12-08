@@ -45,6 +45,23 @@ function createSecureStore(filePath) {
     }
   }
 
+  /**
+   * decryptStringAsync resolves to `{ result, shouldReEncrypt }`, not a string.
+   * Reading `.result` is what makes the value usable; when the OS rotated its key
+   * the value is written back so the next read does not decrypt twice over.
+   */
+  async function decryptValue(blob, key) {
+    const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(blob);
+    if (shouldReEncrypt) {
+      try {
+        write.run(key, Buffer.concat([PREFIX, await safeStorage.encryptStringAsync(result)]), new Date().toISOString());
+      } catch {
+        /* the readable value is still returned */
+      }
+    }
+    return result;
+  }
+
   return {
     async get(key) {
       assertKey(key);
@@ -55,7 +72,7 @@ function createSecureStore(filePath) {
       if (!value.subarray(0, PREFIX.length).equals(PREFIX)) {
         throw new Error('Unsupported secure-storage value');
       }
-      return safeStorage.decryptStringAsync(value.subarray(PREFIX.length));
+      return decryptValue(value.subarray(PREFIX.length), key);
     },
 
     async set(key, value) {
@@ -79,7 +96,7 @@ function createSecureStore(filePath) {
         if (!value.subarray(0, PREFIX.length).equals(PREFIX)) {
           throw new Error('Unsupported secure-storage value');
         }
-        values[row.key] = await safeStorage.decryptStringAsync(value.subarray(PREFIX.length));
+        values[row.key] = await decryptValue(value.subarray(PREFIX.length), row.key);
       }
       return values;
     },
