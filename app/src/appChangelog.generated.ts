@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.8",
-  "buildId": "e44650ce86fe",
+  "buildId": "ab3ac3bd401e",
   "builtAt": "2026-12-08",
   "releases": [
     {
@@ -31,7 +31,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Google sign-in substitutes a saved verifier when the library cleared it",
             "Desktop Google sign-in exchanges the code with the saved verifier",
             "Read the string inside the async decrypt result so saved data loads again",
-            "Import review grid: newest rows first, long explainers removed"
+            "Import review grid: newest rows first, long explainers removed",
+            "Phone import grid: tighter rows"
           ]
         }
       ]

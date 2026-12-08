@@ -26,6 +26,7 @@ and the build time.
 - Desktop Google sign-in exchanges the code with the saved verifier
 - Read the string inside the async decrypt result so saved data loads again
 - Import review grid: newest rows first, long explainers removed
+- Phone import grid: tighter rows
 
 ## [2026.12.7] — 7 December 2026
 

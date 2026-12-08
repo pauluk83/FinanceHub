@@ -2399,6 +2399,43 @@ body::before {
   .guide-book h3, .guide-book h4, .guide-book p, .guide-book li { overflow-wrap: anywhere; }
 }
 
+/* -------------------------------------------------- phone import grid */
+
+/* A desktop keeps the review grid in a box so the actions under it stay in
+   view; a phone scrolls the page instead, because a box inside the page trapped
+   the list under the floating tab bar. */
+.review-scroll { max-height: 460px; overflow: auto; }
+
+@media (max-width: 720px) {
+  .review-scroll { max-height: none; overflow: visible; }
+  /* Ten fields, one under the other, made one imported row about a screen tall:
+     a CSV of 32 rows needed a long scroll. Short fields now share a line and the
+     four editable ones take the full width, with tighter lines and no dividers.
+     Every field is still there. */
+  .review-rows tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2px 10px;
+    margin: 6px 6px;
+    padding: 6px 10px;
+    border-radius: 10px;
+  }
+  .review-rows td {
+    padding: 1px 0;
+    border: 0;
+    flex-wrap: nowrap;
+    gap: 0 8px;
+  }
+  .review-rows td + td { border-top: 0; }
+  .review-rows td::before { font-size: 0.7em; letter-spacing: 0.04em; }
+  /* The comment and the account keep a full-width control; category and tags
+     are short enough to share a line, and so are type and amount. */
+  .review-rows td:nth-child(3),
+  .review-rows td:nth-child(4) { grid-column: 1 / -1; }
+  .review-rows td input:not([type='checkbox']),
+  .review-rows td select { min-height: 34px; padding-top: 3px; padding-bottom: 3px; }
+}
+
 /* The iPad/laptop-width shell is also full-bleed on the phone in landscape.
    The sidebar and the right edge must clear the sensor housing and the home
    indicator, which the <=720px phone rules cannot do at 844x390. This lives at

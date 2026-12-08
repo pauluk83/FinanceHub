@@ -372,8 +372,8 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         {error && <div style={{ padding: 14 }}><div className="notice danger">{error}</div></div>}
         {staging.length > 0 ? (
           <>
-            <div style={{ maxHeight: 460, overflow: 'auto' }}>
-              <Table head={['Add?', 'Date', 'Comment', 'Account', 'Type', 'Amount', 'Category', 'Tags', 'Rule', 'Flag']}>
+            <div className="review-scroll">
+              <Table className="review-rows" head={['Add?', 'Date', 'Comment', 'Account', 'Type', 'Amount', 'Category', 'Tags', 'Rule', 'Flag']}>
                 {reviewRows.map((r) => (
                   <tr key={r.id} className={r.duplicateWith || r.outOfWindow ? 'locked' : ''}>
                     <td><input type="checkbox" checked={r.add} disabled={r.outOfWindow} onChange={() => toggle(r.id)} aria-label={`Add ${r.description}`} /></td>
