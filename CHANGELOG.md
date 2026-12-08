@@ -18,6 +18,7 @@ and the build time.
 - Monthly matches the dashboard: verdict strip and Up next rail
 - Migrate secure storage to async safeStorage APIs
 - Migrate secure storage to async safeStorage APIs
+- Month end is a three-step close with a status strip and lock checklist
 
 ## [2026.12.7] — 7 December 2026
 

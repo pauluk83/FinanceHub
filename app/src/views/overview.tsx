@@ -687,8 +687,46 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
     notify(`${MONTH_LONG[month - 1]} ${year} unlocked`);
   };
 
+  const verdict = summary.locked
+    ? {
+        tone: 'green' as const,
+        title: `${MONTH_LONG[month - 1]} ${year} is locked`,
+        detail: localLock ? `Locked ${dateUk(localLock.lockedAt.slice(0, 10))} — its figures cannot change.` : 'Locked by the imported workbook.',
+      }
+    : !complete
+      ? {
+          tone: 'amber' as const,
+          title: 'Not ready to lock yet',
+          detail: `This month ends ${dateUk(endDate)}. Set the As-Of date to that date or later in Settings, then work the steps below.`,
+        }
+      : gate.blocked
+        ? {
+            tone: 'red' as const,
+            title: `${gate.differences.length} statement difference${gate.differences.length === 1 ? '' : 's'} need${gate.differences.length === 1 ? 's' : ''} a note`,
+            detail: 'Say what the statements show in the reconciliation note in step 3, then the month can lock.',
+          }
+        : !confirmed
+          ? {
+              tone: 'neutral' as const,
+              title: 'Balances agree — one confirmation left',
+              detail: 'Every checked balance matches its statement. Tick the confirmation in step 3 and lock the month.',
+            }
+          : {
+              tone: 'green' as const,
+              title: 'Ready to lock',
+              detail: `Locking stores the ${MONTH_LONG[month - 1]} snapshot so its figures cannot change.`,
+            };
+
   if (summary.locked) {
     return (
+      <>
+      <section className="verdict" data-tone={verdict.tone} aria-label="Month-end status">
+        <span className="verdict-mark" aria-hidden="true" />
+        <div className="verdict-copy">
+          <strong>{verdict.title}</strong>
+          <span>{verdict.detail}</span>
+        </div>
+      </section>
       <Section
         title={`Month end — ${MONTH_LONG[month - 1]} ${year}`}
         sub={localLock ? `Locked ${dateUk(localLock.lockedAt.slice(0, 10))}` : 'Locked by the imported workbook'}
@@ -718,19 +756,24 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
         )}
         {localLock && <div className="toolbar" style={{ borderBottom: 0 }}><button className="btn danger" onClick={unlockMonth}>Unlock this month</button></div>}
       </Section>
+      </>
     );
   }
 
+  const needsNote = statementRows.length > 0 && gate.differences.length > 0;
   return (
-    <Section
-      title={`Month end — ${MONTH_LONG[month - 1]} ${year}`}
-      sub="Confirm the expected balances, then lock the month so its figures cannot change"
-    >
-      {!complete && (
-        <div style={{ padding: '0 16px 16px' }}>
-          <div className="notice warn">This month ends {dateUk(endDate)}. Set the As-Of date to that date or later in Settings before locking it.</div>
+    <>
+      <section className="verdict" data-tone={verdict.tone} aria-label="Month-end status">
+        <span className="verdict-mark" aria-hidden="true" />
+        <div className="verdict-copy">
+          <strong>{verdict.title}</strong>
+          <span>{verdict.detail}</span>
         </div>
-      )}
+      </section>
+      <Section
+        title={`Step 1 — Review the expected balances`}
+        sub={`${MONTH_LONG[month - 1]} ${year}: check these are what the bank, cards and people records should show`}
+      >
       <div className="metric-list" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
         <div className="metric"><span>Expected bank balance</span><strong>{gbp(d.totalAccountBalancePence)}</strong></div>
         <div className="metric"><span>Card balance</span><strong>{gbp(d.cardBalancePence)}</strong></div>
@@ -743,11 +786,14 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
         {d.owedByPerson.map((p) => <tr key={`person-${p.shortName}`}><td>Person</td><td>{p.shortName}</td><td className="num"><strong>{gbp(p.balancePence)}</strong></td></tr>)}
       </Table>
       {d.accounts.length + d.cards.length + d.owedByPerson.length === 0 && <Empty>No balances to confirm yet.</Empty>}
-
+      </Section>
+      <Section
+        title="Step 2 — Check the statements"
+        sub={`Every figure starts at the calculated balance on the close date, ${dateUk(closeDate)} — the same cutoff the lock will store`}
+      >
       <div style={{ padding: '0 16px 16px' }}>
-        <h3 style={{ margin: '0 0 4px', fontSize: 15 }}>Statement check</h3>
-        <p className="muted small" style={{ margin: '0 0 10px' }}>
-          Every figure starts at the calculated balance on the close date, {dateUk(closeDate)} — the same cutoff the lock will store. Replace one with the closing balance printed on the statement.
+        <p className="muted small" style={{ margin: 0 }}>
+          Replace a figure with the closing balance printed on the statement.
           A difference needs a written note before the month can lock; an unchecked balance never blocks.
         </p>
       </div>
@@ -786,18 +832,42 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
           <div className={`notice ${gate.blocked ? 'danger' : gate.differences.length ? 'warn' : 'info'}`}>{gate.message}</div>
         </div>
       )}
-
+      </Section>
+      <Section
+        title="Step 3 — Lock the month"
+        sub="Everything below shows Done and the month locks"
+      >
+      <Table head={['Requirement', 'Status']} numHead={[1]}>
+        <tr>
+          <td>As-Of reaches {dateUk(endDate)}</td>
+          <td className="num">{complete ? <Badge tone="green">Done</Badge> : <Badge tone="amber">To do</Badge>}</td>
+        </tr>
+        <tr>
+          <td>{needsNote ? `${gate.differences.length} statement difference${gate.differences.length === 1 ? '' : 's'} explained in the note` : 'Statement differences explained'}</td>
+          <td className="num">{gate.blocked ? <Badge tone="amber">To do</Badge> : <Badge tone="green">Done</Badge>}</td>
+        </tr>
+        <tr>
+          <td>Balances confirmed below</td>
+          <td className="num">{confirmed ? <Badge tone="green">Done</Badge> : <Badge tone="amber">To do</Badge>}</td>
+        </tr>
+      </Table>
+      {!complete && (
+        <div style={{ padding: '0 16px 16px' }}>
+          <div className="notice warn">Set the As-Of date to {dateUk(endDate)} or later in Settings before locking this month.</div>
+        </div>
+      )}
       <div style={{ padding: 16, display: 'grid', gap: 12 }}>
         <label className="muted small" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <input id="month-end-confirm" type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
           I have checked these balances against my bank, cards and people records.
         </label>
-        <Field label="Reconciliation note (optional)">
+        <Field label={needsNote ? 'Reconciliation note (required — explains the difference)' : 'Reconciliation note (optional)'}>
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Starling and Vanquis checked against statements" />
         </Field>
         <div><button className="btn primary" disabled={!complete || !confirmed || gate.blocked} onClick={lockMonth}>Lock {MONTH_LONG[month - 1]} {year}</button></div>
       </div>
-    </Section>
+      </Section>
+    </>
   );
 }
 

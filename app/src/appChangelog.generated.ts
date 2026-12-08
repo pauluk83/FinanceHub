@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.8",
-  "buildId": "456ff664e828",
+  "buildId": "d0f07cb0c958",
   "builtAt": "2026-12-08",
   "releases": [
     {
@@ -23,7 +23,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Futuristic command-deck layout for the web shell",
             "Dashboard answers first: month verdict, grouped KPIs, Up next rail, collapsible icon sidebar",
             "Monthly matches the dashboard: verdict strip and Up next rail",
-            "Migrate secure storage to async safeStorage APIs"
+            "Migrate secure storage to async safeStorage APIs",
+            "Month end is a three-step close with a status strip and lock checklist"
           ]
         }
       ]
