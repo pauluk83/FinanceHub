@@ -19,6 +19,7 @@ and the build time.
 - Migrate secure storage to async safeStorage APIs
 - Migrate secure storage to async safeStorage APIs
 - Month end is a three-step close with a status strip and lock checklist
+- Google login failures now surface on the login screen; session writes await storage
 
 ## [2026.12.7] — 7 December 2026
 

@@ -3,6 +3,7 @@ import {
   authClient,
   authConfigured,
   authRedirectTo,
+  onDesktopOAuthResult,
   passkeyErrorMessage,
   passkeysSupported,
   signInWithPasskey,
@@ -33,6 +34,7 @@ function authErrorMessage(error: unknown): string {
   if (/rate limit|too many requests/i.test(raw)) return 'Too many attempts. Wait a moment and try again.';
   if (/cancel/i.test(raw)) return 'Google sign-in was cancelled.';
   if (/password should be at least/i.test(raw)) return `Use a password of at least ${PASSWORD_MIN_LENGTH} characters.`;
+  if (/code verifier|pkce/i.test(raw)) return 'The Google sign-in session expired before it finished. Click “Continue with Google” once more.';
   return raw;
 }
 
@@ -354,6 +356,14 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
   const [busy, setBusy] = useState<AuthProvider | 'email' | 'passkey' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // The desktop browser leg reports back asynchronously: surface a failed
+  // Google return on this screen instead of leaving the app logged out.
+  useEffect(() => onDesktopOAuthResult((result) => {
+    if (!result.ok) setError(authErrorMessage(result.error));
+    else setError(null);
+    setBusy(null);
+  }), []);
 
   // Which parts of this card the device shows (Settings → Menu layout).
   const hiddenSections = readHiddenLoginSections();

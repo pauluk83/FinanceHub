@@ -14,10 +14,21 @@ const secureStorage = desktopBridge?.secureStorage;
 const sessionStorage = secureStorage
   ? {
       getItem: (key: string) => secureStorage.getItem(key),
+      // Return the bridge promises so the auth library awaits each write
+      // before reading back indexes and verifiers.
       setItem: (key: string, value: string) => secureStorage.setItem(key, value),
       removeItem: (key: string) => secureStorage.removeItem(key),
     }
   : undefined;
+
+/** Listeners for the desktop OAuth callback result (the browser leg reports here). */
+type DesktopOAuthListener = (result: { ok: boolean; error?: unknown }) => void;
+const desktopOAuthListeners = new Set<DesktopOAuthListener>();
+
+export function onDesktopOAuthResult(listener: DesktopOAuthListener): () => void {
+  desktopOAuthListeners.add(listener);
+  return () => { desktopOAuthListeners.delete(listener); };
+}
 
 export const authClient: SupabaseClient | null = authConfigured
   ? createClient(url as string, anonKey as string, {
@@ -53,11 +64,18 @@ export function authRedirectTo(): string {
 if (authClient && desktopBridge?.oauth) {
   desktopBridge.oauth.onCallback(({ code, error }) => {
     if (error || !code) {
-      console.error('Desktop OAuth callback failed:', error || 'missing authorization code');
+      const failure = error || 'missing authorization code';
+      console.error('Desktop OAuth callback failed:', failure);
+      for (const listener of desktopOAuthListeners) listener({ ok: false, error: failure });
       return;
     }
     void authClient.auth.exchangeCodeForSession(code).then(({ error: exchangeError }) => {
-      if (exchangeError) console.error('Desktop OAuth session exchange failed:', exchangeError.message);
+      if (exchangeError) {
+        console.error('Desktop OAuth session exchange failed:', exchangeError.message);
+        for (const listener of desktopOAuthListeners) listener({ ok: false, error: exchangeError });
+        return;
+      }
+      for (const listener of desktopOAuthListeners) listener({ ok: true });
     });
   });
 }
