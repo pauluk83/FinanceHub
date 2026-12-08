@@ -20,6 +20,16 @@ const secureStorage = desktopBridge?.secureStorage;
  */
 const pendingVerifiers = new Map<string, string>();
 const VERIFIER_KEY_SUFFIX = '-code-verifier';
+const VERIFIER_FLOW_INDEX_SUFFIX = '-flows-code-verifier';
+/** Our own key, which the sign-in library never clears. */
+const VERIFIER_BACKUP_KEY = 'financehub.oauth.verifier.v1';
+
+/** A verifier value the library just wrote — not its flow index, which is an array. */
+function isVerifierWrite(key: string, value: string): boolean {
+  return key.endsWith(VERIFIER_KEY_SUFFIX)
+    && !key.endsWith(VERIFIER_FLOW_INDEX_SUFFIX)
+    && value.startsWith('"');
+}
 
 const sessionStorage = secureStorage
   ? {
@@ -27,7 +37,13 @@ const sessionStorage = secureStorage
       // Return the bridge promises so the auth library awaits each write
       // before reading back indexes and verifiers.
       setItem: (key: string, value: string) => {
-        if (key.endsWith(VERIFIER_KEY_SUFFIX)) pendingVerifiers.set(key, value);
+        if (isVerifierWrite(key, value)) {
+          pendingVerifiers.set(key, value);
+          // Durable copy. The library deletes its own verifier keys whenever it
+          // finds no session, and a window reload empties this page's memory, so
+          // neither copy alone survives the round trip through Google.
+          void secureStorage.setItem(VERIFIER_BACKUP_KEY, JSON.stringify({ key, value })).catch(() => { /* best effort */ });
+        }
         return secureStorage.setItem(key, value);
       },
       removeItem: (key: string) => secureStorage.removeItem(key),
@@ -36,14 +52,32 @@ const sessionStorage = secureStorage
 
 /** Put back a verifier that was cleared after the flow started but before it returned. */
 async function restorePendingVerifiers(): Promise<void> {
-  if (!secureStorage || pendingVerifiers.size === 0) return;
-  for (const [key, value] of pendingVerifiers) {
+  if (!secureStorage) return;
+  const targets = new Map(pendingVerifiers);
+  try {
+    const raw = await secureStorage.getItem(VERIFIER_BACKUP_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) as { key?: unknown; value?: unknown } | null;
+      if (typeof saved?.key === 'string' && typeof saved.value === 'string' && !targets.has(saved.key)) {
+        targets.set(saved.key, saved.value);
+      }
+    }
+  } catch {
+    /* this page's own copy still stands in */
+  }
+  for (const [key, value] of targets) {
     try {
       if (await secureStorage.getItem(key) === null) await secureStorage.setItem(key, value);
     } catch {
       /* the exchange still reports a missing verifier if this copy cannot be restored */
     }
   }
+}
+
+/** A finished flow leaves no verifier behind for a later sign-in to reuse. */
+function clearPendingVerifiers(): void {
+  pendingVerifiers.clear();
+  void secureStorage?.removeItem(VERIFIER_BACKUP_KEY).catch(() => { /* already gone */ });
 }
 
 /** Listeners for the desktop OAuth callback result (the browser leg reports here). */
@@ -114,7 +148,7 @@ if (authClient && desktopBridge?.oauth) {
         for (const listener of desktopOAuthListeners) listener({ ok: false, error: exchangeError });
         return;
       }
-      pendingVerifiers.clear();
+      clearPendingVerifiers();
       handledCodes.clear();
       for (const listener of desktopOAuthListeners) listener({ ok: true });
     })();

@@ -21,6 +21,7 @@ and the build time.
 - Month end is a three-step close with a status strip and lock checklist
 - Google login failures now surface on the login screen; session writes await storage
 - Google sign-in recovers the PKCE verifier cleared before the browser returned
+- Google sign-in keeps its PKCE verifier across a reload
 
 ## [2026.12.7] — 7 December 2026
 
