@@ -31,6 +31,14 @@ function isVerifierWrite(key: string, value: string): boolean {
     && value.startsWith('"');
 }
 
+/**
+ * The verifier slot key carries the flow id: `<storageKey>-flow-<flowId>-code-verifier`.
+ * Handing that id back to the exchange makes it read the slot that was written,
+ * instead of the legacy mirror key that this library build never fills in.
+ */
+const FLOW_SLOT_KEY = /-flow-([0-9A-Za-z]+)-code-verifier$/;
+let pendingFlowId: string | null = null;
+
 /** The saved backup, read once per flow and cleared whenever a new verifier is written. */
 let backupCache: { key: string; value: string } | null | undefined;
 
@@ -69,6 +77,8 @@ const sessionStorage = secureStorage
       setItem: (key: string, value: string) => {
         if (isVerifierWrite(key, value)) {
           pendingVerifiers.set(key, value);
+          const slot = FLOW_SLOT_KEY.exec(key);
+          if (slot) pendingFlowId = slot[1];
           backupCache = { key, value };
           // Durable copy. The library deletes its own verifier keys whenever it
           // finds no session, and a window reload empties this page's memory, so
@@ -105,9 +115,46 @@ async function restorePendingVerifiers(): Promise<void> {
   }
 }
 
+/**
+ * Last resort for the desktop return leg: exchange the code ourselves with the
+ * verifier we kept. The library reads its own storage key, and that key is gone
+ * by the time the browser comes back, so the exchange can fail even though the
+ * verifier was written. This uses the same documented token endpoint.
+ */
+async function exchangeWithSavedVerifier(code: string): Promise<boolean> {
+  const saved = await readVerifierBackup();
+  if (!saved || !authClient) return false;
+  let verifier: string;
+  try {
+    const parsed = JSON.parse(saved.value) as unknown;
+    if (typeof parsed !== 'string') return false;
+    verifier = parsed;
+  } catch {
+    return false;
+  }
+  try {
+    const response = await fetch(`${url}/auth/v1/token?grant_type=pkce`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: anonKey },
+      body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+    });
+    if (!response.ok) return false;
+    const session = await response.json() as { access_token?: unknown; refresh_token?: unknown };
+    if (typeof session.access_token !== 'string' || typeof session.refresh_token !== 'string') return false;
+    const { error } = await authClient.auth.setSession({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 /** A finished flow leaves no verifier behind for a later sign-in to reuse. */
 function clearPendingVerifiers(): void {
   pendingVerifiers.clear();
+  pendingFlowId = null;
   backupCache = null;
   void secureStorage?.removeItem(VERIFIER_BACKUP_KEY).catch(() => { /* already gone */ });
 }
@@ -168,12 +215,19 @@ if (authClient && desktopBridge?.oauth) {
 
     void (async () => {
       await restorePendingVerifiers();
-      let { error: exchangeError } = await authClient.auth.exchangeCodeForSession(code);
-      // A missing verifier is thrown before any network call, so one retry with
-      // the copy we kept cannot spend the code twice.
+      const flowId = pendingFlowId;
+      let { error: exchangeError } = await authClient.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
+      // A missing verifier is thrown before any network call, so a retry cannot
+      // spend the code twice.
       if (exchangeError?.name === 'AuthPKCECodeVerifierMissingError') {
         await restorePendingVerifiers();
-        ({ error: exchangeError } = await authClient.auth.exchangeCodeForSession(code));
+        ({ error: exchangeError } = await authClient.auth.exchangeCodeForSession(
+          code,
+          flowId ? { flowId } : undefined,
+        ));
+      }
+      if (exchangeError?.name === 'AuthPKCECodeVerifierMissingError' && await exchangeWithSavedVerifier(code)) {
+        exchangeError = null;
       }
       if (exchangeError) {
         console.error('Desktop OAuth session exchange failed:', exchangeError.message);

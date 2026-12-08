@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.8",
-  "buildId": "182ed7ace2f3",
+  "buildId": "c5cf2d7fe5fc",
   "builtAt": "2026-12-08",
   "releases": [
     {
@@ -28,7 +28,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Google login failures now surface on the login screen; session writes await storage",
             "Google sign-in recovers the PKCE verifier cleared before the browser returned",
             "Google sign-in keeps its PKCE verifier across a reload",
-            "Google sign-in substitutes a saved verifier when the library cleared it"
+            "Google sign-in substitutes a saved verifier when the library cleared it",
+            "Desktop Google sign-in exchanges the code with the saved verifier"
           ]
         }
       ]
