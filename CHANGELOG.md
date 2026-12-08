@@ -17,6 +17,7 @@ and the build time.
 - Dashboard answers first: month verdict, grouped KPIs, Up next rail, collapsible icon sidebar
 - Monthly matches the dashboard: verdict strip and Up next rail
 - Migrate secure storage to async safeStorage APIs
+- Migrate secure storage to async safeStorage APIs
 
 ## [2026.12.7] — 7 December 2026
 

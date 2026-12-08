@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.8",
-  "buildId": "bd8a86c1da14",
+  "buildId": "456ff664e828",
   "builtAt": "2026-12-08",
   "releases": [
     {
