@@ -13,6 +13,7 @@ and the build time.
 - The glass £ app icon is the logo in the sidebar and on every sign-in, legal, portal and update card, and the sidebar reads Income & Expenses Planner
 - Settings can hide the email and password form, the sample budget card and the theme switcher on the sign-in page
 - The iPhone tab bar opens a More sheet with every other section on a swipe up
+- Futuristic command-deck layout for the web shell
 
 ## [2026.12.7] — 7 December 2026
 

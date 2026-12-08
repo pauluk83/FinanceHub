@@ -89,7 +89,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
     <>
       <section className="hero">
         <div className="hero-main">
-          <span className="eyebrow">Current month</span>
+          <span className="eyebrow">Current month // FH telemetry</span>
           <h2>{MONTH_LONG[month - 1]} {year}</h2>
           <div className="hero-figures">
             <div className="hero-figure"><span>Income</span><strong className="amount pos">{gbp(d.current.incomePence)}</strong></div>
@@ -108,6 +108,12 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
               <span>{lastSyncedAt ? `Cloud synced ${dateTimeUk(lastSyncedAt)}` : 'Cloud sync pending'}</span>
             )}
           </div>
+        </div>
+        <div className="hero-telemetry" aria-hidden="true">
+          <span className="hero-telemetry-label">YEAR {pct(yearProgress, 0)}</span>
+          <Bar value={yearProgress} tone="accent" />
+          <span className="hero-telemetry-label">RECORDED {dateUk(recordedThrough)}</span>
+          <span className="hero-telemetry-label">YTD {pct(ytd.savingsRate)}</span>
         </div>
       </section>
 

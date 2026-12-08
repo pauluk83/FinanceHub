@@ -1119,7 +1119,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   };
 
   return (
-    <div className="app">
+    <div className="app" data-view={view} data-group={currentGroup ?? 'deck'}>
       {navTip && (
         <div className="nav-tooltip" role="tooltip" style={{ top: navTip.top, left: navTip.left }}>
           <strong>{navTip.label}</strong>
@@ -1134,6 +1134,11 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
               <div className="brand-title">FinanceHub™</div>
               <div className="brand-sub">Income &amp; Expenses Planner</div>
             </div>
+          </div>
+          <div className="deck-line" aria-hidden="true">
+            <span className="deck-pulse" />
+            <span>FH CONSOLE // LIVE</span>
+            <span className="deck-ver">v{APP_VERSION}</span>
           </div>
           <button
             type="button"
@@ -1238,7 +1243,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
 
       <div className="main">
         <a className="skip-link" href="#main">{t('a11y.skip')}</a>
-        <header className="topbar">
+        <header className="topbar" data-view={current.id} data-group={currentGroup ?? 'deck'}>
           <div className="topbar-left">
             {viewHistory.length > 0 && (
               <button

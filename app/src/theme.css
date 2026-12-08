@@ -1791,6 +1791,202 @@ tr.locked td { color: var(--muted); }
 .calendar-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .calendar-detail .amount { margin-left: auto; }
 
+/* -------------------------------------------------- command deck layout */
+/* The console frame: a faint instrument grid behind the shell, masked so it
+   reads as depth rather than texture through the figures. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--text) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text) 5%, transparent) 1px, transparent 1px);
+  background-size: 120px 120px;
+  mask-image: radial-gradient(900px 520px at 72% -10%, black 25%, transparent 78%);
+  -webkit-mask-image: radial-gradient(900px 520px at 72% -10%, black 25%, transparent 78%);
+  opacity: 0.5;
+}
+.app { isolation: isolate; }
+
+/* Deck status line under the brand: the console's own heartbeat. */
+.deck-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--faint);
+  text-transform: uppercase;
+}
+.deck-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  animation: deck-blink 2.4s ease-in-out infinite;
+}
+.deck-ver { margin-left: auto; letter-spacing: 0.08em; }
+@keyframes deck-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (max-width: 880px) { .deck-line { display: none; } }
+
+/* Section numbers are generated, not stored: Overview reads as 01, Ledger as
+   02, and so on, the way a console numbers its bays. */
+.nav { counter-reset: deck; }
+.nav-group { counter-increment: deck; }
+.nav-group-title span:first-child::before {
+  content: '0' counter(deck) ' // ';
+  color: var(--faint);
+  font-weight: 700;
+}
+.nav-item { transition: background 120ms ease, color 120ms ease, transform 120ms ease, border-color 120ms ease; }
+@media (hover: hover) {
+  .nav-item:hover { transform: translateX(2px); }
+}
+.nav-item.active {
+  transform: translateX(2px);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.nav-item.active::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  transform: translateY(-50%) rotate(45deg);
+  background: var(--accent);
+  opacity: 0.9;
+}
+
+/* The command readout: figures in three telemetry cells, status down the
+   side, and a telemetry strip along the foot with the year clock. */
+.hero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(250px, 0.85fr); align-items: stretch; }
+.hero::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid var(--accent-2);
+  border-right: 1px solid var(--accent-2);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.hero-main { min-width: 0; }
+.hero-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; }
+.hero-figure + .hero-figure { border-left: 1px solid var(--line); padding-left: 18px; }
+.hero-figure strong { font-size: clamp(22px, 2.4vw, 30px); font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+.hero-side { border-left: 1px solid var(--line); padding-left: 20px; }
+.hero-telemetry {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 4px;
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hero-telemetry .bar { flex: 1 1 auto; }
+.hero-telemetry-label { white-space: nowrap; }
+@media (max-width: 980px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero-side { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; padding-top: 14px; }
+  .hero-figure + .hero-figure { padding-left: 12px; }
+}
+
+/* KPI tiles carry a signal edge and lift off the deck on hover. */
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.card { position: relative; overflow: hidden; transition: transform 140ms ease, border-color 140ms ease, background 120ms ease; }
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent 75%);
+  opacity: 0.5;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .card:hover { transform: translateY(-1px); border-color: var(--line-strong); }
+}
+
+/* Panels are console bays: a short signal tick under the header. */
+.panel-head { position: relative; }
+.panel-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 64px;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.month-btn.active { box-shadow: inset 0 0 0 1px var(--accent), 0 0 16px var(--accent-soft); }
+@media (hover: hover) {
+  tbody tr:hover td { box-shadow: inset 2px 0 0 var(--accent); }
+}
+
+/* Viewsmaterialise with a short rise instead of appearing. */
+.view { animation: deck-in 300ms ease; }
+@keyframes deck-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .view { animation: none; } .deck-pulse { animation: none; } }
+
+@media (min-width: 721px) {
+  /* The sidebar is a floating rail with its own hull; the main deck keeps a
+     matching top gap so the two read as one console. */
+  .sidebar {
+    margin: 12px 0 12px 12px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    max-height: calc(100% - 24px);
+    position: sticky;
+    top: 12px;
+  }
+  /* The topbar floats as the command bar: title and section on the left, the
+     period console and actions on the right, with the FH path stamped above. */
+  .topbar {
+    margin: 12px 20px 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    position: sticky;
+    top: 12px;
+  }
+  .topbar::before {
+    content: 'FH // ' attr(data-group) ' / ' attr(data-view);
+    position: absolute;
+    top: -8px;
+    left: 16px;
+    padding: 0 6px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--faint);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .view-title::before { content: '▚ '; color: var(--accent); }
+}
+
 /* -------------------------------------------------- phone shell (R1) */
 
 .mobile-tabs { display: none; }
