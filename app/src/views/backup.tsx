@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Dataset } from '../../../core/engine';
 import type { ViewProps } from '../types';
 import { Badge, Empty, Field, Section, Table } from '../components';
@@ -31,6 +31,7 @@ import {
   readRestorePoint,
   removeRestorePoint,
   saveRestorePoint,
+  type RestorePointMeta,
 } from '../backupStore';
 
 type BackupProps = Pick<ViewProps, 'ds' | 'update' | 'notify' | 'userId'>;
@@ -47,7 +48,12 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const points = useMemo(() => listRestorePoints(userId), [userId, version]);
+  const [points, setPoints] = useState<RestorePointMeta[]>([]);
+  useEffect(() => {
+    let live = true;
+    void listRestorePoints(userId).then((next) => { if (live) setPoints(next); });
+    return () => { live = false; };
+  }, [userId, version]);
   const automaticCount = points.filter((point) => point.automatic).length;
   const manualCount = points.length - automaticCount;
 
@@ -101,7 +107,7 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
       const adapter = await cloudBackupAdapterForCurrentUser();
       const backup = await encryptBackup(safeCopy(ds), passphrase);
       const result = await uploadEncryptedBackup(adapter, backup);
-      markBackupExported(userId, backup.createdAt);
+      await markBackupExported(userId, backup.createdAt);
       setPassphrase('');
       notify(`Uploaded ${result.name} — ${result.kept} of ${BACKUP_RETENTION} cloud backups kept${result.removed.length ? `, ${result.removed.length} older removed` : ''}`);
       await loadCloud();
@@ -157,8 +163,8 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
     try {
       const backup = await encryptBackup(safeCopy(ds), passphrase);
       download(`financehub-backup-${todayIso()}.financehub.json`, JSON.stringify(backup, null, 2), 'application/json');
-      markBackupExported(userId, backup.createdAt);
-      saveRestorePoint(userId, backup, label.trim() || `Export ${dateTimeUk(backup.createdAt)}`);
+      await markBackupExported(userId, backup.createdAt);
+      await saveRestorePoint(userId, backup, label.trim() || `Export ${dateTimeUk(backup.createdAt)}`);
       refresh();
       setPassphrase('');
       notify('Encrypted backup exported and kept as a restore point');
@@ -177,7 +183,7 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
     setBusy(true);
     try {
       const backup = await encryptBackup(safeCopy(ds), passphrase);
-      if (!saveRestorePoint(userId, backup, label.trim() || `Restore point ${dateTimeUk(backup.createdAt)}`)) {
+      if (!(await saveRestorePoint(userId, backup, label.trim() || `Restore point ${dateTimeUk(backup.createdAt)}`))) {
         notify('The restore point could not be stored on this device');
         return;
       }
@@ -194,14 +200,14 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
 
   const restorePoint = async (id: string) => {
     const point = points.find((entry) => entry.id === id);
-    const secret = point?.automatic ? autoBackupPassphrase(userId) : passphrase;
+    const secret = point?.automatic ? await autoBackupPassphrase(userId) : passphrase;
     if (!secret || (!point?.automatic && passphrase.length < MIN_BACKUP_PASSPHRASE)) {
       notify(point?.automatic
         ? 'The automatic backup key is no longer available on this device'
         : 'Enter the backup passphrase to unlock this restore point');
       return;
     }
-    const backup = readRestorePoint(userId, id);
+    const backup = await readRestorePoint(userId, id);
     if (!backup) { notify('That restore point is no longer available'); refresh(); return; }
     setBusy(true);
     try {
@@ -220,14 +226,14 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
    */
   const comparePoint = async (id: string) => {
     const point = points.find((entry) => entry.id === id);
-    const secret = point?.automatic ? autoBackupPassphrase(userId) : passphrase;
+    const secret = point?.automatic ? await autoBackupPassphrase(userId) : passphrase;
     if (!secret || (!point?.automatic && passphrase.length < MIN_BACKUP_PASSPHRASE)) {
       notify(point?.automatic
         ? 'The automatic backup key is no longer available on this device'
         : 'Enter the backup passphrase to compare this restore point');
       return;
     }
-    const backup = readRestorePoint(userId, id);
+    const backup = await readRestorePoint(userId, id);
     if (!backup) { notify('That restore point is no longer available'); refresh(); return; }
     setBusy(true);
     try {
@@ -373,8 +379,10 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
                 <button className="btn ghost sm" disabled={busy} onClick={() => void comparePoint(point.id)}>Compare</button>{' '}
                 <button className="btn ghost sm" disabled={busy} onClick={() => {
                   if (!confirm(`Remove restore point “${point.label}”?`)) return;
-                  if (removeRestorePoint(userId, point.id)) { refresh(); notify('Restore point removed'); }
-                  else notify('That restore point could not be removed');
+                  void removeRestorePoint(userId, point.id).then((removed) => {
+                    if (removed) { refresh(); notify('Restore point removed'); }
+                    else notify('That restore point could not be removed');
+                  });
                 }}>Remove</button>
               </td>
             </tr>

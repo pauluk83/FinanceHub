@@ -51,8 +51,8 @@ const conflictsKey = (userId: string) => `financehub.sync.conflicts.v1:${userId}
 const deviceKey = (userId: string) => `financehub.sync.device.v1:${userId}`;
 
 
-function readJson<T>(key: string, fallback: T): T {
-  const raw = readPersistedValue(key);
+async function readJson<T>(key: string, fallback: T): Promise<T> {
+  const raw = await readPersistedValue(key);
   if (!raw) return fallback;
   try {
     return JSON.parse(raw) as T;
@@ -61,9 +61,9 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-function writeJson(key: string, value: unknown): boolean {
+async function writeJson(key: string, value: unknown): Promise<boolean> {
   try {
-    return writePersistedValue(key, JSON.stringify(value));
+    return await writePersistedValue(key, JSON.stringify(value));
   } catch {
     return false;
   }
@@ -160,11 +160,11 @@ function normalizeConflicts(value: unknown): StoredConflict<AppState>[] {
   return out.sort((a, b) => b.detectedAt.localeCompare(a.detectedAt)).slice(0, CONFLICT_LIMIT);
 }
 
-function normalizeDeviceId(userId: string): string {
-  const existing = readPersistedValue(deviceKey(userId));
+async function normalizeDeviceId(userId: string): Promise<string> {
+  const existing = await readPersistedValue(deviceKey(userId));
   if (existing) return existing;
   const next = randomId('device');
-  writePersistedValue(deviceKey(userId), next);
+  await writePersistedValue(deviceKey(userId), next);
   return next;
 }
 
@@ -201,11 +201,20 @@ export class CloudSyncEngine {
   private channel: RealtimeChannel | null = null;
   private wakeQueued = false;
 
-  constructor(userId: string, client: SupabaseClient, onRemote: (state: AppState) => void) {
+  /**
+   * Use `create` so the device id is resolved from the (now asynchronous)
+   * device store before the engine subscribes to anything.
+   */
+  static async create(userId: string, client: SupabaseClient, onRemote: (state: AppState) => void): Promise<CloudSyncEngine> {
+    const deviceId = await normalizeDeviceId(userId);
+    return new CloudSyncEngine(userId, client, onRemote, deviceId);
+  }
+
+  private constructor(userId: string, client: SupabaseClient, onRemote: (state: AppState) => void, deviceId: string) {
     this.userId = userId;
     this.client = client;
     this.onRemote = onRemote;
-    this.deviceId = normalizeDeviceId(userId);
+    this.deviceId = deviceId;
   }
 
   subscribe(listener: Listener): () => void {
@@ -226,8 +235,8 @@ export class CloudSyncEngine {
 
   async initialize(localState: AppState): Promise<void> {
     this.localState = localState;
-    this.load();
-    this.queueEditedSinceSync();
+    await this.load();
+    await this.queueEditedSinceSync();
     this.phase = this.outbox.length ? 'pending' : 'idle';
     this.emit();
 
@@ -237,7 +246,7 @@ export class CloudSyncEngine {
       conflicted = await this.pull();
       pullSucceeded = true;
     } catch (error) {
-      this.fail(error);
+      await this.fail(error);
     }
 
     this.ready = true;
@@ -253,7 +262,7 @@ export class CloudSyncEngine {
    * Called for every local state change. The first edit creates one outbox
    * operation; subsequent edits update that operation so the queue stays small.
    */
-  setLocalState(localState: AppState): void {
+  async setLocalState(localState: AppState): Promise<void> {
     this.localState = localState;
     if (this.stopped) return;
 
@@ -270,7 +279,7 @@ export class CloudSyncEngine {
     if (next === this.outbox) return;
 
     this.outbox = next;
-    this.saveOutbox();
+    await this.saveOutbox();
     this.phase = 'pending';
     this.message = undefined;
     this.emit();
@@ -284,8 +293,8 @@ export class CloudSyncEngine {
   }
 
   /** Persist the latest state to the outbox and try to push it immediately. */
-  flush(localState: AppState): void {
-    this.setLocalState(localState);
+  async flush(localState: AppState): Promise<void> {
+    await this.setLocalState(localState);
     if (this.stopped || !this.ready) return;
     if (this.timer) {
       clearTimeout(this.timer);
@@ -310,7 +319,7 @@ export class CloudSyncEngine {
         this.emit();
       }
     } catch (error) {
-      this.fail(error);
+      await this.fail(error);
     } finally {
       this.syncing = false;
       this.emit();
@@ -384,10 +393,10 @@ export class CloudSyncEngine {
     this.schedule(delay);
   }
 
-  private load(): void {
-    this.meta = normalizeMeta(readJson<unknown>(metaKey(this.userId), null));
-    this.outbox = normalizeOutbox(readJson<unknown>(outboxKey(this.userId), null));
-    this.conflicts = normalizeConflicts(readJson<unknown>(conflictsKey(this.userId), null));
+  private async load(): Promise<void> {
+    this.meta = normalizeMeta(await readJson<unknown>(metaKey(this.userId), null));
+    this.outbox = normalizeOutbox(await readJson<unknown>(outboxKey(this.userId), null));
+    this.conflicts = normalizeConflicts(await readJson<unknown>(conflictsKey(this.userId), null));
   }
 
   /**
@@ -395,7 +404,7 @@ export class CloudSyncEngine {
    * outbox. Queue it before the first pull, so a newer server copy becomes a
    * kept conflict instead of silently replacing it.
    */
-  private queueEditedSinceSync(): void {
+  private async queueEditedSinceSync(): Promise<void> {
     const state = this.localState;
     if (!state || this.outbox.length || !stateEditedSinceSync(state, this.meta)) return;
     const next = enqueueOutbox({
@@ -407,27 +416,27 @@ export class CloudSyncEngine {
     });
     if (next === this.outbox) return;
     this.outbox = next;
-    this.saveOutbox();
+    await this.saveOutbox();
   }
 
-  private saveMeta(): void {
-    if (!writeJson(metaKey(this.userId), this.meta)) {
+  private async saveMeta(): Promise<void> {
+    if (!(await writeJson(metaKey(this.userId), this.meta))) {
       this.storageError = 'Sync progress could not be saved on this device.';
     } else if (this.storageError === 'Sync progress could not be saved on this device.') {
       this.storageError = undefined;
     }
   }
 
-  private saveOutbox(): void {
-    if (!writeJson(outboxKey(this.userId), this.outbox)) {
+  private async saveOutbox(): Promise<void> {
+    if (!(await writeJson(outboxKey(this.userId), this.outbox))) {
       this.storageError = 'Pending changes could not be queued on this device.';
     } else if (this.storageError === 'Pending changes could not be queued on this device.') {
       this.storageError = undefined;
     }
   }
 
-  private saveConflicts(): void {
-    if (!writeJson(conflictsKey(this.userId), this.conflicts)) {
+  private async saveConflicts(): Promise<void> {
+    if (!(await writeJson(conflictsKey(this.userId), this.conflicts))) {
       this.storageError = 'Sync conflicts could not be saved on this device.';
     } else if (this.storageError === 'Sync conflicts could not be saved on this device.') {
       this.storageError = undefined;
@@ -448,7 +457,7 @@ export class CloudSyncEngine {
     }, delay);
   }
 
-  private fail(error: unknown): void {
+  private async fail(error: unknown): Promise<void> {
     const message = errorMessage(error);
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     this.phase = offline ? 'offline' : 'error';
@@ -459,7 +468,7 @@ export class CloudSyncEngine {
       item.attempts += 1;
       item.lastError = message;
       item.nextAttemptAt = new Date(Date.now() + retryDelay(item.attempts)).toISOString();
-      this.saveOutbox();
+      await this.saveOutbox();
       this.schedule(retryDelay(item.attempts));
     } else {
       this.schedule(15_000);
@@ -473,7 +482,7 @@ export class CloudSyncEngine {
     return state ? { ...value, state } : null;
   }
 
-  private applyRemote(remote: RemoteDocument<AppState>): void {
+  private async applyRemote(remote: RemoteDocument<AppState>): Promise<void> {
     const signature = canonicalJson(remote.state);
     const changed = !this.localState || signature !== canonicalJson(this.localState);
     this.meta.rev = Math.max(this.meta.rev, remote.rev);
@@ -481,7 +490,7 @@ export class CloudSyncEngine {
     this.meta.stateHash = stateDigest(signature);
     this.lastRemoteSignature = signature;
     this.localState = remote.state;
-    this.saveMeta();
+    await this.saveMeta();
     if (changed) this.onRemote(remote.state);
   }
 
@@ -492,7 +501,7 @@ export class CloudSyncEngine {
     if (error) throw error;
 
     this.meta.cursor = maxSyncCursor(data, this.meta.cursor);
-    this.saveMeta();
+    await this.saveMeta();
 
     const remote = this.normalizeRemote(readRemoteDocument<unknown>(data));
     const plan = planSettingsSync<AppState>({
@@ -503,7 +512,7 @@ export class CloudSyncEngine {
 
     switch (plan.action) {
       case 'apply':
-        this.applyRemote(plan.remote);
+        await this.applyRemote(plan.remote);
         this.phase = 'synced';
         this.emit();
         break;
@@ -515,17 +524,17 @@ export class CloudSyncEngine {
         this.lastRemoteSignature = signature;
         this.localState = plan.remote.state;
         this.outbox = [];
-        this.saveMeta();
-        this.saveOutbox();
+        await this.saveMeta();
+        await this.saveOutbox();
         this.phase = 'synced';
         this.emit();
         break;
       }
       case 'conflict':
-        this.recordConflict(plan.pending, plan.remote);
-        this.applyRemote(plan.remote);
+        await this.recordConflict(plan.pending, plan.remote);
+        await this.applyRemote(plan.remote);
         this.outbox = [];
-        this.saveOutbox();
+        await this.saveOutbox();
         this.phase = 'conflict';
         this.message = 'Both versions were kept; the newer server version is shown.';
         this.emit();
@@ -563,8 +572,8 @@ export class CloudSyncEngine {
       this.lastRemoteSignature = signature;
       this.localState = item.state;
       this.outbox = [];
-      this.saveMeta();
-      this.saveOutbox();
+      await this.saveMeta();
+      await this.saveOutbox();
       this.phase = 'synced';
       this.emit();
       return;
@@ -579,12 +588,12 @@ export class CloudSyncEngine {
         state: response.state,
       });
       if (remote) {
-        this.recordConflict(item, remote);
-        this.applyRemote(remote);
+        await this.recordConflict(item, remote);
+        await this.applyRemote(remote);
         this.meta.cursor = Math.max(this.meta.cursor, finite(response.sync_seq));
-        this.saveMeta();
+        await this.saveMeta();
         this.outbox = [];
-        this.saveOutbox();
+        await this.saveOutbox();
         this.phase = 'conflict';
         this.message = 'Both versions were kept; the newer server version is shown.';
         this.emit();
@@ -621,7 +630,7 @@ export class CloudSyncEngine {
     const { error } = await this.client.from('sync_conflicts').delete().eq('user_id', this.userId);
     if (error) throw error;
     this.conflicts = [];
-    this.saveConflicts();
+    await this.saveConflicts();
     this.message = undefined;
     this.phase = this.outbox.length ? 'pending' : (this.meta.lastSyncedAt ? 'synced' : 'idle');
     this.emit();
@@ -634,16 +643,16 @@ export class CloudSyncEngine {
    * to put back into React state; that edit is then queued against the server
    * revision and pushed normally.
    */
-  resolveConflict(id: string, choice: 'local' | 'remote'): AppState | null {
+  async resolveConflict(id: string, choice: 'local' | 'remote'): Promise<AppState | null> {
     const entry = this.conflicts.find((conflict) => conflict.id === id);
     if (!entry) return null;
     if (choice === 'local' && entry.local === undefined) return null;
     this.conflicts = this.conflicts.filter((conflict) => conflict.id !== id);
-    this.saveConflicts();
+    await this.saveConflicts();
     this.message = this.conflicts.length ? 'Both versions were kept; the newer server version is shown.' : undefined;
     if (choice === 'local') {
       this.outbox = [];
-      this.saveOutbox();
+      await this.saveOutbox();
       this.lastRemoteSignature = null;
       this.phase = 'pending';
       this.emit();
@@ -654,7 +663,7 @@ export class CloudSyncEngine {
     return null;
   }
 
-  private recordConflict(pending: SyncOutboxItem<AppState>, remote: RemoteDocument<AppState>): void {
+  private async recordConflict(pending: SyncOutboxItem<AppState>, remote: RemoteDocument<AppState>): Promise<void> {
     const conflict = makeConflict(pending, remote);
     if (this.conflicts.some((entry) => entry.id === conflict.id)) return;
 
@@ -671,7 +680,7 @@ export class CloudSyncEngine {
       }
       return { ...entry, local: undefined, remote: undefined };
     });
-    this.saveConflicts();
+    await this.saveConflicts();
 
     void this.client.from('sync_conflicts').insert({
       user_id: this.userId,

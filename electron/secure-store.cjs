@@ -39,30 +39,30 @@ function createSecureStore(filePath) {
   const remove = db.prepare('DELETE FROM secure_kv WHERE key = ?');
   const listRows = db.prepare('SELECT key, value FROM secure_kv ORDER BY key');
 
-  function requireEncryption() {
-    if (!safeStorage.isEncryptionAvailable()) {
+  async function requireEncryption() {
+    if (!await safeStorage.isAsyncEncryptionAvailable()) {
       throw new Error('OS secure storage is unavailable; refusing to persist data');
     }
   }
 
   return {
-    get(key) {
+    async get(key) {
       assertKey(key);
       const row = read.get(key);
       if (!row) return null;
-      requireEncryption();
+      await requireEncryption();
       const value = Buffer.from(row.value);
       if (!value.subarray(0, PREFIX.length).equals(PREFIX)) {
         throw new Error('Unsupported secure-storage value');
       }
-      return safeStorage.decryptString(value.subarray(PREFIX.length));
+      return safeStorage.decryptStringAsync(value.subarray(PREFIX.length));
     },
 
-    set(key, value) {
+    async set(key, value) {
       assertKey(key);
       if (typeof value !== 'string') throw new Error('Secure-storage values must be strings');
-      requireEncryption();
-      const encrypted = safeStorage.encryptString(value);
+      await requireEncryption();
+      const encrypted = await safeStorage.encryptStringAsync(value);
       write.run(key, Buffer.concat([PREFIX, encrypted]), new Date().toISOString());
     },
 
@@ -71,15 +71,15 @@ function createSecureStore(filePath) {
       remove.run(key);
     },
 
-    list() {
-      requireEncryption();
+    async list() {
+      await requireEncryption();
       const values = {};
       for (const row of listRows.all()) {
         const value = Buffer.from(row.value);
         if (!value.subarray(0, PREFIX.length).equals(PREFIX)) {
           throw new Error('Unsupported secure-storage value');
         }
-        values[row.key] = safeStorage.decryptString(value.subarray(PREFIX.length));
+        values[row.key] = await safeStorage.decryptStringAsync(value.subarray(PREFIX.length));
       }
       return values;
     },

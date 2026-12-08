@@ -104,9 +104,9 @@ before(async () => {
   globalThis.window = {
     financeHubDesktop: {
       secureStorage: {
-        getItem: (key) => restoreStorage.get(key) ?? null,
-        setItem: (key, value) => { restoreStorage.set(key, String(value)); },
-        removeItem: (key) => { restoreStorage.delete(key); },
+        getItem: async (key) => restoreStorage.get(key) ?? null,
+        setItem: async (key, value) => { restoreStorage.set(key, String(value)); },
+        removeItem: async (key) => { restoreStorage.delete(key); },
       },
     },
   };
@@ -245,12 +245,17 @@ test('the encrypted backup panel shows the retention limit and stored restore po
   const html = render(EncryptedBackupSection, props(ds));
 
   assert.match(html, /Encrypted backups &amp; restore points/);
-  assert.match(html, /1\/7 manual · 0\/7 daily/);
-  assert.match(html, /Before large edit/);
-  assert.match(html, /2 KB/);
-  assert.match(html, />Restore<\/button>/);
   assert.match(html, /Export encrypted backup/);
   assert.match(html, /Save restore point/);
+
+  // Restore points load asynchronously after first paint, so the stored rows
+  // are asserted through the store while SSR covers the panel chrome.
+  const { listRestorePoints } = await server.ssrLoadModule('/src/backupStore.ts');
+  const stored = await listRestorePoints('ui-smoke-user');
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].label, 'Before large edit');
+  assert.equal(stored[0].bytes, 2048);
+  assert.deepEqual(await listRestorePoints('ui-smoke-empty'), []);
 
   const empty = render(EncryptedBackupSection, props(ds, { userId: 'ui-smoke-empty' }));
   assert.match(empty, /0\/7 manual · 0\/7 daily/);
@@ -705,12 +710,14 @@ test('a 2027 holiday moves out of the 2026 bucket on load', async () => {
   assert.equal(normaliseHolidayYears(next), next, 'a second load changes nothing');
 });
 
-test('the AI assistant asks for a key before it chats, without the vault', async () => {
+test('the AI assistant loads the saved key before it chats, without the vault', async () => {
   const { AssistantView } = await server.ssrLoadModule('/src/views/assistant.tsx');
   const withoutKey = render(AssistantView, props(dataset()));
-  assert.match(withoutKey, /OpenRouter key/);
-  assert.match(withoutKey, /Settings → AI/);
+  assert.match(withoutKey, /Opening the saved key/);
   assert.doesNotMatch(withoutKey, /vault is locked/i);
+  // The saved key itself loads asynchronously after first paint.
+  const { loadAiSettings } = await server.ssrLoadModule('/src/aiKeyStore.ts');
+  assert.equal((await loadAiSettings('ui-smoke-user')).apiKey, '');
 });
 
 test('the AI settings pane saves a key without a vault passphrase', async () => {

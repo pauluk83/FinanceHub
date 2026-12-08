@@ -30,13 +30,13 @@ export function windowsHelloSupported(): boolean {
 }
 
 /** The preference is device-local, like the PIN: never synced, never in a backup. */
-export function readWindowsHelloPreference(): boolean {
-  return readPersistedValue(WINDOWS_HELLO_KEY) === '1';
+export async function readWindowsHelloPreference(): Promise<boolean> {
+  return (await readPersistedValue(WINDOWS_HELLO_KEY)) === '1';
 }
 
-export function writeWindowsHelloPreference(enabled: boolean): void {
-  if (enabled) writePersistedValue(WINDOWS_HELLO_KEY, '1');
-  else removePersistedValue(WINDOWS_HELLO_KEY);
+export async function writeWindowsHelloPreference(enabled: boolean): Promise<void> {
+  if (enabled) await writePersistedValue(WINDOWS_HELLO_KEY, '1');
+  else await removePersistedValue(WINDOWS_HELLO_KEY);
 }
 
 export interface WindowsHelloStatus {

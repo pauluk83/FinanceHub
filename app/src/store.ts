@@ -114,7 +114,7 @@ function webStorage(): Storage {
   }
 }
 
-function readRaw(key: string): string | null {
+async function readRaw(key: string): Promise<string | null> {
   const native = nativeStorage();
   if (native) return native.getItem(key);
   if (HOSTED_WEB) {
@@ -125,10 +125,10 @@ function readRaw(key: string): string | null {
   return requireBrowserStore().get(key) ?? null;
 }
 
-function writeRaw(key: string, value: string) {
+async function writeRaw(key: string, value: string): Promise<void> {
   const native = nativeStorage();
   if (native) {
-    native.setItem(key, value);
+    await native.setItem(key, value);
     return;
   }
   if (HOSTED_WEB) {
@@ -145,10 +145,10 @@ function writeRaw(key: string, value: string) {
   requireBrowserStore().set(key, value);
 }
 
-function removeRaw(key: string) {
+async function removeRaw(key: string): Promise<void> {
   const native = nativeStorage();
   if (native) {
-    native.removeItem(key);
+    await native.removeItem(key);
     return;
   }
   if (HOSTED_WEB) {
@@ -215,21 +215,21 @@ export function clearHostedCache(userId: string): number {
   }
 }
 
-function preserveDamaged(userId: string | undefined, raw: string) {
-  try { writeRaw(damagedKey(userId), raw); } catch { /* the original remains untouched */ }
+async function preserveDamaged(userId: string | undefined, raw: string): Promise<void> {
+  try { await writeRaw(damagedKey(userId), raw); } catch { /* the original remains untouched */ }
 }
 
 /** Persistence helpers for sync metadata. They use the same DPAPI-backed store. */
-export function readPersistedValue(key: string): string | null {
-  try { return readRaw(key); } catch { return null; }
+export async function readPersistedValue(key: string): Promise<string | null> {
+  try { return await readRaw(key); } catch { return null; }
 }
 
-export function writePersistedValue(key: string, value: string): boolean {
-  try { writeRaw(key, value); return true; } catch { return false; }
+export async function writePersistedValue(key: string, value: string): Promise<boolean> {
+  try { await writeRaw(key, value); return true; } catch { return false; }
 }
 
-export function removePersistedValue(key: string): void {
-  try { removeRaw(key); } catch { /* storage unavailable */ }
+export async function removePersistedValue(key: string): Promise<void> {
+  try { await removeRaw(key); } catch { /* storage unavailable */ }
 }
 
 /**
@@ -547,21 +547,21 @@ function blankState(vault?: EncryptedVault | null): AppState {
   return { ...base, dataset, ...(vault ? { vault } : {}) };
 }
 
-function loadFromStorage(userId?: string): LoadedState {
+async function loadFromStorage(userId?: string): Promise<LoadedState> {
   const key = storageKey(userId);
-  const currentRaw = readRaw(key);
-  const lastGoodRaw = readRaw(lastGoodKey(userId));
+  const currentRaw = await readRaw(key);
+  const lastGoodRaw = await readRaw(lastGoodKey(userId));
   const result = resolveStoredState(currentRaw, lastGoodRaw);
   if (result.status === 'recovered' && currentRaw && !decodeState(currentRaw)) {
-    preserveDamaged(userId, currentRaw);
+    await preserveDamaged(userId, currentRaw);
   }
   return result;
 }
 
-export function loadStateWithStatus(userId?: string): LoadedState {
+export async function loadStateWithStatus(userId?: string): Promise<LoadedState> {
   if (!userId || userId === LOCAL_USER_ID) {
     try {
-      return loadFromStorage(userId);
+      return await loadFromStorage(userId);
     } catch {
       return {
         state: seedState(),
@@ -572,19 +572,19 @@ export function loadStateWithStatus(userId?: string): LoadedState {
   }
 
   try {
-    const loaded = loadFromStorage(userId);
+    const loaded = await loadFromStorage(userId);
     if (loaded.status !== 'new') return loaded;
 
-    const owner = readRaw(OWNER_KEY);
+    const owner = await readRaw(OWNER_KEY);
     if (!owner) {
-      writeRaw(OWNER_KEY, userId);
+      await writeRaw(OWNER_KEY, userId);
       const initial = seedState();
-      writeRaw(scopedKey(userId), JSON.stringify(initial));
+      await writeRaw(scopedKey(userId), JSON.stringify(initial));
       return { state: initial, status: 'new' };
     }
 
     const initial = owner === userId ? seedState() : blankState();
-    writeRaw(scopedKey(userId), JSON.stringify(initial));
+    await writeRaw(scopedKey(userId), JSON.stringify(initial));
     return { state: initial, status: 'new' };
   } catch {
     return {
@@ -595,37 +595,37 @@ export function loadStateWithStatus(userId?: string): LoadedState {
   }
 }
 
-export function readStoredStateRaw(userId?: string): string | null {
-  try { return readRaw(storageKey(userId)); } catch { return null; }
+export async function readStoredStateRaw(userId?: string): Promise<string | null> {
+  try { return await readRaw(storageKey(userId)); } catch { return null; }
 }
 
-export function hasLocalBudget(): boolean {
+export async function hasLocalBudget(): Promise<boolean> {
   try {
-    return Boolean(readRaw(KEY));
+    return Boolean(await readRaw(KEY));
   } catch {
     return false;
   }
 }
 
-export function hasAccountState(userId: string): boolean {
+export async function hasAccountState(userId: string): Promise<boolean> {
   try {
-    return Boolean(readRaw(scopedKey(userId)));
+    return Boolean(await readRaw(scopedKey(userId)));
   } catch {
     return false;
   }
 }
 
 /** Copy the device-only budget into an account only after explicit consent. */
-export function claimLocalBudget(userId: string): AppState | null {
+export async function claimLocalBudget(userId: string): Promise<AppState | null> {
   try {
-    const local = decodeState(readRaw(KEY));
+    const local = decodeState(await readRaw(KEY));
     if (!local) return null;
-    writeRaw(scopedKey(userId), JSON.stringify(local));
-    writeRaw(OWNER_KEY, userId);
-    removeRaw(KEY);
+    await writeRaw(scopedKey(userId), JSON.stringify(local));
+    await writeRaw(OWNER_KEY, userId);
+    await removeRaw(KEY);
     try {
-      removeRaw(lastGoodKey(LOCAL_USER_ID));
-      removeRaw(damagedKey(LOCAL_USER_ID));
+      await removeRaw(lastGoodKey(LOCAL_USER_ID));
+      await removeRaw(damagedKey(LOCAL_USER_ID));
     } catch {
       /* the imported copy is already safe in the account slot */
     }
@@ -639,12 +639,12 @@ export function claimLocalBudget(userId: string): AppState | null {
  * Remove the device-only budget once its account copy is confirmed present.
  * The account document, its last-good copy and sync metadata are untouched.
  */
-export function removeLocalBudget(): boolean {
+export async function removeLocalBudget(): Promise<boolean> {
   try {
-    removeRaw(KEY);
+    await removeRaw(KEY);
     try {
-      removeRaw(lastGoodKey(LOCAL_USER_ID));
-      removeRaw(damagedKey(LOCAL_USER_ID));
+      await removeRaw(lastGoodKey(LOCAL_USER_ID));
+      await removeRaw(damagedKey(LOCAL_USER_ID));
     } catch {
       /* the primary local document is already gone */
     }
@@ -655,14 +655,14 @@ export function removeLocalBudget(): boolean {
 }
 
 /** Create a fresh account workspace without touching any local-only budget. */
-export function startEmptyCloudBudget(userId: string): boolean {
+export async function startEmptyCloudBudget(userId: string): Promise<boolean> {
   try {
-    const current = decodeState(readRaw(scopedKey(userId)));
-    writeRaw(scopedKey(userId), JSON.stringify(blankState(current?.vault)));
-    writeRaw(OWNER_KEY, userId);
+    const current = decodeState(await readRaw(scopedKey(userId)));
+    await writeRaw(scopedKey(userId), JSON.stringify(blankState(current?.vault)));
+    await writeRaw(OWNER_KEY, userId);
     try {
-      removeRaw(lastGoodKey(userId));
-      removeRaw(damagedKey(userId));
+      await removeRaw(lastGoodKey(userId));
+      await removeRaw(damagedKey(userId));
     } catch {
       /* the new empty workspace is already in place */
     }
@@ -674,15 +674,15 @@ export function startEmptyCloudBudget(userId: string): boolean {
 
 export type SaveResult = { ok: boolean; message?: string; savedAt?: string };
 
-export function saveState(state: AppState, userId?: string): SaveResult {
+export async function saveState(state: AppState, userId?: string): Promise<SaveResult> {
   try {
     const key = storageKey(userId);
     const savedAt = new Date().toISOString();
     const serialized = JSON.stringify({ ...state, savedAt });
-    writeRaw(key, serialized);
+    await writeRaw(key, serialized);
     try {
       // Keep a fallback even after the very first successful save.
-      writeRaw(lastGoodKey(userId), serialized);
+      await writeRaw(lastGoodKey(userId), serialized);
     } catch {
       /* a failed fallback write must not turn a successful save into an error */
     }
@@ -695,16 +695,16 @@ export function saveState(state: AppState, userId?: string): SaveResult {
   }
 }
 
-export function clearState(userId?: string): AppState {
+export async function clearState(userId?: string): Promise<AppState> {
   let vault: EncryptedVault | null | undefined;
   try {
-    vault = decodeState(readRaw(storageKey(userId)))?.vault;
+    vault = decodeState(await readRaw(storageKey(userId)))?.vault;
   } catch {
     /* the budget can still be reset if the old document cannot be read */
   }
   for (const key of [storageKey(userId), lastGoodKey(userId), damagedKey(userId)]) {
     try {
-      removeRaw(key);
+      await removeRaw(key);
     } catch {
       /* ignore unavailable storage */
     }

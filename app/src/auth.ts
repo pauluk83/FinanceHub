@@ -14,8 +14,8 @@ const secureStorage = desktopBridge?.secureStorage;
 const sessionStorage = secureStorage
   ? {
       getItem: (key: string) => secureStorage.getItem(key),
-      setItem: (key: string, value: string) => { secureStorage.setItem(key, value); },
-      removeItem: (key: string) => { secureStorage.removeItem(key); },
+      setItem: (key: string, value: string) => secureStorage.setItem(key, value),
+      removeItem: (key: string) => secureStorage.removeItem(key),
     }
   : undefined;
 

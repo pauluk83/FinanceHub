@@ -13,9 +13,9 @@ function memoryStore(seed: Record<string, string> = {}) {
   const values = new Map(Object.entries(seed));
   return {
     values,
-    get: (key: string) => values.get(key) ?? null,
-    set: (key: string, value: string) => { values.set(key, value); },
-    remove: (key: string) => { values.delete(key); },
+    get: async (key: string) => values.get(key) ?? null,
+    set: async (key: string, value: string) => { values.set(key, value); },
+    remove: async (key: string) => { values.delete(key); },
   };
 }
 
@@ -52,12 +52,12 @@ test('the native window handle is passed through as a number', () => {
   assert.equal(nativeWindowHandle(null), 0);
 });
 
-test('a stored passphrase is only released just after a Hello check', () => {
+test('a stored passphrase is only released just after a Hello check', async () => {
   const store = memoryStore({ [PREF_KEY]: '1', [PASSPHRASE_KEY]: 'correct horse battery' });
   const hello = createWindowsHello({ getSecureStore: () => store, platform: 'win32', exePath: '' });
 
   // Nothing has verified this session, so the value is held back.
-  assert.deepEqual(hello.readPassphrase(), { state: 'locked' });
+  assert.deepEqual(await hello.readPassphrase(), { state: 'locked' });
 });
 
 test('a verified check releases the passphrase until the app locks', async () => {
@@ -68,11 +68,11 @@ test('a verified check releases the passphrase until the app locks', async () =>
     exePath: '',
     runProcess: async () => ({ code: 0, stdout: 'Verified\n', stderr: '', error: null }),
   });
-  assert.deepEqual(hello.readPassphrase(), { state: 'locked' });
+  assert.deepEqual(await hello.readPassphrase(), { state: 'locked' });
   assert.equal((await hello.verify({ message: 'Unlock' })).verified, true);
-  assert.deepEqual(hello.readPassphrase(), { state: 'ok', passphrase: 'correct horse battery' });
+  assert.deepEqual(await hello.readPassphrase(), { state: 'ok', passphrase: 'correct horse battery' });
   hello.lock();
-  assert.deepEqual(hello.readPassphrase(), { state: 'locked' });
+  assert.deepEqual(await hello.readPassphrase(), { state: 'locked' });
 });
 
 test('a cancelled check releases nothing', async () => {
@@ -84,30 +84,30 @@ test('a cancelled check releases nothing', async () => {
     runProcess: async () => ({ code: 1, stdout: 'Canceled\n', stderr: '', error: null }),
   });
   assert.equal((await hello.verify({ message: 'Unlock' })).verified, false);
-  assert.deepEqual(hello.readPassphrase(), { state: 'locked' });
+  assert.deepEqual(await hello.readPassphrase(), { state: 'locked' });
 });
 
-test('no opt-in means no stored passphrase is ever handed back', () => {
+test('no opt-in means no stored passphrase is ever handed back', async () => {
   const store = memoryStore({ [PASSPHRASE_KEY]: 'correct horse battery' });
   const hello = createWindowsHello({ getSecureStore: () => store, platform: 'win32', exePath: '' });
-  assert.deepEqual(hello.readPassphrase(), { state: 'disabled' });
-  assert.equal(hello.savePassphrase('another long phrase').ok, false);
+  assert.deepEqual(await hello.readPassphrase(), { state: 'disabled' });
+  assert.equal((await hello.savePassphrase('another long phrase')).ok, false);
   assert.equal(store.values.get(PASSPHRASE_KEY), 'correct horse battery');
 });
 
-test('saving and forgetting the passphrase follows the opt-in', () => {
+test('saving and forgetting the passphrase follows the opt-in', async () => {
   const store = memoryStore({ [PREF_KEY]: '1' });
   const hello = createWindowsHello({ getSecureStore: () => store, platform: 'win32', exePath: '' });
-  assert.deepEqual(hello.readPassphrase(), { state: 'none' });
+  assert.deepEqual(await hello.readPassphrase(), { state: 'none' });
 
-  assert.deepEqual(hello.savePassphrase('a long enough passphrase'), { ok: true });
+  assert.deepEqual(await hello.savePassphrase('a long enough passphrase'), { ok: true });
   assert.equal(store.values.get(PASSPHRASE_KEY), 'a long enough passphrase');
-  assert.deepEqual(hello.readPassphrase(), { state: 'locked' });
+  assert.deepEqual(await hello.readPassphrase(), { state: 'locked' });
 
-  assert.deepEqual(hello.forgetPassphrase(), { ok: true });
-  assert.deepEqual(hello.readPassphrase(), { state: 'none' });
-  assert.equal(hello.savePassphrase('').ok, false);
-  assert.equal(hello.readPreference(), true);
+  assert.deepEqual(await hello.forgetPassphrase(), { ok: true });
+  assert.deepEqual(await hello.readPassphrase(), { state: 'none' });
+  assert.equal((await hello.savePassphrase('')).ok, false);
+  assert.equal(await hello.readPreference(), true);
 });
 
 test('a platform without the helper reports unsupported instead of prompting', async () => {

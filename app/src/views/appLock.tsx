@@ -13,7 +13,7 @@ import {
   withIdleMinutes,
   type AppLockConfig,
 } from '../appLock';
-import { readLockAttempts, saveLockAttempts } from '../appLockStore';
+import { readLockAttempts, saveLockAttempts, type LockAttempts } from '../appLockStore';
 import { unlockVault, type EncryptedVault } from '../vault';
 import { APP_VERSION } from '../version';
 import { WINDOWS_HELLO_IDLE_MINUTES, verifyWindowsHello } from '../windowsHello';
@@ -56,7 +56,13 @@ export function AppLockScreen({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const [attempts, setAttempts] = useState(() => readLockAttempts());
+  const [attempts, setAttempts] = useState<LockAttempts>(() => ({ failures: 0, blockedUntil: 0 }));
+
+  useEffect(() => {
+    let live = true;
+    void readLockAttempts().then((saved) => { if (live) setAttempts(saved); });
+    return () => { live = false; };
+  }, []);
   const [now, setNow] = useState(() => Date.now());
   const [helloBusy, setHelloBusy] = useState(false);
   const [helloError, setHelloError] = useState('');
@@ -92,14 +98,14 @@ export function AppLockScreen({
     const ok = await verifyAppLock(config, pin);
     setBusy(false);
     if (ok) {
-      saveLockAttempts({ failures: 0, blockedUntil: 0 });
+      void saveLockAttempts({ failures: 0, blockedUntil: 0 });
       setPin('');
       onUnlocked();
       return;
     }
     const failures = attempts.failures + 1;
     const next = { failures, blockedUntil: Date.now() + lockoutMs(failures) };
-    saveLockAttempts(next);
+    void saveLockAttempts(next);
     setAttempts(next);
     setNow(Date.now());
     setPin('');
@@ -140,7 +146,7 @@ export function AppLockScreen({
         return;
       }
     }
-    saveLockAttempts({ failures: 0, blockedUntil: 0 });
+    void saveLockAttempts({ failures: 0, blockedUntil: 0 });
     onRemoved();
   };
 
@@ -168,7 +174,7 @@ export function AppLockScreen({
     } else if (!window.confirm('Open FinanceHub and turn the Windows Hello lock off?')) {
       return;
     }
-    saveLockAttempts({ failures: 0, blockedUntil: 0 });
+    void saveLockAttempts({ failures: 0, blockedUntil: 0 });
     onRemoved();
   };
 

@@ -19,6 +19,7 @@ import {
   loadStateWithStatus,
   removeLocalBudget,
   saveState,
+  seedState,
   startEmptyCloudBudget,
   type LoadedState,
 } from './store';
@@ -409,8 +410,82 @@ function useShellHeight(): void {
   }, []);
 }
 
-function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorkspace, onOpenDemo }: { user: AppUser; onSignOut: () => void; localAccount?: LocalAccountControls; demo?: boolean; onChooseWorkspace: (mode: 'account' | 'local') => void; onOpenDemo?: () => void }) {
-  const [loaded] = useState<LoadedState>(() => (demo ? { state: demoState(), status: 'ok' } : loadStateWithStatus(user.id)));
+interface FinanceHubProps {
+  user: AppUser;
+  onSignOut: () => void;
+  localAccount?: LocalAccountControls;
+  demo?: boolean;
+  onChooseWorkspace: (mode: 'account' | 'local') => void;
+  onOpenDemo?: () => void;
+}
+
+interface FinanceHubBoot {
+  loaded: LoadedState;
+  appLock: AppLockConfig | null;
+  helloEnabled: boolean;
+}
+
+/**
+ * Storage answers asynchronously on every transport (the DPAPI-backed value
+ * store in the desktop app, sealed records in the hosted build), so the
+ * workspace boots through this gate: the budget, the app lock and the Hello
+ * preference load in parallel, and nothing renders until all three answer.
+ * While loading, the neutral auth spinner shows — locked content is never
+ * flashed on screen.
+ */
+function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorkspace, onOpenDemo }: FinanceHubProps) {
+  const deviceOnly = !demo && user.local;
+  const helloDevice = !demo && windowsHelloSupported();
+  const [boot, setBoot] = useState<FinanceHubBoot | null>(
+    demo ? { loaded: { state: demoState(), status: 'ok' }, appLock: null, helloEnabled: false } : null,
+  );
+  useEffect(() => {
+    if (demo) return;
+    let live = true;
+    setBoot(null);
+    void (async () => {
+      try {
+        const [loaded, appLock, helloEnabled] = await Promise.all([
+          loadStateWithStatus(user.id),
+          deviceOnly ? readAppLock() : null,
+          helloDevice ? readWindowsHelloPreference() : false,
+        ]);
+        if (live) setBoot({ loaded, appLock, helloEnabled });
+      } catch {
+        // loadStateWithStatus already maps unreadable storage to its blocked
+        // screen; this only covers a failure outside it, and stays read-only.
+        if (live) {
+          setBoot({
+            loaded: {
+              state: seedState(),
+              status: 'blocked',
+              message: 'Device storage could not be read. Editing and saving are disabled so no existing budget is overwritten.',
+            },
+            appLock: null,
+            helloEnabled: false,
+          });
+        }
+      }
+    })();
+    return () => { live = false; };
+  }, [demo, user.id, deviceOnly, helloDevice]);
+  if (!boot) return <AuthLoading />;
+  return (
+    <FinanceHubLoaded
+      key={demo ? 'demo' : user.id}
+      user={user}
+      onSignOut={onSignOut}
+      localAccount={localAccount}
+      demo={demo}
+      onChooseWorkspace={onChooseWorkspace}
+      onOpenDemo={onOpenDemo}
+      boot={boot}
+    />
+  );
+}
+
+function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChooseWorkspace, onOpenDemo, boot }: FinanceHubProps & { boot: FinanceHubBoot }) {
+  const loaded = boot.loaded;
   const [state, setState] = useState(() => {
     const dataset = structuredClone(loaded.state.dataset);
     const next = syncBillTransactions(dataset) ? { ...loaded.state, dataset } : loaded.state;
@@ -545,11 +620,11 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   // cloud one: it protects this device and the vault stored on it. The PIN lock
   // stays device-only because it is a screen barrier for a local copy.
   const helloDevice = !demo && windowsHelloSupported();
-  const [appLock, setAppLockState] = useState<AppLockConfig | null>(() => (deviceOnly ? readAppLock() : null));
+  const [appLock, setAppLockState] = useState<AppLockConfig | null>(() => (deviceOnly ? boot.appLock : null));
   const [helloAvailable, setHelloAvailable] = useState<boolean | null>(null);
-  const [helloEnabled, setHelloEnabledState] = useState(() => helloDevice && readWindowsHelloPreference());
-  const [appLocked, setAppLocked] = useState(() => (deviceOnly && Boolean(readAppLock()))
-    || (helloDevice && readWindowsHelloPreference()));
+  const [helloEnabled, setHelloEnabledState] = useState(() => helloDevice && boot.helloEnabled);
+  const [appLocked, setAppLocked] = useState(() => (deviceOnly && Boolean(boot.appLock))
+    || (helloDevice && boot.helloEnabled));
 
   useEffect(() => {
     if (!helloDevice) return;
@@ -565,12 +640,19 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   }, [appLocked]);
 
   const setHelloEnabled = (enabled: boolean) => {
-    writeWindowsHelloPreference(enabled);
-    setHelloEnabledState(enabled);
-    if (!enabled) {
-      void forgetStoredVaultPassphrase();
-      setAppLocked(Boolean(appLock));
-    }
+    void (async () => {
+      try {
+        await writeWindowsHelloPreference(enabled);
+      } catch {
+        notify('The Windows Hello preference could not be saved on this device');
+        return;
+      }
+      setHelloEnabledState(enabled);
+      if (!enabled) {
+        void forgetStoredVaultPassphrase();
+        setAppLocked(Boolean(appLock));
+      }
+    })();
   };
 
   const helloUnlock = async () => {
@@ -729,14 +811,16 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   useEffect(() => {
     if (blocked || demo) return;
     const t = window.setTimeout(() => {
-      const result = saveState(state, user.id);
-      if (result.ok) {
-        setSaveError(null);
-        setLastSavedAt(result.savedAt ?? new Date().toISOString());
-        refreshPortalStatements(user.id, state.dataset);
-      } else {
-        setSaveError(result.message ?? 'Local storage is unavailable.');
-      }
+      void (async () => {
+        const result = await saveState(state, user.id);
+        if (result.ok) {
+          setSaveError(null);
+          setLastSavedAt(result.savedAt ?? new Date().toISOString());
+          refreshPortalStatements(user.id, state.dataset);
+        } else {
+          setSaveError(result.message ?? 'Local storage is unavailable.');
+        }
+      })();
     }, 200);
     return () => window.clearTimeout(t);
   }, [state, user.id, blocked, demo]);
@@ -744,8 +828,10 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   useEffect(() => {
     if (blocked || demo) return;
     const flush = () => {
-      const result = saveState(stateRef.current, user.id);
-      if (result.ok) syncRef.current.flush(stateRef.current);
+      void (async () => {
+        const result = await saveState(stateRef.current, user.id);
+        if (result.ok) syncRef.current.flush(stateRef.current);
+      })();
     };
     window.addEventListener('pagehide', flush);
     window.addEventListener('beforeunload', flush);
@@ -759,14 +845,22 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     const bridge = window.financeHubDesktop;
     if (!bridge?.onBeforeClose) return;
     return bridge.onBeforeClose(() => {
-      try {
-        if (!blocked && !demo) {
-          const result = saveState(stateRef.current, user.id);
-          if (result.ok) syncRef.current.flush(stateRef.current);
-        }
-      } finally {
+      if (blocked || demo) {
         bridge.closeReady();
+        return;
       }
+      // The window must not wait forever: it closes once the save settles,
+      // or after a short grace period, whichever comes first — exactly once.
+      void Promise.race([
+        (async () => {
+          const result = await saveState(stateRef.current, user.id);
+          if (result.ok) syncRef.current.flush(stateRef.current);
+        })(),
+        new Promise((resolve) => window.setTimeout(resolve, 2500)),
+      ]).then(
+        () => bridge.closeReady(),
+        () => bridge.closeReady(),
+      );
     });
   }, [blocked, user.id, demo]);
 
@@ -880,12 +974,20 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
 
   // The lock is device-local, so a failed write must not pretend the PIN is on.
   const setAppLock = (next: AppLockConfig | null) => {
-    if (!writeAppLock(next)) {
-      notify('The app lock could not be saved on this device');
-      return;
-    }
-    setAppLockState(next);
-    if (!next) setAppLocked(false);
+    void (async () => {
+      let saved = false;
+      try {
+        saved = await writeAppLock(next);
+      } catch {
+        saved = false;
+      }
+      if (!saved) {
+        notify('The app lock could not be saved on this device');
+        return;
+      }
+      setAppLockState(next);
+      if (!next) setAppLocked(false);
+    })();
   };
 
   const lockNow = () => {
@@ -947,9 +1049,9 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     return () => { live = false; };
   }, [vaultSession, state.vault, user.id]);
 
-  const manualSync = () => {
+  const manualSync = async () => {
     if (blocked || user.local || !sync.enabled || sync.phase === 'syncing') return;
-    const result = saveState(stateRef.current, user.id);
+    const result = await saveState(stateRef.current, user.id);
     if (!result.ok) {
       setSaveError(result.message ?? 'Local storage is unavailable.');
       return;
@@ -970,7 +1072,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
         onHelloUnlock={helloUnlock}
         onUnlocked={() => setAppLocked(false)}
         onRemoved={() => {
-          if (appLock) setAppLock(null);
+          if (appLock) void setAppLock(null);
           else { setHelloEnabled(false); setAppLocked(false); }
         }}
       />
@@ -1613,9 +1715,26 @@ export default function App() {
     };
   }, []);
 
+  const [presence, setPresence] = useState<{ hasLocal: boolean; hasAccount: boolean } | null>(null);
+
   useEffect(() => {
     setLocalImportResolved(false);
     setLocalImportError(null);
+    const accountId = session?.user.id;
+    setPresence(null);
+    if (!accountId) return;
+    let live = true;
+    void (async () => {
+      try {
+        const [hasLocal, hasAccount] = await Promise.all([hasLocalBudget(), hasAccountState(accountId)]);
+        if (live) setPresence({ hasLocal, hasAccount });
+      } catch {
+        // Unreadable storage resolves against caution: no import prompt, and
+        // the workspace boot maps the failure to its blocked screen.
+        if (live) setPresence({ hasLocal: false, hasAccount: false });
+      }
+    })();
+    return () => { live = false; };
   }, [session?.user.id]);
 
   const handleSignOut = async () => {
@@ -1635,14 +1754,14 @@ export default function App() {
 
   const [localCopyRemoved, setLocalCopyRemoved] = useState(false);
 
-  const removeLocalCopy = () => {
+  const removeLocalCopy = async () => {
     if (!session) return;
-    if (!hasAccountState(session.user.id)) {
+    if (!(await hasAccountState(session.user.id))) {
       window.alert('The account has no saved cloud budget yet. Sync it or start empty first; the local copy has not been removed.');
       return;
     }
     if (!window.confirm('Remove this device’s local-only budget?\n\nThe signed-in cloud budget is not affected. Export a backup first if you might need the local copy.')) return;
-    if (!removeLocalBudget()) {
+    if (!(await removeLocalBudget())) {
       window.alert('The local copy could not be removed. Nothing was deleted.');
       return;
     }
@@ -1670,14 +1789,14 @@ export default function App() {
     setStorageMode('cloud');
   };
 
-  const syncLocalBudget = () => {
+  const syncLocalBudget = async () => {
     if (!session) return;
-    if (hasAccountState(session.user.id)) {
+    if (await hasAccountState(session.user.id)) {
       setLocalImportError('The account already has a saved cloud budget. Use Exit to open it instead of overwriting it.');
       setStorageMode('cloud');
       return;
     }
-    if (!claimLocalBudget(session.user.id)) {
+    if (!(await claimLocalBudget(session.user.id))) {
       setLocalImportError('The local budget could not be read. It has not been uploaded or changed.');
       setStorageMode('cloud');
       return;
@@ -1698,9 +1817,9 @@ export default function App() {
     setStorageMode('local');
   };
 
-  const importLocalBudget = () => {
+  const importLocalBudget = async () => {
     if (!session) return;
-    if (!claimLocalBudget(session.user.id)) {
+    if (!(await claimLocalBudget(session.user.id))) {
       setLocalImportError('The local budget could not be read. It has not been uploaded or changed.');
       return;
     }
@@ -1708,9 +1827,9 @@ export default function App() {
     setLocalImportResolved(true);
   };
 
-  const startEmptyCloud = () => {
+  const startEmptyCloud = async () => {
     if (!session) return;
-    if (!startEmptyCloudBudget(session.user.id)) {
+    if (!(await startEmptyCloudBudget(session.user.id))) {
       setLocalImportError('The cloud workspace could not be created. The local budget has not been changed.');
       return;
     }
@@ -1737,11 +1856,11 @@ export default function App() {
   const localAccount: LocalAccountControls | undefined = session
     ? {
         email: session.user.email ?? null,
-        canSync: !hasAccountState(session.user.id),
+        canSync: presence !== null && !presence.hasAccount,
         onSync: syncLocalBudget,
         onExit: () => setStorageMode('cloud'),
         onLogout: () => void handleLocalSignOut(),
-        canRemoveLocal: !localCopyRemoved && hasLocalBudget() && hasAccountState(session.user.id),
+        canRemoveLocal: !localCopyRemoved && presence?.hasLocal === true && presence?.hasAccount === true,
         onRemoveLocal: removeLocalCopy,
       }
     : undefined;
@@ -1812,12 +1931,18 @@ export default function App() {
     );
   }
 
+  // The import prompt needs the storage answers first; until they arrive the
+  // neutral spinner shows rather than a workspace that is about to be replaced.
+  if (session && storageMode === 'cloud' && !presence) {
+    return <AuthLoading />;
+  }
+
   const needsLocalImport = Boolean(
     session
     && storageMode === 'cloud'
     && !localImportResolved
-    && hasLocalBudget()
-    && !hasAccountState(session.user.id),
+    && presence?.hasLocal
+    && !presence?.hasAccount,
   );
 
   if (needsLocalImport && session) {

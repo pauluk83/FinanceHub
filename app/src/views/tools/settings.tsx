@@ -53,8 +53,14 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
   };
   const reset = () => {
     if (!confirm('Discard every local edit and restore the imported workbook data?')) return;
-    clearState(userId);
-    location.reload();
+    // The reload waits for the wipe, so the fresh boot cannot read the old copy.
+    void (async () => {
+      try {
+        await clearState(userId);
+      } finally {
+        location.reload();
+      }
+    })();
   };
 
   const backup = () => {

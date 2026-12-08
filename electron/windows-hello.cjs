@@ -98,17 +98,17 @@ function createWindowsHello({ getSecureStore, exePath = defaultExePath(), platfo
   const supported = () => Boolean(runProcess) || (platform === 'win32' && Boolean(exePath) && fs.existsSync(exePath));
   const store = () => getSecureStore?.() ?? null;
 
-  const readPreference = () => {
+  const readPreference = async () => {
     try {
-      return store()?.get(PREF_KEY) === '1';
+      return await store()?.get(PREF_KEY) === '1';
     } catch {
       return false;
     }
   };
 
-  const passphraseSaved = () => {
+  const passphraseSaved = async () => {
     try {
-      return Boolean(store()?.get(PASSPHRASE_KEY));
+      return Boolean(await store()?.get(PASSPHRASE_KEY));
     } catch {
       return false;
     }
@@ -122,16 +122,16 @@ function createWindowsHello({ getSecureStore, exePath = defaultExePath(), platfo
   }));
 
   async function status() {
-    if (!supported()) return { supported: false, available: false, enabled: readPreference(), passphraseSaved: passphraseSaved(), reason: 'unsupported' };
+    if (!supported()) return { supported: false, available: false, enabled: await readPreference(), passphraseSaved: await passphraseSaved(), reason: 'unsupported' };
     const now = Date.now();
     if (availability !== null && now - availabilityCheckedAt < AVAILABILITY_TTL_MS) {
-      return { supported: true, available: availability, enabled: readPreference(), passphraseSaved: passphraseSaved() };
+      return { supported: true, available: availability, enabled: await readPreference(), passphraseSaved: await passphraseSaved() };
     }
     const result = await run(['availability'], AVAILABILITY_TIMEOUT_MS);
     const parsed = parseAvailability(result.code, result.stdout);
     availability = parsed.available;
     availabilityCheckedAt = now;
-    return { supported: true, available: parsed.available, enabled: readPreference(), passphraseSaved: passphraseSaved(), reason: parsed.reason };
+    return { supported: true, available: parsed.available, enabled: await readPreference(), passphraseSaved: await passphraseSaved(), reason: parsed.reason };
   }
 
   async function verify({ hwnd = 0, message = 'Unlock FinanceHub' } = {}) {
@@ -147,11 +147,11 @@ function createWindowsHello({ getSecureStore, exePath = defaultExePath(), platfo
   }
 
   /** Passphrases are only released just after a successful Hello check. */
-  function readPassphrase() {
-    if (!readPreference()) return { state: 'disabled' };
+  async function readPassphrase() {
+    if (!await readPreference()) return { state: 'disabled' };
     let stored = null;
     try {
-      stored = store()?.get(PASSPHRASE_KEY) ?? null;
+      stored = await store()?.get(PASSPHRASE_KEY) ?? null;
     } catch {
       stored = null;
     }
@@ -160,24 +160,24 @@ function createWindowsHello({ getSecureStore, exePath = defaultExePath(), platfo
     return { state: 'ok', passphrase: stored };
   }
 
-  function savePassphrase(passphrase) {
-    if (!readPreference()) return { ok: false, error: 'Turn on Windows Hello first.' };
+  async function savePassphrase(passphrase) {
+    if (!await readPreference()) return { ok: false, error: 'Turn on Windows Hello first.' };
     if (typeof passphrase !== 'string' || !passphrase || passphrase.length > MAX_PASSPHRASE_LENGTH) {
       return { ok: false, error: 'That passphrase cannot be saved.' };
     }
     try {
       const target = store();
       if (!target) return { ok: false, error: 'Secure local storage is unavailable.' };
-      target.set(PASSPHRASE_KEY, passphrase);
+      await target.set(PASSPHRASE_KEY, passphrase);
       return { ok: true };
     } catch {
       return { ok: false, error: 'The passphrase could not be saved.' };
     }
   }
 
-  function forgetPassphrase() {
+  async function forgetPassphrase() {
     try {
-      store()?.remove(PASSPHRASE_KEY);
+      await store()?.remove(PASSPHRASE_KEY);
       return { ok: true };
     } catch {
       return { ok: false, error: 'The saved passphrase could not be removed.' };

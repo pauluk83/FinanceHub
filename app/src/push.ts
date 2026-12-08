@@ -151,7 +151,7 @@ export async function deliverPushAlerts(notifications: readonly BudgetNotificati
   if (alerts.length === 0) return;
 
   const signature = alerts.map((alert) => alert.id).join('|');
-  const previous = readPersistedValue(LAST_SENT_KEY);
+  const previous = await readPersistedValue(LAST_SENT_KEY);
   if (previous) {
     try {
       const saved = JSON.parse(previous) as { at?: number; ids?: string };
@@ -161,7 +161,7 @@ export async function deliverPushAlerts(notifications: readonly BudgetNotificati
 
   try {
     await call('alerts', { alerts });
-    writePersistedValue(LAST_SENT_KEY, JSON.stringify({ at: Date.now(), ids: signature }));
+    await writePersistedValue(LAST_SENT_KEY, JSON.stringify({ at: Date.now(), ids: signature }));
   } catch {
     /* push is best effort: the in-app bell already shows the same alert */
   }

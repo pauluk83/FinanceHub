@@ -50,29 +50,36 @@ export function useCloudSync(options: {
 
     let disposed = false;
     awaitingRemoteRef.current = null;
-    const engine = new CloudSyncEngine(userId, authClient, (remote) => {
+    let engine: CloudSyncEngine | null = null;
+    let unsubscribe: (() => void) | null = null;
+
+    void CloudSyncEngine.create(userId, authClient, (remote) => {
       awaitingRemoteRef.current = canonicalJson(remote);
       remoteHandlerRef.current(remote);
-    });
-    engineRef.current = engine;
-    const unsubscribe = engine.subscribe((next) => {
-      setStatus(next);
-      setConflictList(engine.getConflictSummaries());
-    });
-    setReady(false);
-    setStatus(engine.getStatus());
-    setConflictList(engine.getConflictSummaries());
-
-    void engine.initialize(stateRef.current).then(() => {
-      if (disposed) return;
+    }).then(async (created) => {
+      if (disposed) {
+        created.dispose();
+        return;
+      }
+      engine = created;
+      engineRef.current = created;
+      unsubscribe = created.subscribe((next) => {
+        setStatus(next);
+        setConflictList(created.getConflictSummaries());
+      });
+      setReady(false);
+      setStatus(created.getStatus());
+      setConflictList(created.getConflictSummaries());
+      await created.initialize(stateRef.current);
+      if (disposed || engineRef.current !== created) return;
       setReady(true);
-      setStatus(engine.getStatus());
+      setStatus(created.getStatus());
     });
 
     return () => {
       disposed = true;
-      unsubscribe();
-      engine.dispose();
+      unsubscribe?.();
+      engine?.dispose();
       engineRef.current = null;
       awaitingRemoteRef.current = null;
       setReady(false);
@@ -109,19 +116,23 @@ export function useCloudSync(options: {
       return;
     }
 
-    engine.setLocalState(state);
+    void engine.setLocalState(state);
   }, [active, ready, state]);
 
   return {
     ...status,
     enabled: active,
-    flush: (nextState) => { engineRef.current?.flush(nextState); },
+    flush: (nextState) => { void engineRef.current?.flush(nextState); },
     syncNow: async () => { await engineRef.current?.syncNow(); },
     conflictList,
     resolveConflict: (id, choice) => {
-      const restored = engineRef.current?.resolveConflict(id, choice);
-      setConflictList(engineRef.current?.getConflictSummaries() ?? []);
-      if (restored) restoreHandlerRef.current?.(restored);
+      const engine = engineRef.current;
+      if (!engine) return;
+      void engine.resolveConflict(id, choice).then((restored) => {
+        if (engineRef.current !== engine) return;
+        setConflictList(engine.getConflictSummaries());
+        if (restored) restoreHandlerRef.current?.(restored);
+      });
     },
     exportConflict: (id) => engineRef.current?.exportConflict(id) ?? null,
     purgeConflicts: async () => {

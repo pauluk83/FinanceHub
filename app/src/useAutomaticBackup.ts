@@ -35,10 +35,10 @@ export function useAutomaticBackup({
 
     const run = async () => {
       if (disposed || running.current) return;
-      if (!shouldCreateAutomaticBackup(latestAutomaticRestorePointAt(userId))) return;
+      if (!shouldCreateAutomaticBackup(await latestAutomaticRestorePointAt(userId))) return;
       running.current = true;
       try {
-        const passphrase = autoBackupPassphrase(userId);
+        const passphrase = await autoBackupPassphrase(userId);
         if (!passphrase) {
           notifyRef.current?.('The automatic backup key could not be stored on this device');
           return;
@@ -46,7 +46,7 @@ export function useAutomaticBackup({
         const copy = structuredClone(datasetRef.current);
         stripLegacySecrets(copy);
         const backup = await encryptBackup(copy, passphrase);
-        if (!saveRestorePoint(userId, backup, 'Automatic daily backup', true)) {
+        if (!(await saveRestorePoint(userId, backup, 'Automatic daily backup', true))) {
           notifyRef.current?.('The automatic backup could not be stored on this device');
         }
       } catch {

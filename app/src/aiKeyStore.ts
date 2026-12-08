@@ -18,16 +18,16 @@ export const aiStorageKey = (userId: string) => `financehub.ai.v1:${userId}`;
 
 const empty = (): AiSettings => ({ apiKey: '', model: AI_DEFAULT_MODEL });
 
-/** Windows app: the DPAPI-backed value store, read synchronously. */
-export function readAiSettings(userId: string): AiSettings {
-  return parseAiSettings(readPersistedValue(aiStorageKey(userId)));
+/** Device store read; asynchronous now that the desktop bridge awaits the OS keystore. */
+export async function readAiSettings(userId: string): Promise<AiSettings> {
+  return parseAiSettings(await readPersistedValue(aiStorageKey(userId)));
 }
 
 /** Hosted web: the record is sealed, so reading it is asynchronous. */
 export async function loadAiSettings(userId: string): Promise<AiSettings> {
   if (!HOSTED_WEB) return readAiSettings(userId);
   const key = aiStorageKey(userId);
-  const record = parseAiSettingsRecord(readPersistedValue(key));
+  const record = parseAiSettingsRecord(await readPersistedValue(key));
   if (record.kind === 'empty') return empty();
   if (record.kind === 'sealed') {
     const plaintext = await unsealWithDeviceKey(record.iv, record.ciphertext);
@@ -35,7 +35,7 @@ export async function loadAiSettings(userId: string): Promise<AiSettings> {
   }
   // A key saved before the wrap: seal it now and replace the plaintext record.
   const sealed = await sealWithDeviceKey(JSON.stringify(record.settings));
-  if (sealed) writePersistedValue(key, JSON.stringify(sealed));
+  if (sealed) await writePersistedValue(key, JSON.stringify(sealed));
   return record.settings;
 }
 
@@ -44,7 +44,7 @@ export async function saveAiSettings(userId: string, settings: AiSettings): Prom
   const key = aiStorageKey(userId);
   const apiKey = settings.apiKey.trim();
   if (!apiKey) {
-    removePersistedValue(key);
+    await removePersistedValue(key);
     return true;
   }
   const plaintext = JSON.stringify({ apiKey, model: settings.model.trim() || AI_DEFAULT_MODEL });
@@ -61,16 +61,11 @@ export interface AiSettingsState {
 }
 
 export function useAiSettings(userId: string): AiSettingsState {
-  const [settings, setSettings] = useState<AiSettings>(() => (HOSTED_WEB ? empty() : readAiSettings(userId)));
-  const [loading, setLoading] = useState(HOSTED_WEB);
+  const [settings, setSettings] = useState<AiSettings>(empty);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let live = true;
-    if (!HOSTED_WEB) {
-      setSettings(readAiSettings(userId));
-      setLoading(false);
-      return () => { live = false; };
-    }
     setLoading(true);
     void loadAiSettings(userId).then((next) => {
       if (!live) return;

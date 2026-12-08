@@ -179,9 +179,9 @@ function registerOAuthCallback() {
   });
 }
 
-function starlingToken() {
+async function starlingToken() {
   if (!secureStore) throw new Error('Secure local storage is unavailable');
-  const token = secureStore.get(STARLING_TOKEN_KEY);
+  const token = await secureStore.get(STARLING_TOKEN_KEY);
   if (!token) throw new Error('Save a Starling personal access token first');
   return token;
 }
@@ -206,7 +206,7 @@ function starlingDateRangeProblem(min, max) {
 }
 
 async function starlingRequest(path) {
-  const token = starlingToken();
+  const token = await starlingToken();
   const response = await fetchWithTimeout(`${STARLING_API}${path}`, {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -246,19 +246,19 @@ function registerStarlingBank() {
     }
   };
 
-  ipcMain.handle('bank:starling:status', (event) => reply(event, () => ({
-    hasToken: Boolean(secureStore?.get(STARLING_TOKEN_KEY)),
+  ipcMain.handle('bank:starling:status', (event) => reply(event, async () => ({
+    hasToken: Boolean(secureStore ? await secureStore.get(STARLING_TOKEN_KEY) : null),
     secureStorage: Boolean(secureStore),
   })));
 
-  ipcMain.handle('bank:starling:save-token', (event, token) => reply(event, () => {
+  ipcMain.handle('bank:starling:save-token', (event, token) => reply(event, async () => {
     if (!secureStore) throw new Error('Secure local storage is unavailable');
     if (!validStarlingToken(token)) throw new Error('Paste a valid Starling personal access token');
-    secureStore.set(STARLING_TOKEN_KEY, token.trim());
+    await secureStore.set(STARLING_TOKEN_KEY, token.trim());
     return { hasToken: true, secureStorage: true };
   }));
 
-  ipcMain.handle('bank:starling:forget', (event) => reply(event, () => {
+  ipcMain.handle('bank:starling:forget', (event) => reply(event, async () => {
     if (!secureStore) throw new Error('Secure local storage is unavailable');
     secureStore.remove(STARLING_TOKEN_KEY);
     return { hasToken: false, secureStorage: true };
@@ -341,38 +341,29 @@ function registerSecureStorage() {
     console.error('Unable to open the secure local database:', error);
   }
 
-  const reply = (event, action) => {
-    if (!isTrustedSender(event)) {
-      event.returnValue = { ok: false, error: 'Untrusted renderer' };
-      return;
-    }
+  const reply = async (event, action) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted renderer' };
     try {
-      event.returnValue = { ok: true, value: action() };
+      return { ok: true, value: await action() };
     } catch (error) {
-      event.returnValue = {
+      return {
         ok: false,
         error: error instanceof Error ? error.message : 'Secure storage failed',
       };
     }
   };
 
-  ipcMain.on('secure-storage:get', (event, key) => {
-    reply(event, () => secureStore ? secureStore.get(key) : null);
-  });
-  ipcMain.on('secure-storage:set', (event, key, value) => {
-    reply(event, () => {
-      if (!secureStore) throw new Error('Secure local storage is unavailable');
-      secureStore.set(key, value);
-      return null;
-    });
-  });
-  ipcMain.on('secure-storage:remove', (event, key) => {
-    reply(event, () => {
-      if (!secureStore) throw new Error('Secure local storage is unavailable');
-      secureStore.remove(key);
-      return null;
-    });
-  });
+  ipcMain.handle('secure-storage:get', (event, key) => reply(event, async () => secureStore ? secureStore.get(key) : null));
+  ipcMain.handle('secure-storage:set', (event, key, value) => reply(event, async () => {
+    if (!secureStore) throw new Error('Secure local storage is unavailable');
+    await secureStore.set(key, value);
+    return null;
+  }));
+  ipcMain.handle('secure-storage:remove', (event, key) => reply(event, async () => {
+    if (!secureStore) throw new Error('Secure local storage is unavailable');
+    secureStore.remove(key);
+    return null;
+  }));
 }
 
 /**
@@ -466,7 +457,7 @@ function startStoreServer() {
         }
         if (req.method === 'GET') {
           const values = Object.fromEntries(
-            Object.entries(secureStore.list()).filter(([key]) => sharedStoreKey(key)),
+            Object.entries(await secureStore.list()).filter(([key]) => sharedStoreKey(key)),
           );
           sendJson(res, 200, { ok: true, values });
           return;
@@ -478,7 +469,7 @@ function startStoreServer() {
             return;
           }
           if (body.value === null) secureStore.remove(body.key);
-          else if (typeof body.value === 'string') secureStore.set(body.key, body.value);
+          else if (typeof body.value === 'string') await secureStore.set(body.key, body.value);
           else {
             sendJson(res, 400, { ok: false, error: 'A string value or null is required.' });
             return;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ViewProps } from '../types';
 import { Badge, Card, Empty, Section, Table } from '../components';
 import { buildDataHealth, type HealthCheck } from '../../../core/dataHealth';
@@ -30,6 +30,23 @@ export function DataHealthView({ ds, engine, go, notify, update, syncConflicts, 
   const sheets = billSheetsFor(ds);
   const [fixPreview, setFixPreview] = useState<HealthFixPlan | null>(null);
   const [showDuplicates, setShowDuplicates] = useState(true);
+  const [backupInfo, setBackupInfo] = useState<{ lastExportedAt: string | null; lastRestorePointAt: string | null }>({
+    lastExportedAt: null,
+    lastRestorePointAt: null,
+  });
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const [lastExportedAt, lastRestorePointAt] = await Promise.all([
+        lastBackupExportedAt(userId),
+        latestRestorePointAt(userId),
+      ]);
+      if (live) setBackupInfo({ lastExportedAt, lastRestorePointAt });
+    })();
+    return () => { live = false; };
+  }, [userId]);
+
   const duplicateScan = duplicateGroups(ds.transactions.filter((t) => t.autoBill !== true && t.mergedIntoRow === undefined));
   const mergedDuplicates = mergedRows(ds);
   const mergeGroup = (rowNumbers: number[]) => {
@@ -49,8 +66,8 @@ export function DataHealthView({ ds, engine, go, notify, update, syncConflicts, 
     syncConflicts: syncConflicts.length,
     sync: syncHealth,
     backup: {
-      lastExportedAt: lastBackupExportedAt(userId),
-      lastRestorePointAt: latestRestorePointAt(userId),
+      lastExportedAt: backupInfo.lastExportedAt,
+      lastRestorePointAt: backupInfo.lastRestorePointAt,
       now: new Date().toISOString(),
     },
   });
@@ -80,8 +97,8 @@ export function DataHealthView({ ds, engine, go, notify, update, syncConflicts, 
       conflicts: syncConflicts.length,
       crashes: crashSummary(),
       backup: {
-        lastExportedAt: lastBackupExportedAt(userId),
-        lastRestorePointAt: latestRestorePointAt(userId),
+        lastExportedAt: backupInfo.lastExportedAt,
+        lastRestorePointAt: backupInfo.lastRestorePointAt,
       },
       runtime: {
         userAgent: navigator.userAgent,

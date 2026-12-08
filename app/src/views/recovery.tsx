@@ -20,8 +20,8 @@ export function BlockedStatePage({
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
 
-  const downloadDamaged = () => {
-    const raw = readStoredStateRaw(userId);
+  const downloadDamaged = async () => {
+    const raw = await readStoredStateRaw(userId);
     if (!raw) {
       setError('No saved document is available to download.');
       return false;
@@ -57,10 +57,10 @@ export function BlockedStatePage({
     }
 
     setWorking(true);
-    downloadDamaged();
+    await downloadDamaged();
     const next = seedState();
     next.dataset = restored;
-    const result = saveState(next, userId);
+    const result = await saveState(next, userId);
     if (!result.ok) {
       setWorking(false);
       setError(`The backup could not be saved. ${result.message ?? 'Device storage is unavailable.'}`);
@@ -69,15 +69,15 @@ export function BlockedStatePage({
     window.location.reload();
   };
 
-  const startFromWorkbook = () => {
+  const startFromWorkbook = async () => {
     if (!confirm('Start from the built-in workbook data? This replaces the unreadable saved document. The unreadable document will download first as a safety copy.')) {
       return;
     }
 
     setError(null);
     setWorking(true);
-    downloadDamaged();
-    const result = saveState(seedState(), userId);
+    await downloadDamaged();
+    const result = await saveState(seedState(), userId);
     if (!result.ok) {
       setWorking(false);
       setError(`The recovery state could not be saved. ${result.message ?? 'Device storage is unavailable.'}`);
@@ -126,7 +126,7 @@ export function BlockedStatePage({
                 void restore(file);
               }}
             />
-            <button type="button" className="btn auth-submit" disabled={working} onClick={downloadDamaged}>
+            <button type="button" className="btn auth-submit" disabled={working} onClick={() => void downloadDamaged()}>
               Download the damaged document
             </button>
             <button type="button" className="btn ghost auth-submit" disabled={working} onClick={startFromWorkbook}>

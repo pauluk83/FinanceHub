@@ -23,11 +23,11 @@ const DEVICE_KEY = 'financehub.device-id.v1';
 /** True when the build has Supabase configured, so the panel can be shown. */
 export const devicesConfigured = Boolean(authClient);
 
-export function currentDeviceId(): string {
-  const existing = readPersistedValue(DEVICE_KEY);
+export async function currentDeviceId(): Promise<string> {
+  const existing = await readPersistedValue(DEVICE_KEY);
   if (existing && /^[A-Za-z0-9-]{8,64}$/.test(existing)) return existing;
   const next = randomToken();
-  writePersistedValue(DEVICE_KEY, requireDeviceId(next));
+  await writePersistedValue(DEVICE_KEY, requireDeviceId(next));
   return next;
 }
 
@@ -84,12 +84,12 @@ async function client(): Promise<{ store: ReturnType<typeof deviceStore>; userId
 export async function registerCurrentDevice(): Promise<void> {
   const { store } = await client();
   const { label, platform } = currentDeviceLabel();
-  await store.register(currentDeviceId(), label, platform);
+  await store.register(await currentDeviceId(), label, platform);
 }
 
 export async function listAccountDevices(): Promise<DeviceRow[]> {
   const { store } = await client();
-  return store.list(currentDeviceId());
+  return store.list(await currentDeviceId());
 }
 
 export async function revokeAccountDevice(id: string): Promise<void> {

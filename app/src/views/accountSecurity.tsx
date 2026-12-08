@@ -25,7 +25,14 @@ export function AccountSecuritySection({ isLocal, notify, signOut, userEmail }: 
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [deviceError, setDeviceError] = useState<string | null>(null);
   const [deviceBusy, setDeviceBusy] = useState(false);
-  const [thisDevice] = useState(() => (devicesConfigured ? currentDeviceId() : ''));
+  const [thisDevice, setThisDevice] = useState('');
+
+  useEffect(() => {
+    if (!devicesConfigured) return;
+    let live = true;
+    void currentDeviceId().then((id) => { if (live) setThisDevice(id); });
+    return () => { live = false; };
+  }, []);
 
   const refreshDevices = async () => {
     if (!devicesConfigured || isLocal) return;

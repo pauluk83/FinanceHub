@@ -40,16 +40,16 @@ function parsePoints(raw: string | null): StoredPoint[] {
   }
 }
 
-export function listRestorePoints(ownerId: string): RestorePointMeta[] {
-  return parsePoints(readPersistedValue(keyFor(ownerId))).map(({ backup: _backup, ...meta }) => meta);
+export async function listRestorePoints(ownerId: string): Promise<RestorePointMeta[]> {
+  return parsePoints(await readPersistedValue(keyFor(ownerId))).map(({ backup: _backup, ...meta }) => meta);
 }
 
-export function readRestorePoint(ownerId: string, id: string): EncryptedBackup | null {
-  return parsePoints(readPersistedValue(keyFor(ownerId))).find((entry) => entry.id === id)?.backup ?? null;
+export async function readRestorePoint(ownerId: string, id: string): Promise<EncryptedBackup | null> {
+  return parsePoints(await readPersistedValue(keyFor(ownerId))).find((entry) => entry.id === id)?.backup ?? null;
 }
 
-export function saveRestorePoint(ownerId: string, backup: EncryptedBackup, label: string, automatic = false): RestorePointMeta | null {
-  const points = parsePoints(readPersistedValue(keyFor(ownerId)));
+export async function saveRestorePoint(ownerId: string, backup: EncryptedBackup, label: string, automatic = false): Promise<RestorePointMeta | null> {
+  const points = parsePoints(await readPersistedValue(keyFor(ownerId)));
   const point: StoredPoint = {
     id: randomId('restore'),
     createdAt: backup.createdAt,
@@ -65,38 +65,38 @@ export function saveRestorePoint(ownerId: string, backup: EncryptedBackup, label
   for (;;) {
     const next = pruneRestorePoints(all, { automatic: automaticLimit });
     if (!next.some((entry) => entry.id === point.id)) return null;
-    if (writePersistedValue(keyFor(ownerId), JSON.stringify(next))) return point;
+    if (await writePersistedValue(keyFor(ownerId), JSON.stringify(next))) return point;
     if (automaticLimit <= MAX_RESTORE_POINTS) return null;
     automaticLimit = Math.max(MAX_RESTORE_POINTS, Math.floor(automaticLimit / 2));
   }
 }
 
-export function removeRestorePoint(ownerId: string, id: string): boolean {
-  const points = parsePoints(readPersistedValue(keyFor(ownerId)));
+export async function removeRestorePoint(ownerId: string, id: string): Promise<boolean> {
+  const points = parsePoints(await readPersistedValue(keyFor(ownerId)));
   return writePersistedValue(keyFor(ownerId), JSON.stringify(points.filter((entry) => entry.id !== id)));
 }
 
-export function markBackupExported(ownerId: string, at = new Date().toISOString()): boolean {
+export async function markBackupExported(ownerId: string, at = new Date().toISOString()): Promise<boolean> {
   return writePersistedValue(exportKeyFor(ownerId), at);
 }
 
-export function lastBackupExportedAt(ownerId: string): string | null {
+export async function lastBackupExportedAt(ownerId: string): Promise<string | null> {
   return readPersistedValue(exportKeyFor(ownerId));
 }
 
-export function latestRestorePointAt(ownerId: string): string | null {
-  return listRestorePoints(ownerId)[0]?.createdAt ?? null;
+export async function latestRestorePointAt(ownerId: string): Promise<string | null> {
+  return (await listRestorePoints(ownerId))[0]?.createdAt ?? null;
 }
 
-export function latestAutomaticRestorePointAt(ownerId: string): string | null {
-  return listRestorePoints(ownerId).find((point) => point.automatic)?.createdAt ?? null;
+export async function latestAutomaticRestorePointAt(ownerId: string): Promise<string | null> {
+  return (await listRestorePoints(ownerId)).find((point) => point.automatic)?.createdAt ?? null;
 }
 
 /** Random device-bound passphrase for automatic restore points. */
-export function autoBackupPassphrase(ownerId: string): string | null {
-  const existing = readPersistedValue(autoKeyFor(ownerId));
+export async function autoBackupPassphrase(ownerId: string): Promise<string | null> {
+  const existing = await readPersistedValue(autoKeyFor(ownerId));
   if (existing) return existing;
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const next = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  return writePersistedValue(autoKeyFor(ownerId), next) ? next : null;
+  return (await writePersistedValue(autoKeyFor(ownerId), next)) ? next : null;
 }

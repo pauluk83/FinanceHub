@@ -2,8 +2,8 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
-function call(channel, key, value) {
-  const reply = ipcRenderer.sendSync(channel, key, value);
+async function call(channel, key, value) {
+  const reply = await ipcRenderer.invoke(channel, key, value);
   if (!reply || reply.ok !== true) {
     throw new Error(reply?.error || 'Secure storage is unavailable');
   }
@@ -13,8 +13,8 @@ function call(channel, key, value) {
 contextBridge.exposeInMainWorld('financeHubDesktop', {
   secureStorage: {
     getItem: (key) => call('secure-storage:get', key),
-    setItem: (key, value) => { call('secure-storage:set', key, value); },
-    removeItem: (key) => { call('secure-storage:remove', key); },
+    setItem: (key, value) => call('secure-storage:set', key, value),
+    removeItem: (key) => call('secure-storage:remove', key),
   },
   onBeforeClose: (callback) => {
     const listener = () => callback();
