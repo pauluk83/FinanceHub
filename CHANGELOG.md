@@ -11,6 +11,8 @@ and the build time.
 - Futuristic is the new default appearance: graphite panes with a 96px instrument grid, a signal-lime rail on the readout, stencilled labels and ion-cyan data
 - The app shell is rebuilt for navigation: a searchable navigation pane with collapsible sections and one drawn icon set, a single command bar with a grouped year and month, and a floating tab bar on the phone
 - The glass £ app icon is the logo in the sidebar and on every sign-in, legal, portal and update card, and the sidebar reads Income & Expenses Planner
+- Settings can hide the email and password form, the sample budget card and the theme switcher on the sign-in page
+- The iPhone tab bar opens a More sheet with every other section on a swipe up
 
 ## [2026.12.7] — 7 December 2026
 

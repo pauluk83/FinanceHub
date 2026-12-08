@@ -1972,6 +1972,53 @@ tr.locked td { color: var(--muted); }
   :root { --phone-icon: 20px; }
   .mobile-tab-icon { font-size: var(--phone-icon); display: inline-flex; align-items: center; justify-content: center; width: 1.4em; }
   .mobile-tab-icon svg { width: 1.12em; height: 1.12em; display: block; }
+  /* More sheet: the sections the bar has no room for. It lifts off the tab bar,
+     keeps its own scroll box and lives inside the shell, so the home indicator
+     and the side insets cannot cut a row off. A downward drag on the grabber
+     closes it, which is the gesture the bar's swipe up answers to. */
+  .more-backdrop {
+    position: absolute; inset: 0; z-index: 74;
+    display: flex; align-items: flex-end; justify-content: center;
+    background: rgba(2, 6, 23, 0.5);
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  }
+  .more-sheet {
+    width: 100%; max-height: calc(var(--phone-viewport-h, 100%) * 0.78);
+    display: flex; flex-direction: column; min-height: 0;
+    padding-bottom: max(env(safe-area-inset-bottom), 8px);
+    border: 1px solid var(--line-strong); border-bottom: 0; border-radius: 20px 20px 0 0;
+    background: var(--panel); box-shadow: 0 -18px 40px rgba(2, 6, 23, 0.42);
+    transition: transform 180ms ease;
+    animation: more-lift 180ms ease;
+  }
+  @keyframes more-lift { from { transform: translateY(26px); opacity: 0.65; } to { transform: translateY(0); opacity: 1; } }
+  .more-head {
+    flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+    padding: 8px 12px 10px; border-bottom: 1px solid var(--line);
+    /* The grabber owns the vertical drag, so the page cannot scroll instead. */
+    touch-action: none;
+  }
+  .more-grab { flex: 1 1 100%; height: 5px; margin: 0 0 4px; }
+  .more-grab::after { content: ''; display: block; width: 42px; height: 5px; margin: 0 auto; border-radius: 999px; background: var(--line-strong); }
+  .more-title { flex: 1; font-size: 13px; font-weight: 600; color: var(--text); }
+  .more-body {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch; padding: 10px 12px 12px;
+  }
+  .more-group + .more-group { margin-top: 12px; }
+  .more-group-title { margin-bottom: 6px; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
+  .more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .more-item {
+    display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2);
+    color: var(--text); font-size: var(--phone-small); text-align: left;
+  }
+  .more-item.active { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: var(--accent-soft); color: var(--accent); }
+  .more-item-icon { display: inline-flex; flex: 0 0 auto; font-size: var(--phone-icon); color: var(--muted); }
+  .more-item-icon svg { width: 1.12em; height: 1.12em; display: block; }
+  .more-item.active .more-item-icon { color: var(--accent); }
+  .more-item-label { min-width: 0; white-space: normal; }
+  .more-search { width: 100%; margin-top: 12px; justify-content: center; color: var(--muted); }
   .table-wrap { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
   /* A long name keeps its width instead of breaking mid-word; a table that no
      longer fits pans sideways. `anywhere` let a name column shrink to a few

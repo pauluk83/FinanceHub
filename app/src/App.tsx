@@ -106,6 +106,7 @@ import { queueQuickAdd, type QuickAddDraft } from './quickAdd';
 import { onPrintFailure } from './print';
 import { aiSettingsFromVault, withAiSettings } from './aiVault';
 import { loadAiSettings, saveAiSettings } from './aiKeyStore';
+import { PhoneMore } from './phoneMore';
 
 const PHONE_TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: '◫' },
@@ -467,6 +468,11 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   const [feedbackTab, setFeedbackTab] = useState<'send' | 'inbox' | null>(null);
   const [feedbackItems, setFeedbackItems] = useState<PortalFeedback[]>(() => readFeedbackForOwner(user.id));
   const [palette, setPalette] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  // The bar has room for four sections and More. A swipe up on it opens the
+  // sheet listing the rest, so the sidebar's other sections are one gesture
+  // away instead of a trip through search.
+  const tabSwipeY = useRef<number | null>(null);
   const [collapsedNav, setCollapsedNav] = useState<string[]>(readCollapsedNav);
   const [paletteViewport, setPaletteViewport] = useState<{ top: number; height: number; keyboard: boolean } | null>(null);
   // iOS pins `position: fixed` to the layout viewport, so the keyboard covers the
@@ -495,6 +501,10 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     };
   }, [palette]);
 
+  // A section change (including the phone's back button) leaves the More sheet
+  // behind, so it never covers the view it just opened.
+  useEffect(() => { setMoreOpen(false); }, [view]);
+
   useEffect(() => {
     if (!palette) return;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setPalette(false); };
@@ -503,6 +513,7 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
   }, [palette]);
   const [query, setQuery] = useState('');
   const openPalette = () => {
+    setMoreOpen(false);
     setPalette(true);
     setQuery('');
   };
@@ -1011,6 +1022,9 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
 
   const setupHidden = state.dataset.accounts.length > 0 || state.dataset.transactions.length > 0;
   const visibleNav = buildNav(state.dataset, { hideSetup: setupHidden });
+  const phoneMoreSections = visibleNav
+    .map((group) => ({ ...group, items: group.items.filter((item) => !PHONE_TABS.some((tab) => tab.id === item.id)) }))
+    .filter((group) => group.items.length > 0);
   const allItems = visibleNav.flatMap((group) => group.items);
   // A page opened from a dashboard tile can be a hidden menu item; the header
   // still names it rather than falling back to the first visible item.
@@ -1358,7 +1372,18 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
       </div>
 
       {phoneShell && (
-        <nav className="mobile-tabs" aria-label="Phone sections">
+        <nav
+          className="mobile-tabs"
+          aria-label="Phone sections"
+          onTouchStart={(event) => { tabSwipeY.current = event.touches[0]?.clientY ?? null; }}
+          onTouchEnd={(event) => {
+            const from = tabSwipeY.current;
+            tabSwipeY.current = null;
+            const to = event.changedTouches[0]?.clientY;
+            if (from == null || to == null) return;
+            if (from - to > 24) setMoreOpen(true);
+          }}
+        >
           {PHONE_TABS.map((tab) => (
             <button
               key={tab.id}
@@ -1373,14 +1398,25 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
           ))}
           <button
             type="button"
-            className="mobile-tab"
-            onClick={openPalette}
+            className={`mobile-tab ${moreOpen ? 'active' : ''}`}
+            onClick={() => setMoreOpen(true)}
             aria-label="More sections"
+            aria-expanded={moreOpen}
           >
             <span className="mobile-tab-icon" aria-hidden><NavIcon name="more" /></span>
             <span>More</span>
           </button>
         </nav>
+      )}
+
+      {phoneShell && moreOpen && (
+        <PhoneMore
+          sections={phoneMoreSections}
+          current={view}
+          onNavigate={(id) => { setMoreOpen(false); navigate(id); }}
+          onOpenSearch={() => { setMoreOpen(false); openPalette(); }}
+          onClose={() => setMoreOpen(false)}
+        />
       )}
 
       {palette && (

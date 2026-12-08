@@ -16,6 +16,7 @@ import { APP_CHANGELOG } from '../appChangelog.generated';
 import { GITHUB_REPO_URL } from '../installer';
 import { THEMES, themeLabel } from '../themeOptions';
 import { DEFAULT_THEME, readThemePreference, THEME_PREFERENCE_KEY, writeThemePreference } from '../themePreference';
+import { isLoginSectionHidden, readHiddenLoginSections } from '../loginLayout';
 import { applyTheme } from '../themeDom';
 import { useSystemTheme } from '../useSystemTheme';
 import type { Theme } from '../types';
@@ -128,6 +129,9 @@ export function AuthFrame({
   subtitle: string;
   children: ReactNode;
 }) {
+  // The picker can be hidden from the signed-out cards; the chosen theme is
+  // still applied before React runs, so the screen keeps its appearance.
+  const showThemePicker = !isLoginSectionHidden('theme');
   return (
     <div className="auth-shell">
       <aside className="auth-art" aria-hidden="true">
@@ -162,7 +166,7 @@ export function AuthFrame({
             <p>{subtitle}</p>
             <p className="auth-owner">Designed, built and owned by <strong>Zane Stanton</strong></p>
           </div>
-          <AuthThemePicker />
+          {showThemePicker && <AuthThemePicker />}
           {children}
           <div className="auth-legal">
             <span>© 2026 Zane Stanton · FinanceHub™</span>
@@ -351,6 +355,10 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Which parts of this card the device shows (Settings → Menu layout).
+  const hiddenSections = readHiddenLoginSections();
+  const emailHidden = hiddenSections.includes('email');
+  const demoHidden = hiddenSections.includes('demo');
   const passkeyAvailable = passkeysSupported();
   const disabled = !authConfigured || busy !== null;
   const title = mode === 'signIn' ? 'Welcome back' : mode === 'signUp' ? 'Create your account' : 'Reset your password';
@@ -495,13 +503,15 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
               </button>
             )}
           </div>
-          <div className="auth-divider"><span>or use email and password</span></div>
+          {!emailHidden && <div className="auth-divider"><span>or use email and password</span></div>}
         </>
       )}
 
       {error && <div className="auth-alert auth-error" role="alert">{error}</div>}
       {notice && <div className="auth-alert auth-notice" role="status">{notice}</div>}
 
+      {!emailHidden && (
+        <>
       <form className="auth-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
         <label className="auth-field">
           <span>Email address</span>
@@ -593,6 +603,8 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
           <span>Remembered it? <button type="button" className="auth-link" onClick={() => changeMode('signIn')} disabled={disabled}>Back to sign in</button></span>
         )}
       </div>
+        </>
+      )}
 
       {onOpenPeoplePortal && (
         <div className="auth-people">
@@ -607,7 +619,7 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
         </div>
       )}
 
-      {onTryDemo && (
+      {!demoHidden && onTryDemo && (
         <div className="auth-demo">
           <div>
             <span className="auth-demo-kicker">Just looking?</span>
