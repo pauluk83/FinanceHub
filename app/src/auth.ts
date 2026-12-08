@@ -31,14 +31,45 @@ function isVerifierWrite(key: string, value: string): boolean {
     && value.startsWith('"');
 }
 
+/** The saved backup, read once per flow and cleared whenever a new verifier is written. */
+let backupCache: { key: string; value: string } | null | undefined;
+
+async function readVerifierBackup(): Promise<{ key: string; value: string } | null> {
+  if (backupCache !== undefined) return backupCache;
+  let saved: { key: string; value: string } | null = null;
+  try {
+    const raw = await secureStorage!.getItem(VERIFIER_BACKUP_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { key?: unknown; value?: unknown } | null;
+      if (typeof parsed?.key === 'string' && typeof parsed.value === 'string') {
+        saved = { key: parsed.key, value: parsed.value };
+      }
+    }
+  } catch {
+    saved = null;
+  }
+  backupCache = saved;
+  return saved;
+}
+
 const sessionStorage = secureStorage
   ? {
-      getItem: (key: string) => secureStorage.getItem(key),
+      // A cleared verifier key answers with our surviving copy instead of null,
+      // so the exchange succeeds even when the library removed its own keys.
+      getItem: async (key: string) => {
+        const found = await secureStorage.getItem(key);
+        if (found !== null || !key.endsWith(VERIFIER_KEY_SUFFIX)) return found;
+        const fromPage = pendingVerifiers.get(key);
+        if (fromPage !== undefined) return fromPage;
+        const saved = await readVerifierBackup();
+        return saved?.key === key ? saved.value : null;
+      },
       // Return the bridge promises so the auth library awaits each write
       // before reading back indexes and verifiers.
       setItem: (key: string, value: string) => {
         if (isVerifierWrite(key, value)) {
           pendingVerifiers.set(key, value);
+          backupCache = { key, value };
           // Durable copy. The library deletes its own verifier keys whenever it
           // finds no session, and a window reload empties this page's memory, so
           // neither copy alone survives the round trip through Google.
@@ -77,6 +108,7 @@ async function restorePendingVerifiers(): Promise<void> {
 /** A finished flow leaves no verifier behind for a later sign-in to reuse. */
 function clearPendingVerifiers(): void {
   pendingVerifiers.clear();
+  backupCache = null;
   void secureStorage?.removeItem(VERIFIER_BACKUP_KEY).catch(() => { /* already gone */ });
 }
 

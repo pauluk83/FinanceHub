@@ -22,6 +22,7 @@ and the build time.
 - Google login failures now surface on the login screen; session writes await storage
 - Google sign-in recovers the PKCE verifier cleared before the browser returned
 - Google sign-in keeps its PKCE verifier across a reload
+- Google sign-in substitutes a saved verifier when the library cleared it
 
 ## [2026.12.7] — 7 December 2026
 
