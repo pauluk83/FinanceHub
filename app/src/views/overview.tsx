@@ -13,6 +13,43 @@ import { targetsSummary } from '../../../core/reports';
 import { buildStatementChecks, reconciliationGate, reconciliationKey, reconciliationRows } from '../../../core/reconciliation';
 import { applyIncomeRateChange, incomeRateTargets } from '../incomeSchedule';
 
+/**
+ * One glanceable judgment instead of three figures to combine in your head. A
+ * locked month reports its final net; an open month reports whether spending
+ * is still inside the income. Shared by Dashboard and Monthly so the two
+ * pages never disagree about what the month means.
+ */
+function monthVerdict(locked: boolean, netPence: number, spentShare: number, incomePence: number, expensePence: number, label: string) {
+  if (locked) {
+    return {
+      tone: 'amber' as const,
+      title: `${label} is locked`,
+      detail: `Final figures — net ${gbp(netPence, { sign: true })} on ${gbp(incomePence)} income.`,
+    };
+  }
+  if (netPence < 0) {
+    return {
+      tone: 'red' as const,
+      title: `Over budget by ${gbp(-netPence)}`,
+      detail: `${gbp(expensePence)} out of ${gbp(incomePence)} income — the shortfall comes from savings or next month.`,
+    };
+  }
+  if (spentShare > 0.9 && incomePence > 0) {
+    return {
+      tone: 'amber' as const,
+      title: 'Close to the line',
+      detail: `${pct(spentShare, 0)} of ${gbp(incomePence)} income is already spent or scheduled.`,
+    };
+  }
+  return {
+    tone: 'green' as const,
+    title: 'On track',
+    detail: incomePence > 0
+      ? `${gbp(incomePence - expensePence, { sign: true })} still unspent from ${gbp(incomePence)} income.`
+      : 'No income recorded yet — add PIP, Universal Credit or account income on Income.',
+  };
+}
+
 export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, lastSavedAt, lastSyncedAt, feedbackItems, openFeedback, userEmail }: ViewProps) {
   const d = engine.dashboard(year, month);
   // The Starling tile shows the latest balance that is actually recorded: the
@@ -84,34 +121,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
   const debtsTotal = debts.reduce((sum, debt) => sum + Math.max(0, debt.balancePence || 0), 0);
   const debtsMonthly = debts.reduce((sum, debt) => sum + (debt.monthlyPaymentPence || 0), 0);
   const feedbackWho = latestFeedback?.person === userEmail ? 'you' : latestFeedback?.person ?? 'someone';
-  // The month verdict: one glanceable judgment instead of three figures to
-  // combine in your head. A locked month reports its final net; an open month
-  // reports whether spending is still inside the income.
-  const verdict = d.current.locked
-    ? {
-        tone: 'amber' as const,
-        title: `${MONTH_LONG[month - 1]} is locked`,
-        detail: `Final figures — net ${gbp(d.current.netPence, { sign: true })} on ${gbp(d.current.incomePence)} income.`,
-      }
-    : d.current.netPence < 0
-      ? {
-          tone: 'red' as const,
-          title: `Over budget by ${gbp(-d.current.netPence)}`,
-          detail: `${gbp(d.current.expensesPence)} out of ${gbp(d.current.incomePence)} income — the shortfall comes from savings or next month.`,
-        }
-      : spentShare > 0.9 && incomeTotal > 0
-        ? {
-            tone: 'amber' as const,
-            title: 'Close to the line',
-            detail: `${pct(spentShare, 0)} of ${gbp(incomeTotal)} income is already spent or scheduled.`,
-          }
-        : {
-            tone: 'green' as const,
-            title: 'On track',
-            detail: incomeTotal > 0
-              ? `${gbp(incomeTotal - expenseTotal, { sign: true })} still unspent from ${gbp(incomeTotal)} income.`
-              : 'No income recorded yet — add PIP, Universal Credit or account income on Income.',
-          };
+  const verdict = monthVerdict(d.current.locked, d.current.netPence, spentShare, incomeTotal, expenseTotal, MONTH_LONG[month - 1]);
   // The rail answers "what needs me next": unpaid bills first, soonest due
   // date first. The full schedule stays in the Bills due table below.
   const dueNext = [...d.bills]
@@ -812,17 +822,42 @@ export function Monthly({ ds, engine, year, month, setMonth, go }: ViewProps) {
   const asOf = engine.throughFor(year, month);
   const accounts = engine.accountBalances(asOf);
   const people = engine.owedByPerson(asOf);
+  const today = todayIso();
+  // The same verdict as the dashboard, read from this month's summary, and the
+  // same Up next rail: the countdown cards plus this month's unpaid bills.
+  const verdict = monthVerdict(s.locked, s.netPence, s.percentIncomeSpent, s.incomePence, s.expensesPence, MONTH_LONG[month - 1]);
+  const monthBills = s.breakdown.bills.length ? s.breakdown.bills : engine.scheduledBills(year, month);
+  const dueNext = [...monthBills]
+    .filter((bill) => !bill.paid)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, 4);
 
   return (
     <>
-      <div className="kpi-grid">
-        <Card title="Income" value={gbp(s.incomePence)} tone="pos" />
-        <Card title="Expenses" value={gbp(s.expensesPence)} tone="neg" />
-        <Card title="Net" value={gbp(s.netPence, { sign: true })} tone={s.netPence < 0 ? 'neg' : 'pos'} />
-        <Card title="% income spent" value={pct(s.percentIncomeSpent)} tone={s.percentIncomeSpent > 1 ? 'warn' : 'neutral'} />
-        {/* Monthly's summary cards carry no subtitle, so these two drop theirs
-            rather than standing a line taller than the row. */}
-        <IncomeAndHolidayCards ds={ds} engine={engine} year={year} compact />
+      <section className="verdict" data-tone={verdict.tone} aria-label="Month verdict">
+        <span className="verdict-mark" aria-hidden="true" />
+        <div className="verdict-copy">
+          <strong>{verdict.title}</strong>
+          <span>{verdict.detail}</span>
+        </div>
+        {!s.locked && s.incomePence > 0 && (
+          <div className="verdict-meter">
+            <Bar value={Math.min(s.percentIncomeSpent, 1)} tone={s.percentIncomeSpent > 0.9 ? 'red' : s.percentIncomeSpent > 0.75 ? 'amber' : 'accent'} />
+            <span>{pct(s.percentIncomeSpent, 0)} spent</span>
+          </div>
+        )}
+      </section>
+
+      <div className="deck-grid">
+        <div className="deck-main">
+      <div className="kpi-cluster">
+        <div className="kpi-cluster-head"><span>This month</span></div>
+        <div className="kpi-grid">
+          <Card title="Income" value={gbp(s.incomePence)} tone="pos" />
+          <Card title="Expenses" value={gbp(s.expensesPence)} tone="neg" />
+          <Card title="Net" value={gbp(s.netPence, { sign: true })} tone={s.netPence < 0 ? 'neg' : 'pos'} />
+          <Card title="% income spent" value={pct(s.percentIncomeSpent)} tone={s.percentIncomeSpent > 1 ? 'warn' : 'neutral'} />
+        </div>
       </div>
 
       {s.locked ? (
@@ -921,6 +956,41 @@ export function Monthly({ ds, engine, year, month, setMonth, go }: ViewProps) {
           </Table>
           {people.length === 0 && <Empty>No people added yet.</Empty>}
         </Section>
+      </div>
+        </div>
+        <aside className="deck-side" aria-label="Up next">
+          <div className="deck-side-head">
+            <span>Up next</span>
+            <span className="deck-side-count">{dueNext.length === 0 ? 'clear' : `${dueNext.length} due`}</span>
+          </div>
+          {/* Monthly's summary cards carry no subtitle, so these two drop theirs
+              rather than standing a line taller than the row. */}
+          <IncomeAndHolidayCards ds={ds} engine={engine} year={year} compact />
+          <section className="panel due-next">
+            <header className="panel-head">
+              <div>
+                <h2>Due next</h2>
+                <p>Unpaid bills, soonest first</p>
+              </div>
+              <button className="btn ghost sm" onClick={() => go('bills')}>View bills</button>
+            </header>
+            {dueNext.length === 0 ? (
+              <Empty>Nothing due — every bill is paid.</Empty>
+            ) : (
+              <div className="list">
+                {dueNext.map((bill) => {
+                  const days = daysUntil(bill.dueDate, today);
+                  return (
+                    <div className="list-row" key={bill.name}>
+                      <div className="title">{bill.name}<div className="sub">{dateUk(bill.dueDate)} · {gbp(bill.amountPence)}</div></div>
+                      <Badge tone={days < 0 ? 'red' : days <= 7 ? 'amber' : 'neutral'}>{countdownLabel(days)}</Badge>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </aside>
       </div>
     </>
   );

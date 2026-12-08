@@ -15,6 +15,7 @@ and the build time.
 - The iPhone tab bar opens a More sheet with every other section on a swipe up
 - Futuristic command-deck layout for the web shell
 - Dashboard answers first: month verdict, grouped KPIs, Up next rail, collapsible icon sidebar
+- Monthly matches the dashboard: verdict strip and Up next rail
 
 ## [2026.12.7] — 7 December 2026
 
