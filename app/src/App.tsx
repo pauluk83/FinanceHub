@@ -470,17 +470,21 @@ function FinanceHub({ user, onSignOut, localAccount, demo = false, onChooseWorks
     return () => { live = false; };
   }, [demo, user.id, deviceOnly, helloDevice]);
   if (!boot) return <AuthLoading />;
+  // A key is only allowed on DOM elements in this codebase, so the remount
+  // boundary is a layout-transparent div: a workspace change rebuilds all
+  // of the state below from the freshly loaded budget.
   return (
-    <FinanceHubLoaded
-      key={demo ? 'demo' : user.id}
-      user={user}
-      onSignOut={onSignOut}
-      localAccount={localAccount}
-      demo={demo}
-      onChooseWorkspace={onChooseWorkspace}
-      onOpenDemo={onOpenDemo}
-      boot={boot}
-    />
+    <div key={demo ? 'demo' : user.id} style={{ display: 'contents' }}>
+      <FinanceHubLoaded
+        user={user}
+        onSignOut={onSignOut}
+        localAccount={localAccount}
+        demo={demo}
+        onChooseWorkspace={onChooseWorkspace}
+        onOpenDemo={onOpenDemo}
+        boot={boot}
+      />
+    </div>
   );
 }
 
