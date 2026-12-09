@@ -15,7 +15,9 @@ export const APP_CHANGELOG: AppChangelog = {
         {
           "title": "Changed",
           "items": [
-            "Liquid Glass now matches iOS 26 with clearer panes and a lit rim; Settings can reorder the menu and choose which sections sit on the iPhone tab bar and in what order"
+            "Liquid Glass now matches iOS 26 with clearer panes and a lit rim; Settings can reorder the menu and choose which sections sit on the iPhone tab bar and in what order",
+            "Compact phone cards and sections",
+            "Clearer Liquid glass on the phone"
           ]
         }
       ]

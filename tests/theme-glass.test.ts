@@ -56,10 +56,10 @@ test('the production CSS keeps the WebKit glass prefix', () => {
 test('single-layer panes get a stronger specular fill than nested cards', () => {
   const panel = css.match(/:root\[data-theme='glass'\] \.panel:where\(:not\(\.account-details\)\) \{([^}]*)\}/)?.[1] ?? '';
   const metric = css.match(/:root\[data-theme='glass'\] \.metric \{([^}]*)\}/)?.[1] ?? '';
-  assert.match(panel, /background-color: rgba\(5, 11, 20, 0\.26\);/, 'section panes carry their own faint tint');
+  assert.match(panel, /background-color: rgba\(5, 11, 20, 0\.40\);/, 'section panes carry their own faint tint');
   assert.match(panel, /background-image: linear-gradient\(155deg/, 'section panes keep the specular sheen');
   assert.match(panel, /inset 0 1px 0 rgba\(255, 255, 255, 0\.42\)/, 'section panes get a lit top rim');
-  assert.match(metric, /background-color: rgba\(5, 11, 20, 0\.24\);/, 'metric tiles are not left as flat grey glass');
+  assert.match(metric, /background-color: rgba\(5, 11, 20, 0\.38\);/, 'metric tiles are not left as flat grey glass');
   assert.match(metric, /background-image: linear-gradient\(155deg/, 'metric tiles keep the specular sheen');
 
   assert.match(metric, /border-radius: var\(--radius\);/, 'metric tiles are as round as the cards beside them');
@@ -74,12 +74,27 @@ test('the glass is a clear lens, not a milky wash', () => {
   // white haze laid over every pane, so the surface is a thin dark tint that
   // lets the blurred sky through, with the light caught on its top rim only.
   const surface = css.match(/:root\[data-theme='glass'\] \.card(?:[\s\S]*?)\{([^}]*)\}/)?.[1] ?? '';
-  assert.match(surface, /background-color: rgba\(5, 11, 20, 0\.34\);/, 'the surface is a thin dark tint');
+  assert.match(surface, /background-color: rgba\(5, 11, 20, 0\.48\);/, 'the surface is a dark tint that still shows the sky');
   assert.doesNotMatch(surface, /rgba\(255, 255, 255, 0\.2[0-9]\)/, 'no milky white haze sits on the glass');
   assert.match(surface, /inset 0 1px 0 rgba\(255, 255, 255, 0\.45\)/, 'the top rim catches the light');
   assert.match(surface, /inset 0 -1px 0 rgba\(0, 0, 0, 0\.30\)/, 'the bottom edge falls into shade');
-  assert.match(css, /:root\[data-theme='glass'\] [.]mobile-tabs \{[^}]*background: rgba\(5, 11, 20, 0\.30\);/, 'the phone tab bar is clear glass');
-  assert.match(css, /:root\[data-theme='glass'\] [.]topbar \{[^}]*background: rgba\(5, 11, 20, 0\.30\);/, 'the phone toolbar is the same clear glass');
+  assert.match(css, /:root\[data-theme='glass'\] [.]mobile-tabs \{[^}]*background: rgba\(5, 11, 20, 0\.50\);/, 'the phone tab bar is clear glass');
+  assert.match(css, /:root\[data-theme='glass'\] [.]topbar \{[^}]*background: rgba\(5, 11, 20, 0\.50\);/, 'the phone toolbar is the same clear glass');
+});
+
+test('the sky stays behind the glass instead of flooding it', () => {
+  // A loud wash under a heavy saturation pulled the colour through every pane,
+  // so page and card merged into one teal fog. The wash and the filter are mild,
+  // and the console grid is held back so the panes keep a clean edge.
+  const sky = css.match(/:root\[data-theme='glass'\] body \{([^}]*)\}/)?.[1] ?? '';
+  assert.ok(sky, 'the glass sky is defined');
+  const washes = [...sky.matchAll(/rgba\(\d+, \d+, \d+, ([0-9.]+)\)/g)].map((match) => Number(match[1]));
+  assert.ok(washes.length >= 4, 'the sky is built from its colour washes');
+  assert.ok(Math.max(...washes) <= 0.22, `the strongest wash stays gentle, got ${Math.max(...washes)}`);
+  const surface = css.match(/:root\[data-theme='glass'\] \.card(?:[\s\S]*?)\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(surface, /backdrop-filter: blur\(32px\) saturate\(125%\)/, 'the frost does not amplify the colour');
+  assert.doesNotMatch(surface, /brightness\(/, 'the pane is not lightened on top of the sky');
+  assert.match(css, /:root\[data-theme='glass'\] body::before \{ opacity: 0\.18; \}/, 'the grid is dimmed on glass');
 });
 
 test('reduce transparency removes the sheen as well as the blur', () => {

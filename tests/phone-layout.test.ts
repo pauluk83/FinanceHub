@@ -115,6 +115,19 @@ test('phone overlays fill the shell, not a wider layout viewport', () => {
   assert.match(phone, /\.update-card \{ max-height: calc\(var\(--phone-viewport-h, 100vh\) - 48px\); \}/);
 });
 
+test('every phone section keeps compact spacing', () => {
+  // The cards carry the content; the gaps around them do not need a desktop's
+  // worth of space on a screen that shows one card at a time.
+  assert.match(phone, /\.view \{ gap: 10px; \}/);
+  assert.match(phone, /\.panel-head \{ padding: 10px 12px; gap: 8px; \}/);
+  assert.match(phone, /\.panel-head p \{ margin-top: 1px; font-size: 11px; line-height: 1.35; \}/);
+  assert.match(phone, /\.card \{ padding: 11px 12px; \}/);
+  assert.match(phone, /\.metric-list \{[^}]*gap: 6px; padding: 8px; \}/);
+  assert.match(phone, /\.list-row \{ padding: 8px 12px; gap: 8px; \}/);
+  assert.match(phone, /\.btn \{ min-height: clamp\(32px, 8\.5vw, 40px\);/);
+  assert.match(ledgerCss, /\.table-wrap tr \{\s*display: block;\s*margin: 8px 6px;\s*padding: 6px 10px;/);
+});
+
 test('a row wider than the phone pans sideways instead of clipping', () => {
   assert.match(phone, /\.content \{ overflow-x: auto/);
   assert.match(phone, /-webkit-overflow-scrolling: touch/);
@@ -139,8 +152,11 @@ test('a phone shows ledger cards and never the wide table', () => {
 test('bills, accounts and cards are one card per row on a phone', () => {
   assert.match(ledgerCss, /\.bills-table, \.accounts-table, \.cards-table,/);
   assert.match(ledgerCss, /\.dash-accounts-table, \.dash-cards-table,\s*\.bill-changes-table, \.dash-bills-table \{ display: none; \}/);
-  assert.match(ledgerCss, /\.row-cards \{ display: grid; gap: 10px; padding: 12px; \}/);
-  assert.match(ledgerCss, /\.row-card \{/);
+  assert.match(ledgerCss, /\.row-cards \{ display: grid; gap: 8px; padding: 8px; \}/);
+  assert.match(ledgerCss, /\.row-card \{\s*display: grid;\s*gap: 8px;\s*padding: 10px;/);
+  assert.match(ledgerCss, /\.row-card-fields \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(108px, 1fr\)\); gap: 6px 8px; \}/);
+  assert.match(ledgerCss, /\.tx-cards \{ display: grid; gap: 8px; padding: 8px; \}/);
+  assert.match(ledgerCss, /\.tx-card \{[\s\S]*?padding: 10px;/);
   const money = readFileSync(new URL('../app/src/views/money.tsx', import.meta.url), 'utf8');
   assert.match(money, /className="bills-table ledger-table-start"/);
   assert.match(money, /className="accounts-table ledger-table-start"/);

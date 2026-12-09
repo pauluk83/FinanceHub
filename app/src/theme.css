@@ -35,8 +35,8 @@
   --panel: rgba(255, 255, 255, 0.075);
   --panel-2: rgba(255, 255, 255, 0.115);
   --panel-3: rgba(255, 255, 255, 0.165);
-  --line: rgba(255, 255, 255, 0.14);
-  --line-strong: rgba(255, 255, 255, 0.26);
+  --line: rgba(255, 255, 255, 0.18);
+  --line-strong: rgba(255, 255, 255, 0.32);
   --text: #f5f8ff;
   --muted: #c2cee2;
   --faint: #9aaac4;
@@ -140,14 +140,21 @@
 /* The colour washes are what the frosted surfaces pick up: without something
    behind them, backdrop blur would have nothing to blur. */
 :root[data-theme='glass'] body {
+  /* Softer washes: at full strength the blur pulled the colour up through
+     every pane, so the whole screen read as one teal fog and nothing had an
+     edge. The sky keeps its colour but stays behind the glass. */
   background:
-    radial-gradient(1200px 780px at 6% -12%, rgba(94, 234, 212, 0.34), transparent 58%),
-    radial-gradient(1000px 720px at 98% -4%, rgba(125, 211, 252, 0.28), transparent 60%),
-    radial-gradient(1000px 820px at 48% 112%, rgba(167, 139, 250, 0.26), transparent 64%),
-    radial-gradient(720px 560px at 74% 44%, rgba(56, 189, 248, 0.12), transparent 70%),
-    linear-gradient(160deg, #04070d 0%, #071019 48%, #05070d 100%);
+    radial-gradient(1200px 780px at 6% -12%, rgba(94, 234, 212, 0.20), transparent 58%),
+    radial-gradient(1000px 720px at 98% -4%, rgba(125, 211, 252, 0.16), transparent 60%),
+    radial-gradient(1000px 820px at 48% 112%, rgba(167, 139, 250, 0.14), transparent 64%),
+    radial-gradient(720px 560px at 74% 44%, rgba(56, 189, 248, 0.07), transparent 70%),
+    linear-gradient(160deg, #03060b 0%, #060e17 48%, #04060b 100%);
   background-attachment: fixed;
 }
+
+/* The instrument grid is console texture; on glass it reads as dirt through
+   the panes, so it is held right back. */
+:root[data-theme='glass'] body::before { opacity: 0.18; }
 
 /* One shared surface: frosted fill, a bright top edge and a soft drop shadow. */
 :root[data-theme='glass'] .card,
@@ -187,13 +194,15 @@
   /* iOS 26 glass is mostly clear: the night sky has to show through it. A thin
      milky wash on top reads as grey plastic, so only a faint sheen is kept and
      the colour comes from the blur of the sky behind. */
-  background-color: rgba(5, 11, 20, 0.34);
+  background-color: rgba(5, 11, 20, 0.48);
   background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0.06) 100%);
   /* Cards are many and static; 32px keeps the frost without making the phone
-     composite a 44px blur for every visible tile on every scroll frame. */
-  backdrop-filter: blur(32px) saturate(200%) brightness(1.08);
-  -webkit-backdrop-filter: blur(32px) saturate(200%) brightness(1.08);
-  border-color: rgba(255, 255, 255, 0.10);
+     composite a 44px blur for every visible tile on every scroll frame. The
+     saturation is mild: at 200% the blur turned the sky into a loud teal wash
+     that swallowed the pane's own edge. */
+  backdrop-filter: blur(32px) saturate(125%);
+  -webkit-backdrop-filter: blur(32px) saturate(125%);
+  border-color: rgba(255, 255, 255, 0.18);
   box-shadow:
     /* The lit top rim and shaded bottom edge are the glass lens; a same-weight
        ring all round is what made it look like a tinted web card. */
@@ -210,9 +219,9 @@
    account-details pane is excluded: it already holds those cards, so it keeps
    the shared fill and their labels stay readable. */
 :root[data-theme='glass'] .panel:where(:not(.account-details)) {
-  background-color: rgba(5, 11, 20, 0.26);
+  background-color: rgba(5, 11, 20, 0.40);
   background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.07) 100%);
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.20);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.42),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
@@ -220,9 +229,9 @@
 }
 
 :root[data-theme='glass'] .metric {
-  background-color: rgba(5, 11, 20, 0.24);
+  background-color: rgba(5, 11, 20, 0.38);
   background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.07) 100%);
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.20);
   /* A tile is a card like the KPI cards above it: the 10px corners it kept
      from the flat themes read as a different, squarer material. */
   border-radius: var(--radius);
@@ -455,9 +464,9 @@
   :root[data-theme='glass'] .topbar {
     margin: calc(env(safe-area-inset-top) + 4px) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));
     padding: 6px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 22px;
-    background: rgba(5, 11, 20, 0.30);
+    background: rgba(5, 11, 20, 0.50);
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.40),
@@ -482,12 +491,12 @@
   :root[data-theme='glass'] .mobile-tabs {
     margin: 0 calc(10px + env(safe-area-inset-right)) calc(8px + max(env(safe-area-inset-bottom), 6px)) calc(10px + env(safe-area-inset-left));
     padding: 5px 6px;
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 28px;
-    background: rgba(5, 11, 20, 0.30);
+    background: rgba(5, 11, 20, 0.50);
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02));
-    backdrop-filter: blur(42px) saturate(200%);
-    -webkit-backdrop-filter: blur(42px) saturate(200%);
+    backdrop-filter: blur(42px) saturate(140%);
+    -webkit-backdrop-filter: blur(42px) saturate(140%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.40),
       0 12px 30px rgba(0, 0, 0, 0.34);
@@ -506,9 +515,9 @@
   :root[data-theme='glass'] .row-card,
   :root[data-theme='glass'] .tx-card,
   :root[data-theme='glass'] .table-wrap tr {
-    border-color: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.16);
     border-radius: 20px;
-    background-color: rgba(5, 11, 20, 0.22);
+    background-color: rgba(5, 11, 20, 0.40);
     background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.22);
   }
@@ -2134,9 +2143,27 @@ body::before {
   /* Cards reflow by available width instead of a fixed column count: one column
      on a small phone, two from roughly 360px, three on a large phone or small tablet. */
   .hero-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(clamp(118px, 38vw, 190px), 1fr)); }
-  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(132px, 42vw, 210px), 1fr)); }
+  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(132px, 42vw, 210px), 1fr)); gap: 8px; }
   .grid.cols-2, .two-col { grid-template-columns: minmax(0, 1fr); }
-  .metric-list { grid-template-columns: repeat(auto-fit, minmax(clamp(130px, 40vw, 200px), 1fr)); }
+  .metric-list { grid-template-columns: repeat(auto-fit, minmax(clamp(130px, 40vw, 200px), 1fr)); gap: 6px; padding: 8px; }
+  /* Every section keeps the desktop structure but sheds the desktop spacing:
+     tighter header, thinner cards and shorter list rows, so the phone shows the
+     content instead of the gaps around it. */
+  .view { gap: 10px; }
+  .panel-head { padding: 10px 12px; gap: 8px; }
+  .panel-head h2 { font-size: var(--phone-small); }
+  .panel-head p { margin-top: 1px; font-size: 11px; line-height: 1.35; }
+  .card { padding: 11px 12px; }
+  .metric { padding: 8px 10px; }
+  .list-row { padding: 8px 12px; gap: 8px; }
+  .toolbar { padding: 8px 10px; }
+  .donut-block { padding: 10px 12px; gap: 12px; }
+  .donut-foot { padding: 9px 12px 11px; }
+  .form-grid { gap: 8px; padding: 10px 12px; }
+  .inline-form { padding: 8px 10px; }
+  .provider-setup-grid { gap: 8px; }
+  .provider-card > summary { padding: 9px 11px; }
+  .provider-card-body { gap: 8px; padding: 10px 11px 11px; }
   .calendar-day { min-height: clamp(52px, 16vw, 84px); padding: clamp(2px, 1.2vw, 5px); }
   .calendar-chip { display: none; }
   .calendar-day.has-events::after {
@@ -2173,7 +2200,7 @@ body::before {
     overflow: visible;
     text-overflow: clip;
   }
-  .btn { min-height: clamp(36px, 10vw, 44px); font-size: var(--phone-small); }
+  .btn { min-height: clamp(32px, 8.5vw, 40px); font-size: var(--phone-small); }
   .mobile-tab { font-size: 11px; }
   /* The bottom bar does not scale with the width: a fixed icon box keeps each
      glyph centred in its tab, so the tab a tap opens is the one drawn under it. */
@@ -2291,19 +2318,19 @@ body::before {
 
 @media (max-width: 720px) {
   .tx-table { display: none; }
-  .tx-cards { display: grid; gap: 10px; padding: 12px; }
+  .tx-cards { display: grid; gap: 8px; padding: 8px; }
   .tx-card {
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: 12px;
     background: var(--panel-2);
-    padding: 12px;
+    padding: 10px;
   }
   .tx-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .tx-card-comment { display: block; font-size: 1rem; overflow-wrap: anywhere; }
   .tx-card-amount { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
   .tx-card-amount.pos { color: var(--accent); }
   .tx-card-amount.neg { color: var(--danger); }
-  .tx-card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .tx-card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
   .tx-card-actions { display: flex; gap: 6px; }
   .tx-card-actions .btn { flex: 1; }
 }
@@ -2318,13 +2345,15 @@ body::before {
   .bills-table, .accounts-table, .cards-table,
   .dash-accounts-table, .dash-cards-table,
   .bill-changes-table, .dash-bills-table { display: none; }
-  .row-cards { display: grid; gap: 10px; padding: 12px; }
+  /* A phone screen holds more than two cards only when each one is tight: a
+     short gap, a thin padding and no stretched rows. */
+  .row-cards { display: grid; gap: 8px; padding: 8px; }
   .row-card {
     display: grid;
-    gap: 10px;
-    padding: 12px;
+    gap: 8px;
+    padding: 10px;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: 12px;
     background: var(--panel-2);
   }
   .row-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
@@ -2333,15 +2362,15 @@ body::before {
   .row-card-amount { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
   .row-card-amount.pos { color: var(--accent); }
   .row-card-amount.neg { color: var(--danger); }
-  .row-card-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .row-card-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 6px 8px; }
   .row-card-fields > div { min-width: 0; }
   .row-card-fields input, .row-card-fields select { width: 100%; }
-  .row-card-field-label { display: block; margin-bottom: 3px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .row-card-field-label { display: block; margin-bottom: 2px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
   .row-card-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: var(--phone-small); }
   .row-card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .row-card-actions .btn { flex: 1 1 auto; }
   .row-card-note { margin: 0; color: var(--muted); font-size: var(--phone-small); }
-  .row-card-check { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+  .row-card-check { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
   .palette-head { padding: 6px 8px; }
 }
 
@@ -2358,10 +2387,10 @@ body::before {
   .table-wrap thead { display: none; }
   .table-wrap tr {
     display: block;
-    margin: 10px 8px;
-    padding: 8px 12px;
+    margin: 8px 6px;
+    padding: 6px 10px;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 10px;
     background: var(--panel-2);
   }
   .table-wrap td {
@@ -2369,8 +2398,8 @@ body::before {
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 2px 12px;
-    padding: 5px 0;
+    gap: 2px 10px;
+    padding: 4px 0;
     border: 0;
     text-align: right;
     white-space: normal;
