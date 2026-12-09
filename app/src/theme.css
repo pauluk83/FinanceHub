@@ -184,37 +184,45 @@
 :root[data-theme='glass'] .workspace-choice-card,
 :root[data-theme='glass'] .month-btn,
 :root[data-theme='glass'] .toast {
-  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.055) 40%, rgba(255, 255, 255, 0.12) 100%);
+  /* iOS 26 glass is mostly clear: the night sky has to show through it. A thin
+     milky wash on top reads as grey plastic, so only a faint sheen is kept and
+     the colour comes from the blur of the sky behind. */
+  background-color: rgba(5, 11, 20, 0.34);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0.06) 100%);
   /* Cards are many and static; 32px keeps the frost without making the phone
      composite a 44px blur for every visible tile on every scroll frame. */
-  backdrop-filter: blur(32px) saturate(190%) brightness(1.05);
-  -webkit-backdrop-filter: blur(32px) saturate(190%) brightness(1.05);
-  border-color: var(--line);
+  backdrop-filter: blur(32px) saturate(200%) brightness(1.08);
+  -webkit-backdrop-filter: blur(32px) saturate(200%) brightness(1.08);
+  border-color: rgba(255, 255, 255, 0.10);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    0 26px 60px rgba(0, 0, 0, 0.52);
+    /* The lit top rim and shaded bottom edge are the glass lens; a same-weight
+       ring all round is what made it look like a tinted web card. */
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    /* A close, soft shadow like a native pane, not a halo that lifts the card
+       off the page. */
+    0 14px 32px rgba(0, 0, 0, 0.34);
 }
 
-/* A section pane or a metric tile has no second glass layer behind it. Without
-   a stronger specular wash those large single-layer surfaces read as flat grey
-   next to the nested KPI cards, which is exactly what made the Rent page look
-   half glass. The account-details pane is excluded: it already holds those
-   cards, so it keeps the shared fill and their labels stay readable. */
+/* A section pane or a metric tile has no second glass layer behind it, so it
+   gets a touch more of its own tint than a nested card and keeps the lit rim;
+   without it the large single-layer surfaces read as a hole in the page. The
+   account-details pane is excluded: it already holds those cards, so it keeps
+   the shared fill and their labels stay readable. */
 :root[data-theme='glass'] .panel:where(:not(.account-details)) {
-  background-color: rgba(255, 255, 255, 0.14);
-  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0.16) 100%);
-  border-color: rgba(255, 255, 255, 0.24);
+  background-color: rgba(5, 11, 20, 0.26);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.07) 100%);
+  border-color: rgba(255, 255, 255, 0.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.50),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-    0 26px 60px rgba(0, 0, 0, 0.52);
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 14px 32px rgba(0, 0, 0, 0.34);
 }
 
 :root[data-theme='glass'] .metric {
-  background-color: rgba(255, 255, 255, 0.13);
-  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.06) 42%, rgba(255, 255, 255, 0.14) 100%);
-  border-color: rgba(255, 255, 255, 0.24);
+  background-color: rgba(5, 11, 20, 0.24);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.07) 100%);
+  border-color: rgba(255, 255, 255, 0.12);
   /* A tile is a card like the KPI cards above it: the 10px corners it kept
      from the flat themes read as a different, squarer material. */
   border-radius: var(--radius);
@@ -447,38 +455,42 @@
   :root[data-theme='glass'] .topbar {
     margin: calc(env(safe-area-inset-top) + 4px) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));
     padding: 6px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 22px;
-    background: rgba(10, 15, 24, 0.55);
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+    background: rgba(5, 11, 20, 0.30);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02));
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.38),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-      0 18px 42px rgba(0, 0, 0, 0.45);
+      inset 0 1px 0 rgba(255, 255, 255, 0.40),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.26),
+      0 12px 30px rgba(0, 0, 0, 0.32);
   }
   /* Pills on the glass, not dark boxes: the selectors keep the system arrow. */
+  :root[data-theme='glass'] .period-control {
+    border-color: rgba(255, 255, 255, 0.10);
+    background: rgba(255, 255, 255, 0.05);
+  }
   :root[data-theme='glass'] .topbar .month-select,
   :root[data-theme='glass'] .topbar .badge {
     border-radius: 999px;
-    border-color: rgba(255, 255, 255, 0.22);
-    background-color: rgba(255, 255, 255, 0.10);
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.06));
+    border-color: rgba(255, 255, 255, 0.14);
+    background-color: rgba(255, 255, 255, 0.08);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.42),
-      0 6px 16px rgba(0, 0, 0, 0.22);
+      inset 0 1px 0 rgba(255, 255, 255, 0.30),
+      0 4px 12px rgba(0, 0, 0, 0.18);
   }
   :root[data-theme='glass'] .mobile-tabs {
     margin: 0 calc(10px + env(safe-area-inset-right)) calc(8px + max(env(safe-area-inset-bottom), 6px)) calc(10px + env(safe-area-inset-left));
     padding: 5px 6px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 28px;
-    background: rgba(10, 15, 24, 0.55);
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
-    backdrop-filter: blur(42px) saturate(190%);
-    -webkit-backdrop-filter: blur(42px) saturate(190%);
+    background: rgba(5, 11, 20, 0.30);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02));
+    backdrop-filter: blur(42px) saturate(200%);
+    -webkit-backdrop-filter: blur(42px) saturate(200%);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.38),
-      0 18px 42px rgba(0, 0, 0, 0.55);
+      inset 0 1px 0 rgba(255, 255, 255, 0.40),
+      0 12px 30px rgba(0, 0, 0, 0.34);
   }
   :root[data-theme='glass'] .mobile-tab {
     min-height: calc(var(--phone-tab-h) - 10px);
@@ -494,11 +506,11 @@
   :root[data-theme='glass'] .row-card,
   :root[data-theme='glass'] .tx-card,
   :root[data-theme='glass'] .table-wrap tr {
-    border-color: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.09);
     border-radius: 20px;
-    background-color: rgba(255, 255, 255, 0.075);
-    background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.035));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    background-color: rgba(5, 11, 20, 0.22);
+    background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.22);
   }
 }
 

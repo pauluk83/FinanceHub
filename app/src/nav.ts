@@ -52,7 +52,16 @@ export interface NavSection {
 export interface NavLayout {
   hidden?: string[];
   groups?: Record<string, string>;
+  /** Sidebar order: the ids named here lead their section, the rest keep the default order. */
+  order?: string[];
+  /** The phone bar's sections in order. Absent means the default four; an empty list leaves only More. */
+  phoneTabs?: string[];
 }
+
+/** The four sections the phone bar holds until the layout names its own. */
+export const DEFAULT_PHONE_TABS: readonly string[] = ['dashboard', 'bills', 'accounts', 'transactions'];
+
+export const PHONE_TAB_LIMIT = 4;
 
 const FIXED: NavItemDef[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '◫', group: 'Overview', tip: 'Year-to-date totals, account, card and People balances, and the model checks for the selected month.' },
@@ -90,6 +99,39 @@ export function navLayout(ds: Dataset): NavLayout {
   return (ds.settings.navLayout ?? {}) as NavLayout;
 }
 
+/**
+ * The saved phone bar as an ordered list of ids. A saved list is used as it is
+ * and repeats are dropped; only an unsaved layout falls back to the default
+ * sections.
+ */
+export function phoneTabSelection(ds: Dataset): string[] {
+  const saved = navLayout(ds).phoneTabs;
+  return [...new Set(saved ?? DEFAULT_PHONE_TABS)];
+}
+
+/**
+ * The phone bar's sections, in order. Only sections the sidebar still shows can
+ * take a slot, so a stale id cannot use one up, and the bar holds four.
+ */
+export function phoneTabItems(ds: Dataset, options: { hideSetup?: boolean } = {}): NavItem[] {
+  const available = new Map(
+    buildNav(ds, options).flatMap((group) => group.items).map((item) => [item.id, item] as const),
+  );
+  return phoneTabSelection(ds)
+    .map((id) => available.get(id))
+    .filter((item): item is NavItem => Boolean(item))
+    .slice(0, PHONE_TAB_LIMIT);
+}
+
+/** A rank from the saved order, so an unlisted item keeps its default place after the listed ones. */
+export function orderRank(layout: NavLayout): (id: string) => number {
+  const order = layout.order ?? [];
+  return (id: string) => {
+    const at = order.indexOf(id);
+    return at === -1 ? Number.MAX_SAFE_INTEGER : at;
+  };
+}
+
 export function defaultNavItems(ds: Dataset): NavItemDef[] {
   const providers: NavItemDef[] = PROVIDER_SETUP
     .filter((meta) => isProviderEnabled(ds, meta.key))
@@ -113,6 +155,7 @@ export function effectiveGroup(item: NavItemDef, layout: NavLayout): NavGroup {
 export function buildNav(ds: Dataset, options: { hideSetup?: boolean } = {}): NavSection[] {
   const layout = navLayout(ds);
   const hidden = new Set(layout.hidden ?? []);
+  const rank = orderRank(layout);
   const items = defaultNavItems(ds).filter((item) => !(options.hideSetup && item.id === 'setup'));
 
   return NAV_GROUPS
@@ -123,6 +166,9 @@ export function buildNav(ds: Dataset, options: { hideSetup?: boolean } = {}): Na
           if (isPinnedItem(item)) return group === item.group;
           return !hidden.has(item.id) && effectiveGroup(item, layout) === group;
         })
+        // The saved order leads; the sort is stable, so the rest keep the default
+        // order and an unsaved layout changes nothing.
+        .sort((a, b) => rank(a.id) - rank(b.id))
         .map(({ id, label, icon, tip }) => ({ id, label, icon, tip })),
     }))
     .filter((section) => section.items.length > 0);

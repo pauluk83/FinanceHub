@@ -16,9 +16,15 @@ test('a swipe up on the tab bar opens the More sheet', () => {
   assert.match(app, /aria-expanded=\{moreOpen\}/);
 });
 
-test('the sheet lists every section the four tabs do not hold', () => {
+test('the bar is built from the saved layout, not a fixed list', () => {
+  assert.doesNotMatch(app, /const PHONE_TABS =/);
+  assert.match(app, /const phoneTabs = phoneTabItems\(state\.dataset/);
+  assert.match(app, /\{phoneTabs\.map\(\(tab\) => \(/);
+  assert.match(app, /items: group\.items\.filter\(\(item\) => !phoneTabIds\.includes\(item\.id\)\)/);
+});
+
+test('the sheet lists every section the bar does not hold', () => {
   assert.match(app, /const phoneMoreSections = visibleNav/);
-  assert.match(app, /items: group\.items\.filter\(\(item\) => !PHONE_TABS\.some\(\(tab\) => tab\.id === item\.id\)\)/);
   assert.match(app, /\{phoneShell && moreOpen && \(\s*<PhoneMore/s);
   // The bar's four tabs stay off the sheet, and search is one row inside it.
   assert.match(more, /className=\{`more-item \$\{current === item\.id \? 'active' : ''\}`\}/);

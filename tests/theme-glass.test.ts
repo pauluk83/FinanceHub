@@ -56,17 +56,30 @@ test('the production CSS keeps the WebKit glass prefix', () => {
 test('single-layer panes get a stronger specular fill than nested cards', () => {
   const panel = css.match(/:root\[data-theme='glass'\] \.panel:where\(:not\(\.account-details\)\) \{([^}]*)\}/)?.[1] ?? '';
   const metric = css.match(/:root\[data-theme='glass'\] \.metric \{([^}]*)\}/)?.[1] ?? '';
-  assert.match(panel, /background-color: rgba\(255, 255, 255, 0\.14\);/, 'section panes are not left as flat grey glass');
+  assert.match(panel, /background-color: rgba\(5, 11, 20, 0\.26\);/, 'section panes carry their own faint tint');
   assert.match(panel, /background-image: linear-gradient\(155deg/, 'section panes keep the specular sheen');
-  assert.match(panel, /border-color: rgba\(255, 255, 255, 0\.24\);/, 'section panes get a visible glass edge');
-  assert.match(metric, /background-color: rgba\(255, 255, 255, 0\.13\);/, 'metric tiles are not left as flat grey glass');
+  assert.match(panel, /inset 0 1px 0 rgba\(255, 255, 255, 0\.42\)/, 'section panes get a lit top rim');
+  assert.match(metric, /background-color: rgba\(5, 11, 20, 0\.24\);/, 'metric tiles are not left as flat grey glass');
   assert.match(metric, /background-image: linear-gradient\(155deg/, 'metric tiles keep the specular sheen');
-  assert.match(metric, /border-color: rgba\(255, 255, 255, 0\.24\);/, 'metric tiles get a visible glass edge');
+
   assert.match(metric, /border-radius: var\(--radius\);/, 'metric tiles are as round as the cards beside them');
 
   const providers = readFileSync(new URL('../app/src/views/providers.tsx', import.meta.url), 'utf8');
   assert.match(providers, /<Section title=\{heading\} actions=\{actions\} className="account-details">/, 'the panel that hosts the KPI cards keeps the shared, darker fill');
   assert.doesNotMatch(css, /:root\[data-theme='glass'\] \.panel:not\(/, 'the stronger pane selector must not outrank the reduced-transparency and no-backdrop rules');
+});
+
+test('the glass is a clear lens, not a milky wash', () => {
+  // Apple's iOS 26 glass shows the colour behind it. The grey look came from a
+  // white haze laid over every pane, so the surface is a thin dark tint that
+  // lets the blurred sky through, with the light caught on its top rim only.
+  const surface = css.match(/:root\[data-theme='glass'\] \.card(?:[\s\S]*?)\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(surface, /background-color: rgba\(5, 11, 20, 0\.34\);/, 'the surface is a thin dark tint');
+  assert.doesNotMatch(surface, /rgba\(255, 255, 255, 0\.2[0-9]\)/, 'no milky white haze sits on the glass');
+  assert.match(surface, /inset 0 1px 0 rgba\(255, 255, 255, 0\.45\)/, 'the top rim catches the light');
+  assert.match(surface, /inset 0 -1px 0 rgba\(0, 0, 0, 0\.30\)/, 'the bottom edge falls into shade');
+  assert.match(css, /:root\[data-theme='glass'\] [.]mobile-tabs \{[^}]*background: rgba\(5, 11, 20, 0\.30\);/, 'the phone tab bar is clear glass');
+  assert.match(css, /:root\[data-theme='glass'\] [.]topbar \{[^}]*background: rgba\(5, 11, 20, 0\.30\);/, 'the phone toolbar is the same clear glass');
 });
 
 test('reduce transparency removes the sheen as well as the blur', () => {

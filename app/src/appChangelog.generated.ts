@@ -4,10 +4,22 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.8",
-  "buildId": "ab3ac3bd401e",
-  "builtAt": "2026-12-08",
+  "version": "2026.12.9",
+  "buildId": "70824ff5986b",
+  "builtAt": "2026-12-09",
   "releases": [
+    {
+      "version": "2026.12.9",
+      "date": "9 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Liquid Glass now matches iOS 26 with clearer panes and a lit rim; Settings can reorder the menu and choose which sections sit on the iPhone tab bar and in what order"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.8",
       "date": "8 December 2026",

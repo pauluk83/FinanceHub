@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NAV_GROUPS, buildNav, defaultNavItems, effectiveGroup, navLayout } from '../app/src/nav.ts';
+import {
+  NAV_GROUPS,
+  buildNav,
+  defaultNavItems,
+  effectiveGroup,
+  navLayout,
+  phoneTabItems,
+  phoneTabSelection,
+} from '../app/src/nav.ts';
 import type { Dataset } from '../core/engine.ts';
 
 const PROVIDERS = {
@@ -90,6 +98,44 @@ test('the setup item can be hidden once the budget has data', () => {
 
 test('every group name is known', () => {
   assert.deepEqual([...NAV_GROUPS], ['Overview', 'Ledger', 'Providers', 'Tools']);
+});
+
+test('a saved order sets the order inside a section', () => {
+  const ds = dataset({ order: ['savings', 'bills'] });
+  const ledger = buildNav(ds).find((group) => group.group === 'Ledger');
+  assert.deepEqual(ledger?.items.slice(0, 3).map((item) => item.id), ['savings', 'bills', 'transactions']);
+  assert.equal(ids(dataset())[0], 'dashboard', 'an unsaved order changes nothing');
+});
+
+test('an unknown id in the saved order is ignored', () => {
+  const ledger = buildNav(dataset({ order: ['gone', 'cards'] })).find((group) => group.group === 'Ledger');
+  assert.deepEqual(ledger?.items.slice(0, 2).map((item) => item.id), ['cards', 'transactions']);
+});
+
+test('the phone bar starts with the four default sections', () => {
+  assert.deepEqual(phoneTabSelection(dataset()), ['dashboard', 'bills', 'accounts', 'transactions']);
+  assert.deepEqual(phoneTabItems(dataset()).map((item) => item.id), ['dashboard', 'bills', 'accounts', 'transactions']);
+});
+
+test('the phone bar follows the saved sections and their order', () => {
+  const ds = dataset({ phoneTabs: ['transactions', 'dashboard', 'people'] });
+  assert.deepEqual(phoneTabItems(ds).map((item) => item.id), ['transactions', 'dashboard', 'people']);
+});
+
+test('a hidden, unknown or repeated phone tab drops out and the bar keeps four slots', () => {
+  const ds = dataset({ phoneTabs: ['bills', 'bogus', 'people', 'accounts', 'bills', 'cards', 'dashboard'] });
+  assert.deepEqual(phoneTabItems(ds).map((item) => item.id), ['bills', 'people', 'accounts', 'cards']);
+  const hidden = dataset({ hidden: ['people'], phoneTabs: ['bills', 'people'] });
+  assert.deepEqual(phoneTabItems(hidden).map((item) => item.id), ['bills']);
+});
+
+test('an empty phone tab list leaves only More on the bar', () => {
+  assert.deepEqual(phoneTabItems(dataset({ phoneTabs: [] })), []);
+});
+
+test('the phone bar never offers a section the sidebar hides', () => {
+  const ds = dataset({ hidden: ['bills'], phoneTabs: ['bills'] });
+  assert.deepEqual(phoneTabItems(ds), []);
 });
 
 test('a hidden page still exists, so a dashboard tile can open it', () => {

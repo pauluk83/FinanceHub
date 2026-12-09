@@ -27,7 +27,7 @@ import { useCloudSync } from './useCloudSync';
 import { useAutomaticBackup } from './useAutomaticBackup';
 import type { LocalAccountControls, Theme, ViewProps } from './types';
 import { MONTHS, MONTH_LONG, gbp, todayIso } from './format';
-import { NAV_GROUP_TIPS, buildNav, defaultNavItems } from './nav';
+import { NAV_GROUP_TIPS, buildNav, defaultNavItems, phoneTabItems } from './nav';
 import { providerDisplayName } from './providerSetup';
 import { Badge } from './components';
 import { APP_VERSION } from './version';
@@ -108,13 +108,6 @@ import { onPrintFailure } from './print';
 import { aiSettingsFromVault, withAiSettings } from './aiVault';
 import { loadAiSettings, saveAiSettings } from './aiKeyStore';
 import { PhoneMore } from './phoneMore';
-
-const PHONE_TABS = [
-  { id: 'dashboard', label: 'Dashboard', icon: '◫' },
-  { id: 'bills', label: 'Bills', icon: '⌂' },
-  { id: 'accounts', label: 'Accounts', icon: '▥' },
-  { id: 'transactions', label: 'Transactions', icon: '≡' },
-] as const;
 
 const SUBTITLES: Record<string, string> = {
   setup: 'Onboarding and clean-start help — ongoing changes live in Settings',
@@ -1140,8 +1133,12 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
 
   const setupHidden = state.dataset.accounts.length > 0 || state.dataset.transactions.length > 0;
   const visibleNav = buildNav(state.dataset, { hideSetup: setupHidden });
+  // The bar's sections and their order come from the budget's menu layout, so a
+  // phone can put the pages it uses on the bar and the rest stay in More.
+  const phoneTabs = phoneTabItems(state.dataset, { hideSetup: setupHidden });
+  const phoneTabIds = phoneTabs.map((tab) => tab.id);
   const phoneMoreSections = visibleNav
-    .map((group) => ({ ...group, items: group.items.filter((item) => !PHONE_TABS.some((tab) => tab.id === item.id)) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => !phoneTabIds.includes(item.id)) }))
     .filter((group) => group.items.length > 0);
   const allItems = visibleNav.flatMap((group) => group.items);
   // A page opened from a dashboard tile can be a hidden menu item; the header
@@ -1517,7 +1514,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
             if (from - to > 24) setMoreOpen(true);
           }}
         >
-          {PHONE_TABS.map((tab) => (
+          {phoneTabs.map((tab) => (
             <button
               key={tab.id}
               type="button"

@@ -166,8 +166,8 @@ export interface Dataset {
   settings: {
     targetYear: number; startMonth: number; currency: string; monthsInYear: number;
     asOfDate: string; lockCutoff: string; anchorDate: string; primaryAccount?: string; billSheets?: BillSheet[];
-    /** Sidebar visibility and section overrides; Tools is always static. */
-    navLayout?: { hidden?: string[]; groups?: Record<string, string> };
+    /** Sidebar visibility, section, order and phone tab overrides; Tools stays the pinned home of Settings. */
+    navLayout?: { hidden?: string[]; groups?: Record<string, string>; order?: string[]; phoneTabs?: string[] };
     /** Year-opening balances captured by a carry-over rollover. */
     yearOpenings?: Record<string, YearOpeningBalances>;
     /** Notification IDs the owner has already read. */

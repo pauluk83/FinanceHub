@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.9] — 9 December 2026
+
+### Changed
+- Liquid Glass now matches iOS 26 with clearer panes and a lit rim; Settings can reorder the menu and choose which sections sit on the iPhone tab bar and in what order
+
 ## [2026.12.8] — 8 December 2026
 
 ### Changed

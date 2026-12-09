@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ViewProps } from '../types';
-import { Badge, Section, Table } from '../components';
+import { Badge, Field, Section, Table } from '../components';
 import { NavIcon } from '../navIcons';
 import {
   LOGIN_SECTIONS,
@@ -10,10 +10,13 @@ import {
 } from '../loginLayout';
 import {
   NAV_GROUPS,
+  PHONE_TAB_LIMIT,
   defaultNavItems,
   effectiveGroup,
   isPinnedItem,
   navLayout,
+  orderRank,
+  phoneTabSelection,
   type NavGroup,
 } from '../nav';
 
@@ -24,8 +27,23 @@ export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' |
   const hidden = layout.hidden ?? [];
   const items = defaultNavItems(ds);
   const movable = items.filter((item) => !isPinnedItem(item));
+  // The saved order leads and the stable sort leaves unnamed items in their
+  // default place, so this list is the sidebar's own order.
+  const rank = orderRank(layout);
+  const ordered = [...movable].sort((a, b) => rank(a.id) - rank(b.id));
+  const sectionOf = (id: string) => {
+    const item = ordered.find((entry) => entry.id === id);
+    if (!item) return [];
+    const group = effectiveGroup(item, layout);
+    return ordered.filter((entry) => effectiveGroup(entry, layout) === group);
+  };
   const hiddenCount = movable.filter((item) => hidden.includes(item.id)).length;
   const movedCount = movable.filter((item) => effectiveGroup(item, layout) !== item.group).length;
+  const phoneTabs = phoneTabSelection(ds);
+  const reordered = Boolean(layout.order?.length);
+  const customTabs = layout.phoneTabs !== undefined;
+  const changes = hiddenCount + movedCount + (reordered ? 1 : 0) + (customTabs ? 1 : 0);
+  const tabChoices = ordered.filter((item) => !hidden.includes(item.id));
   const [loginHidden, setLoginHidden] = useState<LoginSection[]>(readHiddenLoginSections);
 
   const toggleLoginSection = (id: LoginSection) => {
@@ -61,6 +79,49 @@ export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' |
     });
   };
 
+  /**
+   * Step one item past its neighbour in the same section. The whole order is
+   * saved, so the sections the buttons are not touching keep their places.
+   */
+  const reorder = (id: string, delta: -1 | 1) => {
+    update((dataset) => {
+      const current = navLayout(dataset);
+      const rankNow = orderRank(current);
+      const list = defaultNavItems(dataset)
+        .filter((item) => !isPinnedItem(item))
+        .sort((a, b) => rankNow(a.id) - rankNow(b.id));
+      const item = list.find((entry) => entry.id === id);
+      if (!item) return;
+      const group = effectiveGroup(item, current);
+      const section = list.filter((entry) => effectiveGroup(entry, current) === group);
+      const at = section.findIndex((entry) => entry.id === id);
+      const neighbour = section[at + delta];
+      if (!neighbour) return;
+      const ids = list.map((entry) => entry.id);
+      const from = ids.indexOf(id);
+      const to = ids.indexOf(neighbour.id);
+      [ids[from], ids[to]] = [ids[to], ids[from]];
+      dataset.settings.navLayout = { ...current, order: ids };
+    });
+  };
+
+  /**
+   * Put one section in a slot of the phone bar. A section already on another
+   * slot swaps places with this one, so the bar keeps its four labels.
+   */
+  const setPhoneTab = (slot: number, id: string) => {
+    update((dataset) => {
+      const slots = phoneTabSelection(dataset).slice(0, PHONE_TAB_LIMIT);
+      while (slots.length < PHONE_TAB_LIMIT) slots.push('');
+      if (id) {
+        const already = slots.indexOf(id);
+        if (already >= 0 && already !== slot) slots[already] = slots[slot];
+      }
+      slots[slot] = id;
+      dataset.settings.navLayout = { ...dataset.settings.navLayout, phoneTabs: slots.filter(Boolean) };
+    });
+  };
+
   const showAll = () => {
     update((dataset) => {
       dataset.settings.navLayout = { ...dataset.settings.navLayout, hidden: [] };
@@ -71,28 +132,28 @@ export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' |
   };
 
   const reset = () => {
-    if (!confirm('Reset the layout? Every menu item returns to its default section and becomes visible, and the sign-in page shows every part again. Settings stays where it is.')) return;
+    if (!confirm('Reset the layout? Every menu item returns to its default section and order and becomes visible, the phone bar returns to its first four sections, and the sign-in page shows every part again. Settings stays where it is.')) return;
     update((dataset) => {
       delete dataset.settings.navLayout;
     });
     writeHiddenLoginSections([]);
     setLoginHidden([]);
-    notify('Sidebar and sign-in page layout reset');
+    notify('Sidebar, phone bar and sign-in page layout reset');
   };
 
   return (
     <Section
       title="Menu layout"
-      sub="Choose what appears in the sidebar, which section it sits in, and what the sign-in page offers."
-      actions={<Badge tone={hiddenCount || movedCount || loginHidden.length ? 'amber' : 'green'}>{hiddenCount + movedCount + loginHidden.length ? `${hiddenCount + movedCount + loginHidden.length} hidden · ${movedCount} moved` : 'Default layout'}</Badge>}
+      sub="Choose what appears in the sidebar, which section it sits in and its order, what the phone's bottom bar holds, and what the sign-in page offers."
+      actions={<Badge tone={changes || loginHidden.length ? 'amber' : 'green'}>{changes + loginHidden.length ? `${changes + loginHidden.length} change${changes + loginHidden.length === 1 ? '' : 's'}` : 'Default layout'}</Badge>}
     >
       <div className="toolbar">
         <span className="muted small">
-          Show all and Reset layout apply to both lists below.
+          Show all clears the hidden items. Reset layout restores every default below.
         </span>
         <div className="toolbar-spacer" />
         <button className="btn ghost sm" onClick={showAll} disabled={hiddenCount === 0 && loginHidden.length === 0}>Show all</button>
-        <button className="btn ghost sm" onClick={reset} disabled={hiddenCount === 0 && movedCount === 0 && loginHidden.length === 0}>Reset layout</button>
+        <button className="btn ghost sm" onClick={reset} disabled={changes === 0 && loginHidden.length === 0}>Reset layout</button>
       </div>
 
       {/* The sign-in page renders before any budget loads, so these are saved on
@@ -121,13 +182,15 @@ export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' |
       <div className="toolbar" style={{ borderTop: '1px solid var(--line)', borderBottom: 0 }}>
         <strong className="small">Sidebar</strong>
         <span className="muted small">
-          Hidden items are also removed from the Ctrl+K palette. Moving an item keeps its place in the new section.
+          Hidden items are also removed from the Ctrl+K palette. The arrows set the order inside a section.
         </span>
       </div>
 
-      <Table head={['Item', 'Section', 'Visible', 'Show under']}>
-        {movable.map((item) => {
+      <Table head={['Item', 'Section', 'Visible', 'Show under', 'Order']}>
+        {ordered.map((item) => {
           const group = effectiveGroup(item, layout);
+          const section = sectionOf(item.id);
+          const at = section.findIndex((entry) => entry.id === item.id);
           return (
             <tr key={item.id}>
               <td>
@@ -153,10 +216,52 @@ export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' |
                   {MOVABLE_GROUPS.map((option) => <option key={option} value={option}>{option}</option>)}
                 </select>
               </td>
+              <td>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    className="btn ghost sm"
+                    type="button"
+                    onClick={() => reorder(item.id, -1)}
+                    disabled={at <= 0}
+                    aria-label={`Move ${item.label} up`}
+                  >↑</button>
+                  <button
+                    className="btn ghost sm"
+                    type="button"
+                    onClick={() => reorder(item.id, 1)}
+                    disabled={at < 0 || at >= section.length - 1}
+                    aria-label={`Move ${item.label} down`}
+                  >↓</button>
+                </div>
+              </td>
             </tr>
           );
         })}
       </Table>
+
+      <div className="toolbar" style={{ borderTop: '1px solid var(--line)', borderBottom: 0 }}>
+        <strong className="small">Phone tab bar</strong>
+        <span className="muted small">
+          The labels along the bottom of the iPhone app, in this order. Leave a slot empty to keep that page in More.
+        </span>
+      </div>
+      <div className="inline-form" style={{ borderTop: 0 }}>
+        {Array.from({ length: PHONE_TAB_LIMIT }, (_, slot) => (
+          <Field key={String(slot)} label={`Slot ${slot + 1}`}>
+            <select
+              className="select"
+              aria-label={`Phone tab ${slot + 1}`}
+              value={phoneTabs[slot] ?? ''}
+              onChange={(event) => setPhoneTab(slot, event.target.value)}
+            >
+              <option value="">Empty</option>
+              {tabChoices.map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </select>
+          </Field>
+        ))}
+      </div>
 
     </Section>
   );
