@@ -95,7 +95,7 @@ test('the phone changes the theme from one compact list in Settings', async ({ p
   await expect(settings).toBeVisible();
   await settings.click();
 
-  const theme = page.getByLabel('Theme');
+  const theme = page.locator('#settings-theme-select');
   const html = page.locator('html');
   await theme.selectOption('light');
   await expect(html).toHaveAttribute('data-theme', 'light');

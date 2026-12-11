@@ -129,7 +129,7 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
         </div>
         {/* The theme sits above the panes so a phone can change it without
             hunting through App, which is where it used to live alone. */}
-        <div className="settings-theme" role="group" aria-label="Theme">
+        <div className="settings-theme">
           <label className="settings-theme-label" htmlFor="settings-theme-select">Theme</label>
           <select
             id="settings-theme-select"

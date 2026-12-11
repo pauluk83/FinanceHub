@@ -5,7 +5,7 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.11",
-  "buildId": "684ef2529cf4",
+  "buildId": "6a6f42774226",
   "builtAt": "2026-12-11",
   "releases": [
     {
@@ -15,7 +15,8 @@ export const APP_CHANGELOG: AppChangelog = {
         {
           "title": "Changed",
           "items": [
-            "Bridge test interface, review fixes and a simpler shell"
+            "Bridge test interface, review fixes and a simpler shell",
+            "Theme picker labelled once so the phone test finds it"
           ]
         }
       ]

@@ -9,6 +9,7 @@ and the build time.
 
 ### Changed
 - Bridge test interface, review fixes and a simpler shell
+- Theme picker labelled once so the phone test finds it
 
 ## [2026.12.9] — 9 December 2026
 
