@@ -178,7 +178,8 @@ export function plannedPayments(ds: Dataset, scheme: IncomeScheme, from: string,
 export function incomeFor(ds: Dataset, year: number, month: number): { pip: number; uc: number } {
   const start = isoDate(year, month, 1);
   const end = isoDate(year, month, new Date(Date.UTC(year, month, 0)).getUTCDate());
-  const pip = plannedPayments(ds, 'pip', start, end).reduce((sum, hit) => sum + hit.amountPence, 0);
+  // A negative PIP row is a correction, not negative income: clamp it like UC.
+  const pip = plannedPayments(ds, 'pip', start, end).reduce((sum, hit) => sum + Math.max(0, hit.amountPence), 0);
   const uc = plannedPayments(ds, 'uc', start, end).reduce((sum, hit) => sum + Math.max(0, hit.amountPence), 0);
   return { pip, uc };
 }

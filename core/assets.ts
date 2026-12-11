@@ -156,12 +156,18 @@ export function netWorthTrend(ds: Dataset, engine: Engine, through: string, mont
     .filter(([key]) => key <= currentKey)
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, lock]) => {
+      // Exclusion is frozen with the lock. A box ticked today must not rewrite a
+      // month closed before it; an older lock with no list keeps today's flags,
+      // which is how it has always been shown.
+      const excluded = lock.excluded
+        ? new Set(lock.excluded)
+        : new Set([...excludeAccounts, ...excludeSavings]);
       const accountsPence = lock.accounts
-        .filter((account) => !excludeAccounts.has(account.name))
+        .filter((account) => !excluded.has(account.name))
         .reduce((sum, account) => sum + account.balancePence, 0);
       const cardsPence = lock.cards.reduce((sum, card) => sum + card.balancePence, 0);
       const savingsPence = (lock.savings ?? [])
-        .filter((account) => !excludeSavings.has(account.name))
+        .filter((account) => !excluded.has(account.name))
         .reduce((sum, account) => sum + account.balancePence, 0);
       const debtsPence = (lock.debts ?? []).reduce((sum, debt) => sum + debt.balancePence, 0);
       const assetsPence = (lock.assets ?? []).reduce((sum, asset) => sum + asset.valuePence, 0);
@@ -211,6 +217,7 @@ export function monthLockNetWorthSnapshot(ds: Dataset, engine: Engine, through: 
       // rewrite history that was not counted at the time.
       valuePence: asset.includeInNetWorth === false ? 0 : ownedValuePence(asset),
     })),
+    excluded: live.excluded,
     netPence: live.netPence,
   };
 }

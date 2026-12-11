@@ -698,20 +698,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .brand-title { font-weight: 700; letter-spacing: 0.2px; font-size: 15px; }
 .brand-sub { color: var(--muted); font-size: 11.5px; }
 
-/* The visible way into the command palette: a field that opens it, rather than
-   a keyboard chip the menu has to explain. */
-.nav-search {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px;
-  padding: 8px 9px; border: 1px solid var(--line); border-radius: 8px;
-  background: var(--panel-2); color: var(--muted); cursor: pointer;
-  font-size: 12.5px; text-align: left;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-.nav-search:hover { background: var(--panel-3); border-color: var(--line-strong); color: var(--text); }
-.nav-search:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
-.nav-search svg { width: 15px; height: 15px; flex: 0 0 auto; opacity: 0.8; }
-.nav-search-label { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nav-search .kbd { padding: 0 4px; border-bottom-width: 1px; font-size: 10px; }
 
 .nav { flex: 1 1 auto; overflow-y: auto; padding: 10px 10px 14px; }
 .nav-group { margin-top: 8px; }
@@ -753,7 +739,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .nav-item.active .nav-icon { opacity: 1; }
 .nav-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.sidebar-foot { border-top: 1px solid var(--line); padding: 12px 16px; font-size: 11.5px; color: var(--faint); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sidebar-foot { border-top: 1px solid var(--line); padding: 12px 16px; font-size: 11.5px; color: var(--faint); display: grid; gap: 4px; }
+.sync-foot-time { font-variant-numeric: tabular-nums; }
 .save-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; margin-right: 5px; flex: 0 0 auto; }
 .save-dot.live { background: var(--accent-2); }
 .save-dot.warn { background: var(--warn); }
@@ -1070,9 +1057,8 @@ tr.locked td { color: var(--muted); }
 }
 .settings-theme { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 6px 16px 12px; border-top: 1px solid var(--line); }
 .settings-theme-label { color: var(--faint); font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.09em; }
-.settings-theme-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.settings-theme-tabs .tab { min-height: 40px; padding: 8px 12px; font-size: 12px; }
-@media (max-width: 720px) { .settings-theme-tabs .tab { min-height: 44px; padding: 9px 11px; } }
+.settings-theme-select { flex: 1 1 180px; max-width: 280px; min-height: 40px; }
+@media (max-width: 720px) { .settings-theme-select { min-height: 44px; max-width: none; } }
 .settings-pane { display: flex; flex-direction: column; gap: 18px; }
 .settings-pane[hidden] { display: none; }
 
@@ -1095,7 +1081,6 @@ tr.locked td { color: var(--muted); }
 /* ---------------------------------------------------------------- command palette / toast */
 .palette-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.55); backdrop-filter: blur(3px); z-index: 50; display: flex; justify-content: center; padding-top: 12vh; }
 .palette { width: min(620px, 92vw); align-self: flex-start; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
-.palette-input { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 16px 18px; font-size: 15px; color: var(--text); outline: none; }
 .palette-list { max-height: 360px; overflow-y: auto; padding: 6px; }
 .palette-item { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: transparent; color: var(--muted); padding: 9px 12px; border-radius: 8px; cursor: pointer; text-align: left; }
 .palette-item:hover, .palette-item.active { background: var(--accent-soft); color: var(--text); }
@@ -1454,8 +1439,6 @@ tr.locked td { color: var(--muted); }
   .sidebar-brand { padding: 12px 8px 10px; }
   .brand { padding: 0; justify-content: center; }
   .brand-text, .nav-group-title, .sidebar-foot span { display: none; }
-  .nav-search { justify-content: center; padding: 8px; }
-  .nav-search-label, .nav-search .kbd { display: none; }
   /* The rail has no room for section headers, so collapsing is a wide-screen
      tool: every row stays reachable while the pane is this narrow. */
   .nav-group.is-collapsed .nav-item { display: flex; }
@@ -1835,13 +1818,14 @@ body::before {
 .deck-line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0 4px;
   font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.08em;
   color: var(--faint);
   text-transform: uppercase;
+  white-space: nowrap;
 }
 .deck-pulse {
   width: 7px;
@@ -1851,7 +1835,7 @@ body::before {
   box-shadow: 0 0 10px var(--accent);
   animation: deck-blink 2.4s ease-in-out infinite;
 }
-.deck-ver { margin-left: auto; letter-spacing: 0.08em; }
+.deck-ver { margin-left: auto; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
 @keyframes deck-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 @media (max-width: 880px) { .deck-line { display: none; } }
 
@@ -2063,7 +2047,9 @@ body::before {
   .topbar-left .view-title { grid-area: 1 / 2; min-width: 0; }
   .topbar-left .view-sub { display: none; }
   .topbar-right { flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 0; }
-  .topbar-right .palette-trigger, .topbar-right .theme-toggle { display: none; }
+  /* The phone keeps the search icon: the sheet no longer carries a search row,
+     and the palette is the only way into a section the bar does not hold. */
+  .topbar-right .theme-toggle { display: none; }
   .topbar-status { order: 0; display: inline-flex; }
   .topbar-right .month-picker { order: 1; }
   .topbar-right .year-picker { order: 2; }
@@ -2253,7 +2239,6 @@ body::before {
   .more-item-icon svg { width: 1.12em; height: 1.12em; display: block; }
   .more-item.active .more-item-icon { color: var(--accent); }
   .more-item-label { min-width: 0; white-space: normal; }
-  .more-search { width: 100%; margin-top: 12px; justify-content: center; color: var(--muted); }
   .table-wrap { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
   /* A long name keeps its width instead of breaking mid-word; a table that no
      longer fits pans sideways. `anywhere` let a name column shrink to a few
@@ -2276,10 +2261,9 @@ body::before {
   .palette { display: flex; flex-direction: column; width: 100%; max-height: 100%; min-height: 0; }
   .feedback-dialog { max-height: calc(var(--phone-viewport-h, 100vh) - 40px); }
   .update-card { max-height: calc(var(--phone-viewport-h, 100vh) - 48px); }
-  .palette-input { flex: 0 0 auto; padding: 11px 14px; }
   .palette-list { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; }
   /* Phone rows are one line of text each, so they keep the phone text size but
-     lose the desktop padding: a search box on a phone should show most of the
+     lose the desktop padding: the menu on a phone should show most of the
      sections rather than four of them. */
   .palette-item { gap: 10px; padding: 8px 10px; min-height: 38px; font-size: var(--phone-small); }
   .palette-item .group { text-align: right; }
@@ -2624,8 +2608,6 @@ body::before {
   .app.rail .brand .rail-toggle { margin-left: 0; }
   .app.rail .brand-text,
   .app.rail .deck-line,
-  .app.rail .nav-search-label,
-  .app.rail .nav-search .kbd,
   .app.rail .nav-group-title,
   .app.rail .nav-item.active::after,
   .app.rail .sidebar-identity,
@@ -2639,7 +2621,6 @@ body::before {
   }
   .app.rail .sidebar-brand { padding: 12px 8px 10px; }
   .app.rail .brand-mark { width: 32px; height: 32px; }
-  .app.rail .nav-search { justify-content: center; }
   .app.rail .nav-group + .nav-group { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
   .app.rail .nav-group.is-collapsed .nav-item { display: flex; }
   .app.rail .nav-item { justify-content: center; padding: 10px 6px; }

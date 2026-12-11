@@ -26,9 +26,8 @@ test('the bar is built from the saved layout, not a fixed list', () => {
 test('the sheet lists every section the bar does not hold', () => {
   assert.match(app, /const phoneMoreSections = visibleNav/);
   assert.match(app, /\{phoneShell && moreOpen && \(\s*<PhoneMore/s);
-  // The bar's four tabs stay off the sheet, and search is one row inside it.
+  // The bar's four tabs stay off the sheet.
   assert.match(more, /className=\{`more-item \$\{current === item\.id \? 'active' : ''\}`\}/);
-  assert.match(more, /className="more-item more-search" onClick=\{onOpenSearch\}/);
   assert.match(more, /role="dialog"\s*\n\s*aria-modal="true"\s*\n\s*aria-label="More sections"/);
 });
 

@@ -13,11 +13,13 @@ const menu = read('app/src/views/menuLayout.tsx');
 const settings = read('app/src/views/tools/settings.tsx');
 
 test('Settings offers the menu order and the phone bar', () => {
-  assert.match(settings, /<MenuLayoutSection ds=\{ds\} update=\{update\} notify=\{notify\} \/>/);
+  assert.match(settings, /<MenuLayoutSection[\s\S]*?bridgeMode=\{bridgeMode\}[\s\S]*?setBridgeMode=\{setBridgeMode\}/, 'the Interface switch reaches the view');
+  assert.match(settings, /bridgeMode, setBridgeMode \}: ViewProps\)/, 'Settings takes the switch from the shell');
   assert.match(menu, /aria-label=\{`Move \$\{item\.label\} up`\}/);
   assert.match(menu, /aria-label=\{`Move \$\{item\.label\} down`\}/);
   assert.match(menu, /order: ids/, 'the new order is saved in the layout');
-  assert.match(menu, /phoneTabs: slots\.filter\(Boolean\)/, 'the phone bar is saved in the layout');
+  assert.match(menu, /const trimmed = slots\.slice\(0, lastFilled \+ 1\)/, 'the bar keeps its slots, empty ones included');
+  assert.match(menu, /phoneTabs: trimmed/, 'the phone bar is saved in the layout');
   assert.match(menu, /Phone tab bar/);
   assert.match(menu, /aria-label=\{`Phone tab \$\{slot \+ 1\}`\}/);
 });

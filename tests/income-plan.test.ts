@@ -95,3 +95,13 @@ test('a planned year balances with the scheduled income', () => {
   const planned = engine.monthlySummary(2035, 5);
   assert.equal(planned.incomePence, 30_160 + 130_822, 'PIP and UC for the month');
 });
+
+test('a negative PIP row is a correction, not negative income', () => {
+  const ds: any = {
+    incomeSchedules: {
+      pip: [{ month: 'Nov', year2026: { date: '2026-11-20', amountPence: -5_000 }, year2027: { date: '', amountPence: 0 }, year2028: { date: '', amountPence: 0 } }],
+      uc: [],
+    },
+  };
+  assert.deepEqual(incomeFor(ds, 2026, 11), { pip: 0, uc: 0 });
+});

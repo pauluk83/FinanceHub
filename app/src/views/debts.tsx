@@ -39,7 +39,9 @@ export function Debts({ ds, update, notify }: ViewProps) {
       interestRatePct: Number(form.interest) || 0,
       startDate: form.startDate,
       notes: form.notes.trim(),
-      active: true,
+      // An edit keeps the record's own switch: an agreement that came in from an
+      // import as inactive must not return to the totals because its name changed.
+      active: ds.debts?.find((entry) => entry.id === debt.id)?.active ?? true,
     };
     update((dataset) => {
       dataset.debts = dataset.debts ?? [];

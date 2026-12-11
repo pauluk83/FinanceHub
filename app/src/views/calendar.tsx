@@ -23,7 +23,12 @@ export function CalendarView({ ds, engine, year, month, setMonth, notify }: View
   }, [year, month]);
 
   const selectedDay = days.find((day) => day.date === selected);
-  const monthOut = days.reduce((sum, day) => sum + day.bills.reduce((total, bill) => total + bill.amountPence, 0), 0);
+  // The badge and each day chip must add the same things: bills, debt payments
+  // and savings contributions.
+  const monthOut = days.reduce((sum, day) => sum
+    + day.bills.reduce((total, bill) => total + bill.amountPence, 0)
+    + day.debts.reduce((total, debt) => total + debt.amountPence, 0)
+    + day.savings.reduce((total, entry) => total + entry.amountPence, 0), 0);
   const monthIn = days.reduce((sum, day) => sum + day.income.reduce((total, entry) => total + entry.amountPence, 0), 0);
   const lead = leadingBlanks(year, month);
   const cells: (typeof days[number] | null)[] = [...Array.from({ length: lead }, () => null), ...days];
@@ -95,8 +100,8 @@ export function CalendarView({ ds, engine, year, month, setMonth, notify }: View
           })}
         </div>
         <p className="muted small" style={{ padding: '0 16px 16px' }}>
-          The month's bill total is the same <strong>{gbp(monthOut - days.reduce((sum, day) => sum + day.debts.reduce((total, debt) => total + debt.amountPence, 0) + day.savings.reduce((total, entry) => total + entry.amountPence, 0), 0))}</strong> the
-          bills ledger schedules. The .ics file carries the next 12 months with stable UIDs.
+          Out totals <strong>{gbp(monthOut)}</strong> for this month: the bills ledger schedule, this month's debt
+          payments and the savings contributions. The .ics file carries the next 12 months with stable UIDs.
         </p>
       </Section>
 

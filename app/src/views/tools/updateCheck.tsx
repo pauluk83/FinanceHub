@@ -3,6 +3,7 @@ import { Section } from '../../components';
 import { APP_CHANGELOG } from '../../appChangelog.generated';
 import { APP_VERSION } from '../../version';
 import { GITHUB_RELEASES_URL } from '../../installer';
+import { isNativeShell } from '../../nativeShell';
 import {
   LATEST_RELEASE_API,
   buildLabel,
@@ -27,6 +28,10 @@ type Result =
  */
 export function UpdateCheckSection({ notify }: { notify: (message: string) => void }) {
   const [result, setResult] = useState<Result>({ phase: 'idle' });
+  // The iPhone build has no updater and its own page may not call GitHub, so it
+  // cannot compare itself; it says so instead of offering a Windows installer.
+  const nativeShell = isNativeShell();
+  const canCheck = Boolean(window.financeHubDesktop?.updater) || !nativeShell;
   const running = { version: APP_VERSION, buildId: APP_CHANGELOG.buildId };
   const changelogCurrent = changelogMatchesBuild(APP_CHANGELOG);
   const newestNote = APP_CHANGELOG.releases[0]?.version ?? 'none';
@@ -79,10 +84,12 @@ export function UpdateCheckSection({ notify }: { notify: (message: string) => vo
     >
       <div style={{ padding: 16, display: 'grid', gap: 10 }}>
         <div className="toolbar" style={{ borderBottom: 0, padding: 0 }}>
-          <button className="btn" onClick={() => void check()} disabled={result.phase === 'checking'}>
+          <button className="btn" onClick={() => void check()} disabled={result.phase === 'checking' || !canCheck}>
             {result.phase === 'checking' ? 'Checking…' : 'Check for updates'}
           </button>
-          <a className="btn ghost" href={GITHUB_RELEASES_URL} target="_blank" rel="noreferrer">Releases on GitHub</a>
+          <a className="btn ghost" href={GITHUB_RELEASES_URL} target="_blank" rel="noreferrer">
+            {nativeShell ? 'Release notes on GitHub' : 'Releases on GitHub'}
+          </a>
           <div className="toolbar-spacer" />
           <span className="muted small">Running {buildLabel(running)}</span>
         </div>
@@ -94,7 +101,9 @@ export function UpdateCheckSection({ notify }: { notify: (message: string) => vo
               this one is {buildLabel(running)}.{' '}
               {window.financeHubDesktop?.updater
                 ? 'The update panel offers it on the next check.'
-                : 'Download the installer from the releases page.'}
+                : nativeShell
+                  ? 'Install the newer build the same way you installed this one; the app cannot replace itself.'
+                  : 'Download the installer from the releases page.'}
             </div>
           ) : (
             <div className="notice info">
@@ -115,6 +124,13 @@ export function UpdateCheckSection({ notify }: { notify: (message: string) => vo
         {result.phase === 'error' && (
           <div className="notice danger">
             <strong>The check did not finish.</strong> {result.message} Nothing about this build or the budget changed.
+          </div>
+        )}
+
+        {!canCheck && (
+          <div className="notice info">
+            <strong>This app cannot check itself.</strong> Install a newer build the same way you installed this one,
+            or compare this version with the release notes. Nothing about the budget changes.
           </div>
         )}
 

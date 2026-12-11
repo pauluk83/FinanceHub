@@ -166,8 +166,21 @@ struct FinanceWebView: UIViewRepresentable {
             if let keyboardObserver { NotificationCenter.default.removeObserver(keyboardObserver) }
         }
 
+        /// A pull reloads the page, which throws away anything half-typed. Ask
+        /// the page first: a focused field means a form is being filled in, so
+        /// the pull is cancelled and the field keeps its text.
         @objc func pullToRefresh() {
-            webView?.reload()
+            guard let webView else { return }
+            webView.evaluateJavaScript(
+                "document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)"
+            ) { [weak webView] result, _ in
+                guard let webView else { return }
+                if (result as? Bool) == true {
+                    webView.scrollView.refreshControl?.endRefreshing()
+                } else {
+                    webView.reload()
+                }
+            }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

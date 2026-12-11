@@ -142,6 +142,7 @@ export function Reports({ ds, engine, year, month, update, notify }: ViewProps) 
                 <td className="num">{pct(line.share)}</td>
                 <td className="num">
                   <input
+                    key={`target-${line.label}-${savedTargets[line.label] ?? 0}`}
                     className="table-input"
                     inputMode="decimal"
                     aria-label={`Monthly target for ${line.label}`}

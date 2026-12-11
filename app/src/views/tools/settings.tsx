@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { ViewProps } from '../../types';
+import type { Theme, ViewProps } from '../../types';
 import { THEMES, themeLabel } from '../../themeOptions';
 import { Badge, Empty, Field, Section, Table } from '../../components';
 import { dateTimeUk, download, todayIso, toCsv } from '../../format';
@@ -33,7 +33,7 @@ const SETTINGS_PANES: { id: SettingsPane; label: string; summary: string }[] = [
   { id: 'app', label: 'App', summary: 'Sidebar layout, updates and legal information.' },
 ];
 
-export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, userId, userEmail, isLocal, signOut, localAccount, workspace, vault, appLock, setAppLock, windowsHello, vaultSession, setVault, setVaultSession, syncConflicts, resolveSyncConflict, exportSyncConflict, purgeSyncConflicts, year, setYear }: ViewProps) {
+export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, userId, userEmail, isLocal, signOut, localAccount, workspace, vault, appLock, setAppLock, windowsHello, vaultSession, setVault, setVaultSession, syncConflicts, resolveSyncConflict, exportSyncConflict, purgeSyncConflicts, year, setYear, bridgeMode, setBridgeMode }: ViewProps) {
   const restoreInput = useRef<HTMLInputElement>(null);
   const [settingsPane, setSettingsPane] = useState<SettingsPane>('account');
   const activeSettingsPane = SETTINGS_PANES.find((pane) => pane.id === settingsPane) ?? SETTINGS_PANES[0];
@@ -130,20 +130,17 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
         {/* The theme sits above the panes so a phone can change it without
             hunting through App, which is where it used to live alone. */}
         <div className="settings-theme" role="group" aria-label="Theme">
-          <span className="settings-theme-label">Theme</span>
-          <div className="settings-theme-tabs">
+          <label className="settings-theme-label" htmlFor="settings-theme-select">Theme</label>
+          <select
+            id="settings-theme-select"
+            className="select settings-theme-select"
+            value={theme}
+            onChange={(event) => setTheme(event.target.value as Theme)}
+          >
             {THEMES.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                className={`tab ${theme === entry.id ? 'active' : ''}`}
-                aria-pressed={theme === entry.id}
-                onClick={() => setTheme(entry.id)}
-              >
-                {themeLabel(entry.id)}
-              </button>
+              <option key={entry.id} value={entry.id}>{themeLabel(entry.id)}</option>
             ))}
-          </div>
+          </select>
         </div>
       </nav>
 
@@ -444,7 +441,13 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
         </div>
       </Section>
 
-      <MenuLayoutSection ds={ds} update={update} notify={notify} />
+      <MenuLayoutSection
+        ds={ds}
+        update={update}
+        notify={notify}
+        bridgeMode={bridgeMode}
+        setBridgeMode={setBridgeMode}
+      />
       </div>
     </>
   );

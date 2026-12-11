@@ -17,6 +17,7 @@ import type { EncryptedVault } from './vault';
 import { randomId } from '../../core/ids.ts';
 import { DEFAULT_THEME, isThemeChoice } from './themePreference.ts';
 import { THEME_PREFERENCE_PREFIX } from './themeKeys.ts';
+import { BRIDGE_PREFERENCE_KEY } from './bridge/bridgeMode.ts';
 
 export interface AppState {
   version: 1;
@@ -135,7 +136,8 @@ async function writeRaw(key: string, value: string): Promise<void> {
     // A hydrated IndexedDB cache is authoritative; localStorage is the fallback
     // for a browser that refuses IndexedDB.
     if (idbValues()) {
-      idbSet(key, value);
+      // Awaited: a save may only report success once the document is on disk.
+      await idbSet(key, value);
       return;
     }
     webStorage().setItem(key, value);
@@ -153,7 +155,7 @@ async function removeRaw(key: string): Promise<void> {
   }
   if (HOSTED_WEB) {
     if (idbValues()) {
-      idbRemove(key);
+      await idbRemove(key);
       try { webStorage().removeItem(key); } catch { /* already gone */ }
       return;
     }
@@ -167,23 +169,37 @@ async function removeRaw(key: string): Promise<void> {
 /**
  * Which keys a hosted sign-out may remove. The outbox holds the only copy of edits
  * that have not reached the server, so nothing is removed while it has an item.
+ *
+ * True when the queue of unsaved edits is not empty, readable or not.
  */
-export function hostedKeysToClear(keys: string[], outboxRaw: string | null): string[] {
-  let pending = false;
-  if (outboxRaw) {
-    try {
-      const parsed = JSON.parse(outboxRaw) as unknown;
-      pending = Array.isArray(parsed) ? parsed.length > 0 : true;
-    } catch {
-      pending = true; // an unreadable outbox is treated as unsynced work
-    }
+export function hostedClearBlocked(outboxRaw: string | null): boolean {
+  if (!outboxRaw) return false;
+  try {
+    const parsed = JSON.parse(outboxRaw) as unknown;
+    return Array.isArray(parsed) ? parsed.length > 0 : true;
+  } catch {
+    return true; // an unreadable outbox is treated as unsynced work
   }
-  if (pending) return [];
-  // The theme says how this device displays FinanceHub, not anything about the
-  // budget. Keep it so signing out can show the same Liquid Glass sign-in screen.
+}
+
+/**
+ * Device preferences and encrypted safety copies that a hosted sign-out keeps.
+ * None of them holds readable budget data, and losing the restore points would
+ * take away the daily copies a person relies on if the account is ever wrong.
+ */
+const KEPT_ON_SIGN_OUT = [
+  'financehub.applock.',
+  'financehub.restore-points.v1:',
+  'financehub.auto-backup-key.v1:',
+  'financehub.last-backup-export.v1:',
+];
+
+export function hostedKeysToClear(keys: string[], outboxRaw: string | null): string[] {
+  if (hostedClearBlocked(outboxRaw)) return [];
   return keys.filter((key) => key.startsWith('financehub.')
-    && !key.startsWith('financehub.applock.')
-    && !key.startsWith(THEME_PREFERENCE_PREFIX));
+    && !KEPT_ON_SIGN_OUT.some((prefix) => key.startsWith(prefix))
+    && !key.startsWith(THEME_PREFERENCE_PREFIX)
+    && key !== BRIDGE_PREFERENCE_KEY);
 }
 
 /**
@@ -193,12 +209,14 @@ export function hostedKeysToClear(keys: string[], outboxRaw: string | null): str
  */
 export function clearHostedCache(userId: string): number {
   if (!HOSTED_WEB || typeof window === 'undefined') return 0;
+  // The document goes away, so the next save must not be compared with it.
+  lastWrittenSavedAt = null;
   try {
     const cache = idbValues();
     if (cache) {
       const outboxRaw = cache.get(`financehub.sync.outbox.v1:${userId}`) ?? null;
       const doomed = hostedKeysToClear([...cache.keys()], outboxRaw);
-      for (const key of doomed) idbRemove(key);
+      for (const key of doomed) void idbRemove(key).catch(() => { /* sign-out still finishes */ });
       return doomed.length;
     }
     const store = webStorage();
@@ -580,11 +598,13 @@ export async function loadStateWithStatus(userId?: string): Promise<LoadedState>
       await writeRaw(OWNER_KEY, userId);
       const initial = seedState();
       await writeRaw(scopedKey(userId), JSON.stringify(initial));
+      lastWrittenSavedAt = null;
       return { state: initial, status: 'new' };
     }
 
     const initial = owner === userId ? seedState() : blankState();
     await writeRaw(scopedKey(userId), JSON.stringify(initial));
+    lastWrittenSavedAt = null;
     return { state: initial, status: 'new' };
   } catch {
     return {
@@ -621,6 +641,7 @@ export async function claimLocalBudget(userId: string): Promise<AppState | null>
     const local = decodeState(await readRaw(KEY));
     if (!local) return null;
     await writeRaw(scopedKey(userId), JSON.stringify(local));
+    lastWrittenSavedAt = null;
     await writeRaw(OWNER_KEY, userId);
     await removeRaw(KEY);
     try {
@@ -641,6 +662,7 @@ export async function claimLocalBudget(userId: string): Promise<AppState | null>
  */
 export async function removeLocalBudget(): Promise<boolean> {
   try {
+    lastWrittenSavedAt = null;
     await removeRaw(KEY);
     try {
       await removeRaw(lastGoodKey(LOCAL_USER_ID));
@@ -659,6 +681,7 @@ export async function startEmptyCloudBudget(userId: string): Promise<boolean> {
   try {
     const current = decodeState(await readRaw(scopedKey(userId)));
     await writeRaw(scopedKey(userId), JSON.stringify(blankState(current?.vault)));
+    lastWrittenSavedAt = null;
     await writeRaw(OWNER_KEY, userId);
     try {
       await removeRaw(lastGoodKey(userId));
@@ -674,10 +697,40 @@ export async function startEmptyCloudBudget(userId: string): Promise<boolean> {
 
 export type SaveResult = { ok: boolean; message?: string; savedAt?: string };
 
+/**
+ * The savedAt stamp this window last wrote. When the stored document carries a
+ * different stamp, another window or tab has saved since, and writing this
+ * window's copy would silently undo that edit.
+ */
+let lastWrittenSavedAt: string | null = null;
+
+export function staleDocumentWrite(storedSavedAt: string | null, lastWrite: string | null): boolean {
+  return Boolean(storedSavedAt && lastWrite && storedSavedAt !== lastWrite);
+}
+
+function savedAtOf(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { savedAt?: unknown };
+    return typeof parsed.savedAt === 'string' ? parsed.savedAt : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function saveState(state: AppState, userId?: string): Promise<SaveResult> {
   try {
     const key = storageKey(userId);
     const savedAt = new Date().toISOString();
+    // Two tabs on the same budget: the second tab must not write over a newer
+    // document. The first save in a window is always allowed, so a reload and a
+    // first edit behave as before.
+    if (staleDocumentWrite(savedAtOf(await readRaw(key)), lastWrittenSavedAt)) {
+      return {
+        ok: false,
+        message: 'This budget was saved in another window or tab. Reload FinanceHub here to see the newer copy before you edit again.',
+      };
+    }
     const serialized = JSON.stringify({ ...state, savedAt });
     await writeRaw(key, serialized);
     try {
@@ -686,11 +739,14 @@ export async function saveState(state: AppState, userId?: string): Promise<SaveR
     } catch {
       /* a failed fallback write must not turn a successful save into an error */
     }
+    lastWrittenSavedAt = savedAt;
     return { ok: true, savedAt };
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : 'Local storage is unavailable.',
+      message: error instanceof Error && error.message
+        ? `The budget could not be saved on this device. ${error.message}`
+        : 'Local storage is unavailable.',
     };
   }
 }
@@ -709,6 +765,8 @@ export async function clearState(userId?: string): Promise<AppState> {
       /* ignore unavailable storage */
     }
   }
+  // The next save writes a fresh document, so it is not compared with the old one.
+  lastWrittenSavedAt = null;
   const next = seedState();
   if (vault) next.vault = vault;
   return next;

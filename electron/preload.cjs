@@ -2,6 +2,17 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
+// The renderer may only reach the budget's own keys and the sign-in library's
+// session keys. Anything else is refused here as well as in the main process.
+const APP_STORAGE_KEY = /^(financehub\.|sb-)/;
+
+function storageKey(key) {
+  if (typeof key !== 'string' || !key || key.length > 200 || !APP_STORAGE_KEY.test(key)) {
+    throw new Error('This storage key is not available to the app.');
+  }
+  return key;
+}
+
 async function call(channel, key, value) {
   const reply = await ipcRenderer.invoke(channel, key, value);
   if (!reply || reply.ok !== true) {
@@ -12,9 +23,9 @@ async function call(channel, key, value) {
 
 contextBridge.exposeInMainWorld('financeHubDesktop', {
   secureStorage: {
-    getItem: (key) => call('secure-storage:get', key),
-    setItem: (key, value) => call('secure-storage:set', key, value),
-    removeItem: (key) => call('secure-storage:remove', key),
+    getItem: (key) => call('secure-storage:get', storageKey(key)),
+    setItem: (key, value) => call('secure-storage:set', storageKey(key), value),
+    removeItem: (key) => call('secure-storage:remove', storageKey(key)),
   },
   onBeforeClose: (callback) => {
     const listener = () => callback();

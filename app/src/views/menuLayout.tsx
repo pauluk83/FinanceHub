@@ -22,7 +22,7 @@ import {
 
 const MOVABLE_GROUPS = NAV_GROUPS;
 
-export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' | 'update' | 'notify'>) {
+export function MenuLayoutSection({ ds, update, notify, bridgeMode, setBridgeMode }: Pick<ViewProps, 'ds' | 'update' | 'notify' | 'bridgeMode' | 'setBridgeMode'>) {
   const layout = navLayout(ds);
   const hidden = layout.hidden ?? [];
   const items = defaultNavItems(ds);
@@ -40,9 +40,12 @@ export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' |
   const hiddenCount = movable.filter((item) => hidden.includes(item.id)).length;
   const movedCount = movable.filter((item) => effectiveGroup(item, layout) !== item.group).length;
   const phoneTabs = phoneTabSelection(ds);
-  const reordered = Boolean(layout.order?.length);
-  const customTabs = layout.phoneTabs !== undefined;
-  const changes = hiddenCount + movedCount + (reordered ? 1 : 0) + (customTabs ? 1 : 0);
+  // Compare with the default layout, not with "was anything ever saved", so a
+  // row moved back, or a bar cleared to its first four, reads as the default.
+  const defaultTabs = phoneTabSelection({ ...ds, settings: { ...ds.settings, navLayout: undefined } });
+  const orderChanged = ordered.map((item) => item.id).join('|') !== movable.map((item) => item.id).join('|');
+  const tabsChanged = phoneTabs.join('|') !== defaultTabs.slice(0, PHONE_TAB_LIMIT).join('|');
+  const changes = hiddenCount + movedCount + (orderChanged ? 1 : 0) + (tabsChanged ? 1 : 0);
   const tabChoices = ordered.filter((item) => !hidden.includes(item.id));
   const [loginHidden, setLoginHidden] = useState<LoginSection[]>(readHiddenLoginSections);
 
@@ -118,7 +121,11 @@ export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' |
         if (already >= 0 && already !== slot) slots[already] = slots[slot];
       }
       slots[slot] = id;
-      dataset.settings.navLayout = { ...dataset.settings.navLayout, phoneTabs: slots.filter(Boolean) };
+      // Keep the slots in place: the empty ones before the last filled slot are
+      // what hold each section on its chosen place in the bar.
+      const lastFilled = slots.reduce((last, entry, at) => (entry ? at : last), -1);
+      const trimmed = slots.slice(0, lastFilled + 1);
+      dataset.settings.navLayout = { ...dataset.settings.navLayout, phoneTabs: trimmed };
     });
   };
 
@@ -154,6 +161,28 @@ export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' |
         <div className="toolbar-spacer" />
         <button className="btn ghost sm" onClick={showAll} disabled={hiddenCount === 0 && loginHidden.length === 0}>Show all</button>
         <button className="btn ghost sm" onClick={reset} disabled={changes === 0 && loginHidden.length === 0}>Reset layout</button>
+      </div>
+
+      {/* The interface is a device preference, not budget data: it changes the
+          shell and the way pages are reached, never a figure. */}
+      <div className="toolbar" style={{ borderBottom: 0 }}>
+        <strong className="small">Interface</strong>
+        <span className="muted small">
+          The bridge is the futuristic test layout: a sector console, a station map and a telemetry panel
+          instead of the sidebar and the phone tab bar. A sideways swipe moves through the open sector.
+        </span>
+      </div>
+      <div className="inline-form" style={{ borderTop: 0 }}>
+        <Field label="Bridge interface" hint="Saved on this device. Switch back at any time.">
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 34 }}>
+            <input
+              type="checkbox"
+              checked={Boolean(bridgeMode)}
+              onChange={(event) => setBridgeMode?.(event.target.checked)}
+            />
+            <span>{bridgeMode ? 'On — bridge console' : 'Off — standard layout'}</span>
+          </label>
+        </Field>
       </div>
 
       {/* The sign-in page renders before any budget loads, so these are saved on

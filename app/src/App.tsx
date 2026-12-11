@@ -26,12 +26,12 @@ import {
 import { useCloudSync } from './useCloudSync';
 import { useAutomaticBackup } from './useAutomaticBackup';
 import type { LocalAccountControls, Theme, ViewProps } from './types';
-import { MONTHS, MONTH_LONG, gbp, todayIso } from './format';
+import { MONTHS, MONTH_LONG, dateTimeUk, gbp, todayIso } from './format';
 import { NAV_GROUP_TIPS, buildNav, defaultNavItems, phoneTabItems } from './nav';
 import { providerDisplayName } from './providerSetup';
 import { Badge } from './components';
 import { APP_VERSION } from './version';
-import { GITHUB_REPO_URL } from './installer';
+import { APP_CHANGELOG } from './appChangelog.generated';
 import { deliverPushAlerts } from './push';
 import { scheduleNativeBudgetNotifications } from './nativeNotifications';
 // Screens load on demand so the first paint carries only the shell, the engine
@@ -63,7 +63,6 @@ const Progress = lazy(() => import('./views/progress').then((m) => ({ default: m
 const RulesView = lazy(() => import('./views/rules').then((m) => ({ default: m.RulesView })));
 const Reports = lazy(() => import('./views/reports').then((m) => ({ default: m.Reports })));
 const Evidence = lazy(() => import('./views/evidence').then((m) => ({ default: m.Evidence })));
-import { globalSearch } from '../../core/search';
 import { AppChangelogPage, AppChangelogView } from './views/appChangelog';
 const Holidays = lazy(() => import('./views/holidays').then((m) => ({ default: m.Holidays })));
 const OnboardingView = lazy(() => import('./views/onboarding').then((m) => ({ default: m.OnboardingView })));
@@ -79,7 +78,7 @@ import { legalRouteFromHash, type LegalDocId } from './legal';
 import { AuthLoading, EmailVerificationPage, LocalImportPrompt, LoginPage, ModeChooser, RecoveryPage } from './views/login';
 import { BlockedStatePage } from './views/recovery';
 import { HOSTED_WEB } from './runtime';
-import { clearHostedCache } from './store';
+import { clearHostedCache, hostedClearBlocked, readPersistedValue } from './store';
 import { DEMO_USER_ID, demoState } from './demo';
 import { FirstRunTour } from './tour';
 import { t } from './i18n';
@@ -108,6 +107,8 @@ import { onPrintFailure } from './print';
 import { aiSettingsFromVault, withAiSettings } from './aiVault';
 import { loadAiSettings, saveAiSettings } from './aiKeyStore';
 import { PhoneMore } from './phoneMore';
+import { BridgeShell } from './bridge/BridgeShell';
+import { BRIDGE_PREFERENCE_KEY, readBridgeChoice, writeBridgeChoice } from './bridge/bridgeMode';
 
 const SUBTITLES: Record<string, string> = {
   setup: 'Onboarding and clean-start help — ongoing changes live in Settings',
@@ -526,6 +527,18 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   // The year being viewed is separate from the configured target year, so
   // history and imported later years can be inspected without rolling over.
   const [activeYear, setActiveYear] = useState(() => state.dataset.settings.targetYear);
+  // The keyboard and the bridge strip share one month rule: December steps into
+  // January of the next year, and January steps back into December.
+  const monthRef = useRef(month);
+  monthRef.current = month;
+  const yearRef = useRef(activeYear);
+  yearRef.current = activeYear;
+  const stepMonth = (delta: -1 | 1) => {
+    const next = monthRef.current + delta;
+    if (next < 1) { setMonth(12); setActiveYear(yearRef.current - 1); }
+    else if (next > 12) { setMonth(1); setActiveYear(yearRef.current + 1); }
+    else setMonth(next);
+  };
   const [toast, setToast] = useState<string | null>(null);
   // The first-run tour shows once per workspace; the done flag is device-local
   // like the theme, because it says nothing about the budget.
@@ -551,6 +564,9 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   const [rail, setRail] = useState(() => {
     try { return window.localStorage.getItem('financehub.rail.v1') === '1'; } catch { return false; }
   });
+  // The bridge is a second shell for the same budget. It is a device choice
+  // like the theme, so it never enters the dataset or the changelog.
+  const [bridge, setBridge] = useState(() => readBridgeChoice() === 'bridge');
   const toggleRail = () => {
     setRail((current) => {
       const next = !current;
@@ -595,11 +611,9 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [palette]);
-  const [query, setQuery] = useState('');
   const openPalette = () => {
     setMoreOpen(false);
     setPalette(true);
-    setQuery('');
   };
   const toggleNavGroup = (group: string) => {
     setCollapsedNav((current) => {
@@ -778,6 +792,16 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  // A second window that switches the interface re-renders this one too.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== BRIDGE_PREFERENCE_KEY && event.key !== null) return;
+      setBridge(readBridgeChoice() === 'bridge');
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   useEffect(() => {
     const refresh = () => setFeedbackItems(readFeedbackForOwner(user.id));
     refresh();
@@ -801,6 +825,8 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
       const nav = buildNav(state.dataset, {
         hideSetup: state.dataset.accounts.length > 0 || state.dataset.transactions.length > 0,
       });
+      // The dead page must not come back on Back.
+      setViewHistory([]);
       setView(nav[0]?.items[0]?.id ?? 'dashboard');
     }
   }, [state.dataset, view, blocked]);
@@ -886,16 +912,18 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
       }
       if (e.key === 'Escape') setPalette(false);
       if (isTyping(e.target)) return;
-      // A bare slash opens the same search as Ctrl+K, the way most modern
+      // A dialog owns the keyboard while it is open: the tour, feedback, the
+      // lock screen and the palette each close on Escape and use Tab themselves.
+      if (document.querySelector('[role="dialog"]')) return;
+      // A bare slash opens the same menu as Ctrl+K, the way most modern
       // desktop apps do; it is ignored while a field has focus.
       if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         setPalette(true);
-        setQuery('');
         return;
       }
-      if (e.key === '[') setMonth((m) => (m === 1 ? 12 : m - 1));
-      if (e.key === ']') setMonth((m) => (m === 12 ? 1 : m + 1));
+      if (e.key === '[') stepMonth(-1);
+      if (e.key === ']') stepMonth(1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -925,6 +953,11 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   const notify = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast((current) => (current === message ? null : current)), 2800);
+  };
+
+  const setBridgeMode = (on: boolean) => {
+    if (!writeBridgeChoice(on ? 'bridge' : 'standard')) notify('The interface choice could not be saved on this device');
+    setBridge(on);
   };
 
   // The iPhone shell writes exports and report PDFs itself, so a failure there
@@ -1129,6 +1162,8 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     purgeSyncConflicts: sync.purgeConflicts,
     syncHealth: sync.enabled ? { phase: sync.phase, pending: sync.pending, message: sync.message, lastSyncedAt: sync.lastSyncedAt } : undefined,
     onOpenDemo,
+    bridgeMode: bridge,
+    setBridgeMode,
   };
 
   const setupHidden = state.dataset.accounts.length > 0 || state.dataset.transactions.length > 0;
@@ -1150,11 +1185,28 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   const currentGroup = visibleNav.find((group) => group.items.some((item) => item.id === view))?.group
     ?? defaultNavItems(state.dataset).find((item) => item.id === view)?.group;
   const locked = engine.monthlySummary(activeYear, month).locked;
-  const filtered = allItems.filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase()));
-  const searchResults = useMemo(
-    () => globalSearch(state.dataset, engine, query, 24),
-    [state.dataset, engine, query],
-  );
+  // The same condition guards the standard top bar and the bridge panel.
+  const canLockNow = Boolean((deviceOnly && appLock) || helloEnabled);
+  // The bridge's telemetry panel reads the same engine as the dashboard, so the
+  // two can never disagree about the month.
+  const bridgeTelemetry = useMemo(() => {
+    // The standard interface never shows the panel, so it never pays for it.
+    if (!bridge) return null;
+    const summary = engine.monthlySummary(activeYear, month);
+    const board = engine.dashboard(activeYear, month);
+    return {
+      income: summary.incomePence,
+      expenses: summary.expensesPence,
+      net: summary.netPence,
+      ytdNet: engine.yearToDate(activeYear, month).netPence,
+      accounts: board.totalAccountBalancePence,
+      owed: board.totalOwedPence,
+      cardUse: board.cardUtilisation,
+      bills: board.bills.length,
+      billsDue: board.billsTotalPence,
+      locked: summary.locked,
+    };
+  }, [bridge, engine, activeYear, month]);
   const syncBadge = saveError
     ? { label: 'Not saved', tone: 'danger', title: `Changes are not being saved. ${saveError}` }
     : syncStatusLabel(sync);
@@ -1233,14 +1285,79 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     }
   };
 
+  const notices = (
+    <>
+      {demo && (
+        <div className="notice info demo-banner" role="status">
+          <span><strong>Demo workspace.</strong> Sample data only — nothing is saved to your account.</span>
+          <button className="btn ghost sm" onClick={() => navigate('setup')}>Open guided setup</button>
+        </div>
+      )}
+      {recoveryNotice && (
+        <div className="notice warn" role="status" style={{ margin: '12px 18px 0', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ flex: 1 }}>
+            <strong>Recovered the last known-good copy.</strong>{' '}
+            {recoveryNotice}
+          </span>
+          <button className="btn ghost sm" onClick={() => setRecoveryNotice(null)}>Dismiss</button>
+        </div>
+      )}
+      {saveError && (
+        <div className="notice danger" role="alert" style={{ margin: '12px 18px 0' }}>
+          <strong>Changes are not being saved.</strong>{' '}
+          {saveError} Keep this window open and resolve device storage before closing.
+        </div>
+      )}
+    </>
+  );
+
+  const viewPanel = (
+    <div className="view" key={view}>
+      <Suspense fallback={<div className="muted" style={{ padding: 18 }}>Loading {current.label}…</div>}>
+        {renderView()}
+      </Suspense>
+    </div>
+  );
+
   return (
-    <div className={rail ? 'app rail' : 'app'} data-view={view} data-group={currentGroup ?? 'deck'}>
+    <div className={bridge ? 'app bridge' : rail ? 'app rail' : 'app'} data-view={view} data-group={currentGroup ?? 'deck'}>
       {navTip && (
         <div className="nav-tooltip" role="tooltip" style={{ top: navTip.top, left: navTip.left }}>
           <strong>{navTip.label}</strong>
           <span>{navTip.text}</span>
         </div>
       )}
+      {bridge ? (
+        <BridgeShell
+          nav={visibleNav}
+          currentId={current.id}
+          currentLabel={current.label}
+          onNavigate={navigate}
+          onBack={goBack}
+          hasHistory={viewHistory.length > 0}
+          month={month}
+          year={activeYear}
+          years={yearOptions}
+          setYear={setActiveYear}
+          onStepMonth={stepMonth}
+          telemetry={bridgeTelemetry!}
+          status={syncBadge}
+          unread={notificationUnread}
+          onSearch={openPalette}
+          onAlerts={() => navigate('alerts')}
+          onSettings={() => navigate('settings')}
+          onFeedback={demo ? undefined : () => setFeedbackTab(feedbackUnread > 0 ? 'inbox' : 'send')}
+          feedbackUnread={feedbackUnread}
+          onExit={() => setBridgeMode(false)}
+          onLock={canLockNow ? lockNow : undefined}
+          skipLabel={t('a11y.skip')}
+          version={APP_VERSION}
+        >
+          {notices}
+          {viewPanel}
+        </BridgeShell>
+      ) : (
+        <>
       <aside className="sidebar">
         <div className="sidebar-brand">
           <div className="brand">
@@ -1260,23 +1377,11 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
               <span aria-hidden="true">{rail ? '»' : '«'}</span>
             </button>
           </div>
-          <div className="deck-line" aria-hidden="true">
-            <span className="deck-pulse" />
-            <span>FH CONSOLE // LIVE</span>
-            <span className="deck-ver">v{APP_VERSION}</span>
+          <div className="deck-line" title={`Build ${APP_CHANGELOG.buildId} · built ${APP_CHANGELOG.builtAt.slice(0, 10)}`}>
+            <span className="deck-pulse" aria-hidden="true" />
+            <span>build {APP_CHANGELOG.buildId}</span>
+            <span className="deck-ver">{APP_CHANGELOG.builtAt.slice(0, 10)}</span>
           </div>
-          <button
-            type="button"
-            className="nav-search"
-            onClick={openPalette}
-            aria-label="Search sections and this budget"
-            title="Search sections and this budget (Ctrl+K or /)"
-          >
-            <NavIcon name="search" />
-            <span className="nav-search-label">Search or jump to…</span>
-            <span className="kbd" aria-hidden>Ctrl</span>
-            <span className="kbd" aria-hidden>K</span>
-          </button>
         </div>
         <nav className="nav" aria-label="Sections">
           {visibleNav.map((group) => {
@@ -1346,11 +1451,11 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
               {!user.local && (
                 <button
                   className="btn ghost sm"
-                  onClick={manualSync}
+                  onClick={() => { if (sync.phase === 'error') sync.retry(); else void manualSync(); }}
                   disabled={!sync.enabled || sync.phase === 'syncing'}
-                  title={sync.enabled ? 'Sync this cloud budget now' : 'Cloud sync is not available'}
+                  title={sync.enabled ? (sync.phase === 'error' ? 'Try the cloud sync again' : 'Sync this cloud budget now') : 'Cloud sync is not available'}
                 >
-                  {sync.phase === 'syncing' ? 'Syncing…' : 'Sync'}
+                  {sync.phase === 'syncing' ? 'Syncing…' : sync.phase === 'error' ? 'Retry sync' : 'Sync'}
                 </button>
               )}
               <button className="btn ghost sm" onClick={onSignOut}>{demo ? 'Exit demo' : user.local ? 'Use an account' : 'Sign out'}</button>
@@ -1361,8 +1466,11 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
           <span className="sync-foot" title={syncBadge.title}>
             <span className={`save-dot ${syncBadge.tone}`} />{syncBadge.label}
           </span>
-          <span>v{APP_VERSION}</span>
-          <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" title="FinanceHub source on GitHub" style={{ color: 'inherit' }}>GitHub ↗</a>
+          <span className="sync-foot-time" title={sync.enabled ? 'Time of the last successful cloud sync' : 'Time this device last saved the budget'}>
+            {sync.enabled
+              ? `Last sync ${sync.lastSyncedAt ? dateTimeUk(sync.lastSyncedAt) : 'not yet'}`
+              : `Last saved ${lastSavedAt ? dateTimeUk(lastSavedAt) : 'not yet'}`}
+          </span>
         </div>
       </aside>
 
@@ -1418,8 +1526,8 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
             <button
               className="btn ghost icon-btn palette-trigger"
               onClick={openPalette}
-              title="Search sections and this budget (Ctrl+K or /)"
-              aria-label="Search sections and this budget"
+              title="Open the menu (Ctrl+K or /)"
+              aria-label="Open the menu"
             >
               <NavIcon name="search" />
             </button>
@@ -1432,7 +1540,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
               <span className="theme-dot" style={{ background: themeColor(nextTheme(state.theme)) }} aria-hidden="true" />
               {themeOptionText(themeLabel(nextTheme(state.theme)))}
             </button>
-            {((deviceOnly && appLock) || helloEnabled) && (
+            {canLockNow && (
               <button
                 className="btn ghost icon-btn"
                 onClick={lockNow}
@@ -1472,32 +1580,8 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
         </header>
 
         <main className="content" id="main" tabIndex={-1}>
-          {demo && (
-            <div className="notice info demo-banner" role="status">
-              <span><strong>Demo workspace.</strong> Sample data only — nothing is saved to your account.</span>
-              <button className="btn ghost sm" onClick={() => navigate('setup')}>Open guided setup</button>
-            </div>
-          )}
-          {recoveryNotice && (
-            <div className="notice warn" role="status" style={{ margin: '12px 18px 0', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ flex: 1 }}>
-                <strong>Recovered the last known-good copy.</strong>{' '}
-                {recoveryNotice}
-              </span>
-              <button className="btn ghost sm" onClick={() => setRecoveryNotice(null)}>Dismiss</button>
-            </div>
-          )}
-          {saveError && (
-            <div className="notice danger" role="alert" style={{ margin: '12px 18px 0' }}>
-              <strong>Changes are not being saved.</strong>{' '}
-              {saveError} Keep this window open and resolve device storage before closing.
-            </div>
-          )}
-          <div className="view" key={view}>
-            <Suspense fallback={<div className="muted" style={{ padding: 18 }}>Loading {current.label}…</div>}>
-              {renderView()}
-            </Suspense>
-          </div>
+          {notices}
+          {viewPanel}
         </main>
       </div>
 
@@ -1544,9 +1628,10 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
           sections={phoneMoreSections}
           current={view}
           onNavigate={(id) => { setMoreOpen(false); navigate(id); }}
-          onOpenSearch={() => { setMoreOpen(false); openPalette(); }}
           onClose={() => setMoreOpen(false)}
         />
+      )}
+        </>
       )}
 
       {palette && (
@@ -1560,51 +1645,21 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
             <div className="palette-head">
               <button className="btn ghost sm" type="button" onClick={() => setPalette(false)} aria-label="Back to the page">← Back</button>
               <span className="palette-head-label">Jump to</span>
-              <button className="btn ghost sm" type="button" onClick={() => { setPalette(false); setQuery(''); navigate('dashboard'); }}>⌂ Home</button>
+              <button className="btn ghost sm" type="button" onClick={() => { setPalette(false); navigate('dashboard'); }}>⌂ Home</button>
               <button className="btn ghost sm" type="button" onClick={() => setPalette(false)} aria-label="Close the menu">✕</button>
             </div>
-            <input
-              className="palette-input"
-              autoFocus
-              placeholder="Search sections and this budget…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter') return;
-                if (filtered[0]) navigate(filtered[0].id);
-                else if (searchResults[0]) navigate(searchResults[0].view);
-                else return;
-                setPalette(false);
-                setQuery('');
-              }}
-            />
             <div className="palette-list">
-              {filtered.map((item, index) => (
+              {allItems.map((item, index) => (
                 <button
                   key={item.id}
                   className={`palette-item ${index === 0 ? 'active' : ''}`}
-                  onClick={() => { navigate(item.id); setPalette(false); setQuery(''); }}
+                  autoFocus={index === 0}
+                  onClick={() => { navigate(item.id); setPalette(false); }}
                 >
                   <span>{item.label}</span>
                   <span className="group">{MONTH_LONG[month - 1]}</span>
                 </button>
               ))}
-              {searchResults.length > 0 && (
-                <div className="muted small" style={{ padding: '8px 12px 2px', borderTop: '1px solid var(--line)' }}>
-                  Budget matches
-                </div>
-              )}
-              {searchResults.map((result) => (
-                <button
-                  key={result.id}
-                  className="palette-item"
-                  onClick={() => { navigate(result.view); setPalette(false); setQuery(''); }}
-                >
-                  <span>{result.title}</span>
-                  <span className="group">{result.kind} · {result.detail}</span>
-                </button>
-              ))}
-              {filtered.length === 0 && searchResults.length === 0 && <div className="empty">No section or budget row matches “{query}”.</div>}
             </div>
           </div>
         </div>
@@ -1746,8 +1801,20 @@ export default function App() {
       /* endSession clears the local session even when the network sign-out fails */
     }
     // Hosted pages keep the budget in plaintext browser storage; drop the cached
-    // copy so signing out does not leave it readable. Unsynced edits stay put.
-    if (HOSTED_WEB && signedOutUserId) clearHostedCache(signedOutUserId);
+    // copy so signing out does not leave it readable. Unsynced edits stay put, so
+    // say that the copy stays when the queue still holds an edit.
+    if (HOSTED_WEB && signedOutUserId) {
+      let kept = true;
+      try {
+        kept = hostedClearBlocked(await readPersistedValue(`financehub.sync.outbox.v1:${signedOutUserId}`));
+      } catch {
+        kept = true;
+      }
+      clearHostedCache(signedOutUserId);
+      if (kept) {
+        window.alert('Signed out.\n\nThis device keeps a copy of the budget because some changes are not synced yet. Sign in again to sync them, or export a backup before you clear this device.');
+      }
+    }
     setSession(null);
     setRecovery(false);
     setStorageMode('cloud');

@@ -49,9 +49,15 @@ export function paymentPlan(input: {
   if (!Number.isInteger(billedMonths) || billedMonths < 1) return null;
   if (!Number.isFinite(balancePence)) return null;
 
-  const settleMonths = Math.max(1, Math.round(input.settleMonths ?? 12));
-  const bufferMonths = Math.max(0, input.bufferMonths ?? 1);
-  const cadenceMonths = Math.max(1, Math.min(12, Math.round(input.cadenceMonths ?? 1)));
+  // A blank or bogus field must not turn the whole plan into £NaN.
+  const wholeMonths = (value: number | undefined, fallback: number) => {
+    const months = Math.round(Number(value));
+    return Number.isFinite(months) ? months : fallback;
+  };
+  const settleMonths = Math.max(1, wholeMonths(input.settleMonths, 12));
+  const bufferInput = Number(input.bufferMonths);
+  const bufferMonths = Number.isFinite(bufferInput) ? Math.max(0, bufferInput) : 1;
+  const cadenceMonths = Math.max(1, Math.min(12, wholeMonths(input.cadenceMonths, 1)));
   const monthlyUsagePence = Math.round(usagePence / billedMonths);
   // One bill's worth of usage is the buffer for a bill paid every six months.
   const bufferPence = Math.round(monthlyUsagePence * bufferMonths * cadenceMonths);

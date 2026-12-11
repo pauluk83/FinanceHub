@@ -7,6 +7,8 @@
  *   npm run ios:install -- --no-launch --no-shot
  *   npm run ios:package -- --skip-bundle --skip-build
  *                                       package release/ios/FinanceHub-<version>.ipa only
+ *   npm run ios:install -- --future      install the bridge test interface, packaged as
+ *                                       release/ios/FinanceHub-Future-<version>.ipa
  *
  * USB is handled here: if WSL cannot see the phone, this runs
  * scripts/ios-usb-attach.ps1 elevated, which finds the Apple device's bus id,
@@ -39,13 +41,16 @@ const flags = new Set(process.argv.slice(2));
 const skipBundle = flags.has('--skip-bundle');
 const skipBuild = flags.has('--skip-build');
 const packageOnly = flags.has('--package-only');
+// --future builds the bridge test interface into the app and packages it under
+// a separate IPA name, so the release IPA is never replaced by a test build.
+const future = flags.has('--future');
 const launch = !flags.has('--no-launch');
 const shot = !flags.has('--no-shot');
 
 const root = process.cwd();
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const appPath = join(root, 'ios', 'FinanceHub', 'xtool', 'FinanceHub.app');
-const IPA_NAME = `FinanceHub-${pkg.version}.ipa`;
+const ipaNameFor = (bridge) => `FinanceHub${bridge ? '-Future' : ''}-${pkg.version}.ipa`;
 
 /** `D:\finance` → `/mnt/d/finance`, so WSL sees the same checkout. */
 function wslPath(winPath) {
@@ -306,6 +311,7 @@ function findBundledWebIndex(dir) {
  * fail here rather than be published as the current build.
  */
 function makeIpa() {
+  const IPA_NAME = ipaNameFor(future);
   const ipaPath = join(root, 'release', 'ios', IPA_NAME);
   const stampPath = `${ipaPath}.json`;
   // Never let a previous package for this version stand in for the current build.
@@ -451,8 +457,12 @@ async function installApp() {
 
 async function main() {
   if (!skipBundle) {
-    step('bundling the hosted web build into the app');
-    if (run('npm', ['run', 'bundle:ios']) !== 0) process.exit(1);
+    step(future ? 'building the bridge test bundle into the app' : 'bundling the hosted web build into the app');
+    const bundled = future
+      ? run('npx', ['vite', 'build', '--config', 'app/vite.config.ts', '--mode', 'future']) === 0
+        && run('node', ['scripts/ios-bundle.mjs', '--skip-build']) === 0
+      : run('npm', ['run', 'bundle:ios']) === 0;
+    if (!bundled) process.exit(1);
   }
 
   if (!skipBuild) {

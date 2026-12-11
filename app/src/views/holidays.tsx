@@ -132,10 +132,12 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
       return rows.join(' ').toLowerCase().includes(query);
     })
     : trips;
+  // The figures follow the search box: a list narrowed to two trips must not
+  // report the nights and cost of all of them.
   // Nights come from the dates, so a trip added with just a start and end date counts here.
-  const totalNights = trips.reduce((sum, trip) => sum + (trip.nights ?? 0), 0);
+  const totalNights = visibleTrips.reduce((sum, trip) => sum + (trip.nights ?? 0), 0);
   // Trip totals, not every row: a trip whose total already covers its cost lines is counted once.
-  const totalSpend = trips.reduce((sum, trip) => sum + (trip.totalPence ?? 0), 0);
+  const totalSpend = visibleTrips.reduce((sum, trip) => sum + (trip.totalPence ?? 0), 0);
 
   /**
    * Both forms are conditional and only one is mounted at a time, so one ref can
@@ -340,8 +342,8 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
       <div className="metric-list" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
         <div className="metric"><span>Trips</span><strong>{trips.length}</strong></div>
         <div className="metric"><span>Upcoming</span><strong>{upcoming.length}</strong></div>
-        <div className="metric"><span>Nights booked</span><strong>{totalNights}</strong></div>
-        <div className="metric"><span>Recorded total</span><strong>{gbp(totalSpend)}</strong></div>
+        <div className="metric"><span>{query ? 'Nights shown' : 'Nights booked'}</span><strong>{totalNights}</strong></div>
+        <div className="metric"><span>{query ? 'Recorded total (shown)' : 'Recorded total'}</span><strong>{gbp(totalSpend)}</strong></div>
       </div>
 
       {costFor && (

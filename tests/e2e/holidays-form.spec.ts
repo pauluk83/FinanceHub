@@ -35,10 +35,9 @@ async function openHolidayDemo(page: Page) {
   if (await skip.isVisible().catch(() => false)) await skip.click();
   await expect(page.getByText('Demo workspace.')).toBeVisible();
   await page.keyboard.press('Control+k');
-  const input = page.locator('.palette-input');
-  await expect(input).toBeVisible();
-  await input.fill('Holidays');
-  await page.locator('.palette-item').filter({ hasText: 'Holidays' }).first().click();
+  const item = page.locator('.palette-item').filter({ hasText: 'Holidays' }).first();
+  await expect(item).toBeVisible();
+  await item.click();
   await expect(page.locator('.view-title')).toHaveText('Holidays');
 }
 

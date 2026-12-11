@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.11] — 11 December 2026
+
+### Changed
+- Bridge test interface, review fixes and a simpler shell
+
 ## [2026.12.9] — 9 December 2026
 
 ### Changed

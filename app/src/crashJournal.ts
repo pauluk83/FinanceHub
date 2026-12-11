@@ -15,6 +15,9 @@ export const CRASH_LIMIT = 10;
 const CRASH_KEY = 'financehub.crash.v1';
 
 const PATH = /[A-Za-z]:\\[^\s"'<>]+/g;
+// macOS and Linux paths: /Users/…, /home/…, /var/… and the like. The leading
+// character is kept so a sentence still reads correctly around the marker.
+const POSIX_PATH = /(^|[\s"'(=])(\/(?:Users|home|var|private|tmp|Applications|Library|opt|usr|etc|Volumes)\/[^\s"'<>)]*)/g;
 const URL_TEXT = /https?:\/\/\S+/g;
 const EMAIL = /\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g;
 const LONG_TOKEN = /\b[0-9a-fA-F]{32,}\b/g;
@@ -28,6 +31,7 @@ export function redactCrashText(value: unknown): string {
       : String(value ?? '');
   return text
     .replace(PATH, '[path]')
+    .replace(POSIX_PATH, (_match: string, lead: string) => `${lead}[path]`)
     .replace(URL_TEXT, '[url]')
     .replace(EMAIL, '[email]')
     .replace(LONG_TOKEN, '[token]')

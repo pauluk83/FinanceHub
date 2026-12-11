@@ -1,0 +1,1045 @@
+/* ------------------------------------------------------------- bridge UI
+   A second interface for the same budget: a starship console rather than a web
+   page. It sets its own palette on the app element, so every existing view
+   adopts it, then reshapes the chrome, the panes and the controls.
+
+   Three rules keep it readable: the corner cuts are small, the neon is used for
+   structure and figures (never body text), and animation stops when the system
+   asks for less of it. */
+
+.app.bridge {
+  --bg: #02060b;
+  --bg-2: #040b12;
+  --panel: rgba(7, 21, 31, 0.88);
+  --panel-2: rgba(9, 27, 39, 0.94);
+  --panel-3: #0c2836;
+  --line: #113947;
+  --line-strong: #1c6274;
+  --text: #d9fbff;
+  --muted: #8ec6d2;
+  --faint: #6a9dab;
+  --accent: #5cf6ff;
+  --accent-soft: rgba(92, 246, 255, 0.14);
+  --accent-2: #ffb454;
+  --accent-2-soft: rgba(255, 180, 84, 0.16);
+  --danger: #ff5877;
+  --danger-soft: rgba(255, 88, 119, 0.16);
+  --warn: #ffd166;
+  --warn-soft: rgba(255, 209, 102, 0.16);
+  --violet: #b18cff;
+  --violet-soft: rgba(177, 140, 255, 0.16);
+  --shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  --radius: 16px;
+  --radius-sm: 12px;
+  --b-cyan: #5cf6ff;
+  --b-amber: #ffb454;
+  --b-magenta: #ff5fbf;
+  --b-violet: #b18cff;
+  --b-green: #7dffb2;
+  --b-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--text);
+  background:
+    radial-gradient(900px 520px at 50% -12%, rgba(92, 246, 255, 0.10), transparent 62%),
+    radial-gradient(760px 520px at 104% 106%, rgba(177, 140, 255, 0.10), transparent 62%),
+    #02060b;
+}
+
+/* A faint instrument grid and a slow scan are the only texture. */
+.app.bridge::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(92, 246, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(92, 246, 255, 0.055) 1px, transparent 1px);
+  background-size: 38px 38px;
+  mask-image: radial-gradient(120% 90% at 50% 0%, rgba(0, 0, 0, 0.85), transparent 78%);
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, rgba(0, 0, 0, 0.85), transparent 78%);
+}
+
+.app.bridge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(160, 240, 255, 0.045) 0 1px, transparent 1px 3px);
+  opacity: 0.5;
+  mix-blend-mode: screen;
+}
+
+/* Only the chrome sits above the instrument grid: the station map, the
+   telemetry panel, the boot screen and the command palette are overlays and
+   keep their own fixed positions. */
+.app.bridge > .bridge-top,
+.app.bridge > .bridge-strip,
+.app.bridge > .bridge-period,
+.app.bridge > .content.bridge-stage,
+.app.bridge > .bridge-console { position: relative; z-index: 2; }
+
+/* ------------------------------------------------------------- status rail */
+.bridge-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px calc(10px + env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line-strong);
+  background: linear-gradient(90deg, rgba(12, 40, 54, 0.92), rgba(4, 12, 20, 0.86) 55%, rgba(6, 16, 24, 0.92));
+  box-shadow: 0 0 26px rgba(92, 246, 255, 0.08);
+}
+
+.app.bridge .bridge-mark {
+  position: relative;
+  width: 52px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--b-cyan);
+  border-left-width: 3px;
+  border-radius: 0 14px 14px 0;
+  background: linear-gradient(90deg, rgba(92, 246, 255, 0.22), rgba(92, 246, 255, 0.04));
+  color: var(--b-cyan);
+  font: 600 12px/1 var(--b-mono);
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.app.bridge .bridge-mark-core { position: relative; z-index: 2; }
+
+.app.bridge .bridge-mark-ring {
+  position: absolute;
+  right: 5px;
+  top: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--b-green);
+  animation: bridge-pulse 2.6s ease-in-out infinite;
+}
+
+.bridge-id { min-width: 0; display: grid; gap: 1px; }
+
+.bridge-kicker,
+.app.bridge .bridge-kicker {
+  display: block;
+  font: 600 9px/1.2 var(--b-mono);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--b-amber);
+}
+
+.bridge-id strong {
+  min-width: 0;
+  font-size: clamp(16px, 4.6vw, 21px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bridge-clock {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-family: var(--b-mono);
+  line-height: 1.1;
+}
+
+.bridge-stardate { font-size: 9.5px; letter-spacing: 0.14em; color: var(--b-cyan); }
+.bridge-time { font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- strip */
+.bridge-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+  background: rgba(3, 10, 16, 0.72);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bridge-strip::-webkit-scrollbar { display: none; }
+
+.bridge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  background: rgba(8, 26, 36, 0.8);
+  color: var(--muted);
+  font: 600 9px/1.4 var(--b-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.bridge-chip.accent { border-color: rgba(92, 246, 255, 0.5); color: var(--b-cyan); }
+.bridge-chip.live { color: var(--b-green); border-color: rgba(125, 255, 178, 0.35); }
+.bridge-chip.warn { color: var(--warn); border-color: rgba(255, 209, 102, 0.4); }
+.bridge-chip.status.danger { color: var(--danger); border-color: rgba(255, 88, 119, 0.45); }
+.bridge-chip.status.live { color: var(--b-green); }
+
+.bridge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  animation: bridge-pulse 2s ease-in-out infinite;
+}
+
+.bridge-strip-end { margin-left: auto; display: flex; gap: 4px; }
+
+.app.bridge .bridge-icon-btn {
+  width: 30px;
+  min-width: 30px;
+  min-height: 24px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(12, 40, 54, 0.6);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.app.bridge .bridge-icon-btn svg { width: 15px; height: 15px; }
+.app.bridge .bridge-icon-btn:hover { border-color: var(--b-cyan); color: var(--b-cyan); }
+
+.bridge-bars { display: grid; gap: 2px; width: 13px; }
+.bridge-bars i { display: block; height: 2px; background: currentColor; }
+.bridge-bars i:nth-child(2) { width: 70%; }
+.bridge-bars i:nth-child(3) { width: 45%; }
+
+/* --------------------------------------------------------------- period */
+.bridge-period {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(255, 180, 84, 0.08), transparent 60%);
+}
+
+.app.bridge .bridge-step {
+  width: 34px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--b-cyan);
+  font-size: 11px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.app.bridge .bridge-step:disabled { opacity: 0.25; cursor: default; }
+.app.bridge .bridge-step:not(:disabled):active { background: var(--accent-soft); }
+
+.bridge-period-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 2px 6px;
+  background: rgba(6, 20, 29, 0.8);
+}
+
+.app.bridge .bridge-month-step {
+  width: 26px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bridge-period-label {
+  font: 600 11px/1.3 var(--b-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.bridge-period-label em { font-style: normal; color: var(--b-amber); }
+
+.app.bridge select.bridge-year {
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--faint);
+  font: 600 10px/1.3 var(--b-mono);
+}
+
+/* ---------------------------------------------------------------- stage */
+.app.bridge .content.bridge-stage {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px calc(10px + env(safe-area-inset-right)) 22px calc(10px + env(safe-area-inset-left));
+  background: linear-gradient(180deg, rgba(2, 8, 13, 0.2), rgba(2, 8, 13, 0.6));
+}
+
+.app.bridge .view { gap: 12px; max-width: 1500px; }
+
+/* --------------------------------------------------------------- console */
+.bridge-console {
+  display: grid;
+  /* Any number of sectors gets the width; a sector a budget does not use is
+     never left as an empty key. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 5px calc(6px + env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));
+  border-top: 1px solid var(--line-strong);
+  border-radius: 18px 18px 0 0;
+  background: linear-gradient(180deg, rgba(6, 18, 26, 0.96), rgba(2, 7, 11, 0.99));
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.app.bridge .bridge-key {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 1px;
+  min-height: 50px;
+  padding: 6px 7px;
+  border: 1px solid var(--line);
+  background: rgba(9, 27, 39, 0.8);
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 14px;
+}
+
+.app.bridge .bridge-key .key-code {
+  font: 600 8px/1 var(--b-mono);
+  letter-spacing: 0.14em;
+  color: var(--faint);
+}
+
+.app.bridge .bridge-key .key-name {
+  font: 600 9px/1.2 var(--b-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.app.bridge .bridge-key.active {
+  border-color: var(--b-cyan);
+  background: linear-gradient(180deg, rgba(92, 246, 255, 0.2), rgba(8, 26, 36, 0.9));
+  color: var(--b-cyan);
+  box-shadow: 0 0 18px rgba(92, 246, 255, 0.22), inset 0 0 14px rgba(92, 246, 255, 0.12);
+}
+
+.app.bridge .bridge-key.active .key-code { color: var(--b-cyan); }
+
+.app.bridge .bridge-key.core {
+  justify-items: center;
+  border-color: rgba(255, 95, 191, 0.55);
+  background: linear-gradient(180deg, rgba(255, 95, 191, 0.14), rgba(10, 16, 26, 0.95));
+  color: var(--b-magenta);
+}
+
+.key-core {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  box-shadow: 0 0 10px currentColor, inset 0 0 6px currentColor;
+}
+
+/* ------------------------------------------------------------- telemetry */
+.bridge-panel-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(1, 4, 7, 0.55);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+.bridge-panel {
+  width: min(340px, 88vw);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  border-left: 1px solid var(--b-cyan);
+  border-radius: 20px 0 0 20px;
+  background: linear-gradient(180deg, #061520, #02090e);
+  box-shadow: -18px 0 40px rgba(0, 0, 0, 0.55);
+  overflow-y: auto;
+  animation: bridge-slide 200ms ease;
+}
+
+.bp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.bp-head strong {
+  display: block;
+  margin-top: 2px;
+  font: 600 15px/1.2 var(--b-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app.bridge .bridge-close {
+  width: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.bp-big {
+  display: grid;
+  gap: 3px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--b-cyan);
+  border-radius: 14px;
+  background: rgba(9, 27, 39, 0.7);
+}
+
+.bp-big span { font: 600 9px/1.4 var(--b-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.bp-big strong { font: 600 26px/1.1 var(--b-mono); letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+.bp-big small { font: 600 9px/1.4 var(--b-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+
+.bp-big .pos, .bp-stat .pos { color: var(--b-green); }
+.bp-big .neg, .bp-stat .neg { color: var(--danger); }
+
+.bp-bar {
+  height: 5px;
+  margin: 4px 0 1px;
+  border-radius: 999px;
+  background: rgba(92, 246, 255, 0.1);
+  overflow: hidden;
+}
+
+.bp-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--b-cyan), var(--b-amber));
+  box-shadow: 0 0 12px rgba(92, 246, 255, 0.6);
+}
+
+.bp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+
+.bp-stat {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgba(6, 18, 26, 0.8);
+}
+
+.bp-stat span { font: 600 8.5px/1.4 var(--b-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.bp-stat strong { font: 600 13px/1.2 var(--b-mono); font-variant-numeric: tabular-nums; }
+
+.bp-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.bp-line strong { font-family: var(--b-mono); color: var(--text); font-size: 11px; }
+
+.bp-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+
+.app.bridge .bp-tool {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  background: transparent;
+  color: var(--text);
+  font: 600 10px/1.2 var(--b-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.app.bridge .bp-tool svg { width: 15px; height: 15px; color: var(--b-cyan); }
+.app.bridge .bp-tool:hover { border-color: var(--b-cyan); }
+.app.bridge .bp-tool em {
+  margin-left: auto;
+  padding: 0 4px;
+  background: var(--b-magenta);
+  color: #12010a;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.bp-foot {
+  margin-top: auto;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font: 600 8.5px/1.4 var(--b-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.app.bridge .bridge-exit {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 180, 84, 0.5);
+  border-radius: 13px;
+  background: rgba(255, 180, 84, 0.08);
+  color: var(--b-amber);
+  font: 600 10px/1.3 var(--b-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-align: left;
+}
+
+/* ------------------------------------------------------------ station map */
+.bridge-deck-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: rgba(1, 4, 7, 0.72);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.bridge-deck {
+  width: 100%;
+  max-width: 760px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(12px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+  background:
+    radial-gradient(700px 380px at 0% 0%, rgba(92, 246, 255, 0.10), transparent 60%),
+    linear-gradient(180deg, #061520, #02080d);
+  border-left: 1px solid var(--line-strong);
+  border-right: 1px solid var(--line-strong);
+  border-radius: 22px 22px 0 0;
+  animation: bridge-lift 220ms ease;
+  overflow: hidden;
+}
+
+.bridge-deck-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.bridge-deck-head strong {
+  display: block;
+  margin-top: 2px;
+  font: 600 clamp(14px, 4vw, 18px)/1.2 var(--b-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bridge-deck-sectors {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.bridge-deck-sectors::-webkit-scrollbar { display: none; }
+
+.app.bridge .bridge-deck-sectors button {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 1px;
+  min-height: 40px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgba(8, 24, 34, 0.8);
+  color: var(--muted);
+  font: 600 10px/1.2 var(--b-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.app.bridge .bridge-deck-sectors button.active {
+  border-color: var(--b-cyan);
+  color: var(--b-cyan);
+  background: rgba(92, 246, 255, 0.12);
+}
+
+.deck-sector-code { font-size: 8px; color: var(--faint); letter-spacing: 0.14em; }
+
+.bridge-deck-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  align-content: start;
+  padding-right: 2px;
+}
+
+.app.bridge .bridge-deck-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 62px;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(10, 30, 42, 0.85), rgba(4, 13, 19, 0.9));
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  border-radius: 16px;
+}
+
+.app.bridge .bridge-deck-item:hover,
+.app.bridge .bridge-deck-item:focus-visible {
+  border-color: var(--b-cyan);
+  background: linear-gradient(180deg, rgba(92, 246, 255, 0.16), rgba(4, 13, 19, 0.92));
+}
+
+.app.bridge .bridge-deck-item.active {
+  border-color: var(--b-amber);
+  box-shadow: inset 0 0 16px rgba(255, 180, 84, 0.16);
+}
+
+.deck-code { grid-column: 1 / -1; font: 600 8px/1 var(--b-mono); letter-spacing: 0.16em; color: var(--b-cyan); }
+.deck-icon { display: inline-grid; place-items: center; color: var(--muted); }
+.deck-icon svg { width: 17px; height: 17px; }
+.deck-label { font-size: 12.5px; line-height: 1.25; overflow-wrap: break-word; }
+.deck-here {
+  grid-column: 1 / -1;
+  margin-top: 2px;
+  font: 600 8px/1.2 var(--b-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--b-amber);
+}
+
+.bridge-empty { padding: 20px; color: var(--faint); font-size: 12px; }
+
+.bridge-deck-foot {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.bridge-deck-foot .bridge-tool {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-height: 46px;
+  padding: 5px 4px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 8.5px/1.2 var(--b-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.bridge-deck-foot .bridge-tool svg { width: 16px; height: 16px; }
+.bridge-deck-foot .bridge-tool em {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 0 3px;
+  background: var(--b-magenta);
+  color: #12010a;
+  font-style: normal;
+  font-size: 8px;
+}
+
+.bridge-deck-exit { flex: 0 0 auto; }
+
+/* ------------------------------------------------------------------ boot */
+.bridge-boot {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(600px 400px at 50% 45%, rgba(8, 30, 40, 0.96), #010407 70%);
+  animation: bridge-fade 300ms ease;
+  cursor: pointer;
+}
+
+.bridge-boot strong {
+  font: 600 clamp(20px, 6vw, 28px)/1.1 var(--b-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--b-cyan);
+  text-shadow: 0 0 22px rgba(92, 246, 255, 0.45);
+}
+
+.bridge-boot small {
+  font: 600 9px/1.5 var(--b-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.bridge-boot-bars { display: flex; gap: 3px; }
+
+.bridge-boot-bars i {
+  display: block;
+  width: 14px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--b-cyan);
+  opacity: 0.18;
+  animation: bridge-load 900ms ease-in-out infinite;
+}
+
+@keyframes bridge-load {
+  0%, 100% { opacity: 0.16; }
+  40% { opacity: 1; box-shadow: 0 0 10px var(--b-cyan); }
+}
+
+@keyframes bridge-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+@keyframes bridge-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bridge-slide { from { transform: translateX(16px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@keyframes bridge-lift { from { transform: translateY(14px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+
+/* --------------------------------------------------- shared view material */
+.app.bridge .panel,
+.app.bridge .card,
+.app.bridge .hero,
+.app.bridge .metric,
+.app.bridge .notice,
+.app.bridge .settings-switcher,
+.app.bridge .provider-card,
+.app.bridge .provider-brand,
+.app.bridge .portal-note,
+.app.bridge .portal-owner-card,
+.app.bridge .portal-inbox-item,
+.app.bridge .people-owed-item,
+.app.bridge .feedback-item,
+.app.bridge .feedback-dialog,
+.app.bridge .palette,
+.app.bridge .tour-card,
+.app.bridge .update-card,
+.app.bridge .guide-intro,
+.app.bridge .guide-toc,
+.app.bridge .guide-entry,
+.app.bridge .more-sheet,
+.app.bridge .lock-card,
+.app.bridge .workspace-choice-card,
+.app.bridge .month-btn,
+.app.bridge .toast {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background-color: rgba(7, 21, 31, 0.86);
+  background-image: linear-gradient(180deg, rgba(92, 246, 255, 0.05), rgba(0, 0, 0, 0) 42%);
+  box-shadow: inset 0 1px 0 rgba(92, 246, 255, 0.14);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.app.bridge .hero {
+  border-left: 3px solid var(--b-cyan);
+  background-image:
+    radial-gradient(700px 300px at 8% -40%, rgba(92, 246, 255, 0.16), transparent 62%),
+    linear-gradient(180deg, rgba(92, 246, 255, 0.05), transparent 40%);
+}
+
+.app.bridge .panel { border-left: 2px solid rgba(92, 246, 255, 0.4); }
+
+/* The phone ledger turns each row into a card; inside the bridge those cards
+   are panes like every other one. */
+.app.bridge .row-card,
+.app.bridge .tx-card,
+.app.bridge .list-row {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(7, 21, 31, 0.86);
+}
+
+/* Colour themes say nothing about the bridge, so the theme row would be a dead
+   control here; it returns with the standard interface. */
+.app.bridge .settings-theme { display: none; }
+
+.app.bridge input[type='checkbox'],
+.app.bridge input[type='radio'] { accent-color: #5cf6ff; }
+.app.bridge .card { border-top: 2px solid rgba(255, 180, 84, 0.5); }
+.app.bridge .metric { border-top: 1px solid rgba(177, 140, 255, 0.5); }
+
+.app.bridge .panel-head,
+.app.bridge .toolbar,
+.app.bridge .tabs,
+.app.bridge .inline-form,
+.app.bridge .row-actions td {
+  border-color: var(--line);
+  background: rgba(5, 17, 25, 0.7);
+}
+
+.app.bridge .panel-head h2,
+.app.bridge .card-title,
+.app.bridge .guide p.heading,
+.app.bridge .eyebrow,
+.app.bridge .settings-switcher-head strong,
+.app.bridge .field > span,
+.app.bridge .donut-foot-head,
+.app.bridge .more-group-title {
+  font-family: var(--b-mono);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.app.bridge .panel-head h2 { font-size: 11.5px; color: var(--b-cyan); }
+.app.bridge .card-title { font-size: 10px; color: var(--b-amber); letter-spacing: 0.12em; }
+.app.bridge .eyebrow { color: var(--b-amber); font-size: 9.5px; }
+
+.app.bridge .hero h2,
+.app.bridge .kpi-value,
+.app.bridge .amount,
+.app.bridge .hero-figure strong,
+.app.bridge .donut-center strong,
+.app.bridge .saved-meta strong,
+.app.bridge .metric strong {
+  font-family: var(--b-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.app.bridge .hero h2 { font-size: clamp(22px, 6vw, 30px); letter-spacing: -0.2px; }
+.app.bridge .kpi-value { font-size: 21px; letter-spacing: -0.3px; text-shadow: 0 0 16px rgba(92, 246, 255, 0.2); }
+.app.bridge .kpi-value.pos { color: var(--b-green); }
+.app.bridge .kpi-value.neg { color: var(--danger); }
+
+/* Controls: square, thin, and lit at the edge that matters. */
+.app.bridge .btn,
+.app.bridge .month-select,
+.app.bridge .select,
+.app.bridge .input,
+.app.bridge .field input,
+.app.bridge .field select,
+.app.bridge .table-input,
+.app.bridge .tab,
+.app.bridge .month-btn {
+  border-radius: 12px;
+  border-color: var(--line-strong);
+  background: rgba(6, 20, 29, 0.9);
+  color: var(--text);
+  font-family: var(--b-mono);
+  letter-spacing: 0.03em;
+}
+
+.app.bridge .btn { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+.app.bridge .btn:hover { border-color: var(--b-cyan); color: var(--b-cyan); background: rgba(92, 246, 255, 0.1); }
+.app.bridge .btn.primary {
+  background: var(--b-cyan);
+  border-color: var(--b-cyan);
+  color: #021014;
+  font-weight: 700;
+  box-shadow: 0 0 18px rgba(92, 246, 255, 0.3);
+}
+.app.bridge .btn.ghost { background: transparent; }
+.app.bridge .btn.danger { color: var(--danger); border-color: rgba(255, 88, 119, 0.5); }
+
+.app.bridge input:focus,
+.app.bridge select:focus,
+.app.bridge textarea:focus,
+.app.bridge .input:focus,
+.app.bridge .btn:focus-visible {
+  outline: 1px solid var(--b-cyan);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px rgba(92, 246, 255, 0.16);
+}
+
+.app.bridge .tab.active,
+.app.bridge .month-btn.active {
+  border-color: var(--b-cyan);
+  background: rgba(92, 246, 255, 0.14);
+  color: var(--b-cyan);
+}
+
+.app.bridge .month-btn { padding: 6px 4px; border-radius: 10px; }
+.app.bridge .month-btn.current { box-shadow: inset 0 0 0 1px var(--b-amber); }
+
+/* Tables read as readouts: mono figures, hairline rules, a lit header. */
+/* The wrap is the table's own scroller (theme.css sets overflow: auto), so it
+   keeps that: rounding it must not clip a table that does not fit. */
+.app.bridge .table-wrap { border: 1px solid var(--line); border-radius: 14px; }
+.app.bridge table { font-size: 12.4px; }
+.app.bridge thead th {
+  background: #061621;
+  color: var(--b-cyan);
+  font-family: var(--b-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.app.bridge tbody tr { border-bottom: 1px solid rgba(17, 57, 71, 0.7); }
+.app.bridge tbody tr:hover { background: rgba(92, 246, 255, 0.06); }
+.app.bridge td.num, .app.bridge th.num, .app.bridge .amount { font-family: var(--b-mono); }
+.app.bridge .amount.neg { color: var(--danger); }
+.app.bridge .amount.pos { color: var(--b-green); }
+
+/* Bars, rings and badges take the console palette. */
+.app.bridge .bar { border-radius: 999px; background: rgba(92, 246, 255, 0.12); }
+.app.bridge .bar-fill { border-radius: 999px; background: linear-gradient(90deg, var(--b-cyan), var(--b-amber)); box-shadow: 0 0 12px rgba(92, 246, 255, 0.45); }
+.app.bridge .badge {
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(8, 26, 36, 0.9);
+  font-family: var(--b-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.app.bridge .badge.green { color: var(--b-green); border-color: rgba(125, 255, 178, 0.4); }
+.app.bridge .badge.amber { color: var(--warn); border-color: rgba(255, 209, 102, 0.45); }
+.app.bridge .badge.red, .app.bridge .badge.danger { color: var(--danger); }
+.app.bridge .donut-track { stroke: rgba(92, 246, 255, 0.12); }
+.app.bridge .donut-seg.accent { stroke: var(--b-cyan); }
+.app.bridge .donut-seg.warn { stroke: var(--b-amber); }
+
+.app.bridge .notice { border-left: 3px solid var(--line-strong); }
+.app.bridge .notice.warn { border-left-color: var(--warn); }
+.app.bridge .notice.info { border-left-color: var(--b-cyan); }
+.app.bridge .notice.danger { border-left-color: var(--danger); }
+
+.app.bridge .toast {
+  border-left: 3px solid var(--b-cyan);
+  border-radius: 14px;
+  font-family: var(--b-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The command palette becomes the ship computer. */
+.app.bridge .palette { border: 1px solid var(--b-cyan); box-shadow: 0 0 40px rgba(92, 246, 255, 0.16); }
+.app.bridge .palette-list { border-top: 1px solid var(--line); }
+.app.bridge .palette-head { border-bottom: 1px solid var(--line); }
+.app.bridge .palette-head-label {
+  font-family: var(--b-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--b-amber);
+}
+.app.bridge .palette-item { font-family: var(--b-mono); font-size: 12px; border-radius: 10px; }
+.app.bridge .palette-item.active { background: rgba(92, 246, 255, 0.12); color: var(--b-cyan); }
+
+/* Phone adjustments: the console and rail stay inside the safe area. */
+@media (max-width: 720px) {
+  .bridge-top { gap: 8px; padding-top: calc(8px + env(safe-area-inset-top)); }
+  .app.bridge .bridge-mark { width: 44px; height: 30px; }
+  .bridge-id strong { font-size: clamp(15px, 4.4vw, 19px); }
+  .bridge-stardate { font-size: 8.5px; }
+  .bridge-time { font-size: 10px; }
+  .bridge-strip { padding-top: 5px; padding-bottom: 5px; }
+  .bridge-chip { font-size: 8px; padding: 2px 5px; }
+  .bridge-period { padding: 5px 8px; }
+  .app.bridge .content.bridge-stage { padding-top: 8px; padding-bottom: 18px; }
+  .app.bridge .bridge-console { gap: 2px; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); }
+  .app.bridge .bridge-key { min-height: 46px; padding: 5px; }
+  .app.bridge .bridge-key .key-name { font-size: 8px; }
+  .bridge-deck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app.bridge .bridge-deck-item { min-height: 58px; }
+  .bridge-panel { width: min(330px, 92vw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app.bridge .bridge-dot,
+  .app.bridge .bridge-mark-ring,
+  .bridge-boot-bars i { animation: none; }
+  .bridge-deck,
+  .bridge-panel,
+  .bridge-boot { animation: none; }
+}
+
+@media (min-width: 900px) {
+  .bridge-period { width: 100%; max-width: 920px; margin: 0 auto; }
+  .bridge-console { justify-content: center; grid-auto-columns: minmax(110px, 170px); }
+  .app.bridge .bridge-key { min-height: 56px; }
+}
+
+/* The instrument lines are decoration; a high-contrast reader still gets the
+   hairline borders and the text colours. */
+@media (prefers-contrast: more) {
+  .app.bridge { --line: #2a7387; --line-strong: #4fb6cc; }
+  .app.bridge::after { display: none; }
+}

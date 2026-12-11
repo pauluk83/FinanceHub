@@ -61,6 +61,10 @@ export interface ViewProps {
   syncHealth?: { phase?: string; pending?: number; message?: string; lastSyncedAt?: string | null };
   /** Opens the demo workspace from guided setup. */
   onOpenDemo?: () => void;
+  /** True when the bridge (console) interface is on. */
+  bridgeMode?: boolean;
+  /** Switches between the bridge interface and the standard one. */
+  setBridgeMode?: (on: boolean) => void;
   /**
    * Set by a view that must not mutate for its own reason, such as a locked
    * month. The phone companion edits like the desktop and leaves this unset.

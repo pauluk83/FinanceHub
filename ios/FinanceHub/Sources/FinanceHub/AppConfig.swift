@@ -6,10 +6,6 @@ enum AppConfig {
     /// bundle is missing from the app.
     static let hostedURL = URL(string: "https://financehub-uk.pages.dev/")!
 
-    /// The fixed loopback port the in-app server prefers, so the origin stays
-    /// stable across launches (local storage and Supabase redirects depend on it).
-    static let localPort: UInt16 = LocalWebServer.preferredPort
-
     /// Hosts the web view may navigate inside the app. Everything else (changelog
     /// links, GitHub release, support) opens in Safari. The loopback origin is
     /// always internal.

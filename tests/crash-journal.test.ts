@@ -18,6 +18,16 @@ test('crash text drops paths, URLs, emails and long tokens', () => {
   assert.match(text, /\[token\]/);
 });
 
+test('crash text drops macOS and Linux paths too', () => {
+  const mac = redactCrashText('Cannot open /Users/zane/Library/Application Support/FinanceHub/budget.json');
+  assert.doesNotMatch(mac, /Users\/zane/);
+  assert.match(mac, /\[path\]/);
+  const linux = redactCrashText('failed at /home/zane/finance/store.db and /var/tmp/x');
+  assert.doesNotMatch(linux, /\/home\/zane|\/var\/tmp/);
+  // A slash in ordinary prose is not a path and stays readable.
+  assert.equal(redactCrashText('income / expenses'), 'income / expenses');
+});
+
 test('crash text is bounded and readable', () => {
   const text = redactCrashText(`line one\n\nline two ${'x'.repeat(500)}`);
   assert.ok(text.length <= 240);

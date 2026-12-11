@@ -35,16 +35,26 @@ export function DataHealthView({ ds, engine, go, notify, update, syncConflicts, 
     lastRestorePointAt: null,
   });
 
+  // Read when the view opens and again whenever it is shown: a backup exported
+  // from another pane must appear here without a reload.
   useEffect(() => {
     let live = true;
-    void (async () => {
+    const load = async () => {
       const [lastExportedAt, lastRestorePointAt] = await Promise.all([
         lastBackupExportedAt(userId),
         latestRestorePointAt(userId),
       ]);
       if (live) setBackupInfo({ lastExportedAt, lastRestorePointAt });
-    })();
-    return () => { live = false; };
+    };
+    void load();
+    const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      live = false;
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [userId]);
 
   const duplicateScan = duplicateGroups(ds.transactions.filter((t) => t.autoBill !== true && t.mergedIntoRow === undefined));

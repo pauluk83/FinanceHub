@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ViewProps } from '../types';
 import { Badge, Empty, Field, Section, Table } from '../components';
 import { dateUk, gbp, parseMoney } from '../format';
@@ -13,17 +13,22 @@ export function Forecast({ ds, engine }: ViewProps) {
   const [draft, setDraft] = useState({ billsPercent: '10', extraDebt: '', savingsExtra: '', income: '', oneOff: '' });
   const [oneOffMonth, setOneOffMonth] = useState('');
 
-  const baseline = buildForecast(ds, engine);
+  // Both projections are expensive; they rerun only when the budget, the
+  // scenario toggle or a what-if field changes, not on every render.
+  const baseline = useMemo(() => buildForecast(ds, engine), [ds, engine]);
   const oneOffKey = oneOffMonth || baseline.months[1]?.key || baseline.months[0]?.key || '';
-  const override: ForecastOverride = {
+  const override = useMemo<ForecastOverride>(() => ({
     billsPercent: Number(draft.billsPercent) || 0,
     extraDebtPence: parseMoney(draft.extraDebt),
     savingsExtraPence: parseMoney(draft.savingsExtra),
     incomePence: draft.income.trim() === '' ? null : parseMoney(draft.income),
     oneOffPence: parseMoney(draft.oneOff),
     oneOffMonth: oneOffKey,
-  };
-  const scenario = whatIf ? buildForecast(ds, engine, { override }) : null;
+  }), [draft, oneOffKey]);
+  const scenario = useMemo(
+    () => (whatIf ? buildForecast(ds, engine, { override }) : null),
+    [whatIf, ds, engine, override],
+  );
   const shown = scenario ?? baseline;
   const lowestLabel = baseline.months.find((entry) => entry.key === baseline.lowestKey)?.label ?? '—';
   const scenarioLowest = scenario?.months.find((entry) => entry.key === scenario.lowestKey)?.label ?? '—';

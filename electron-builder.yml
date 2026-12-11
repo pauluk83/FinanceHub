@@ -27,6 +27,19 @@ compression: maximum
 electronLanguages:
   - en-GB
 
+# A Shortcuts link opens the Add form, and a CSV opened from Explorer goes to
+# Import — the same routes the iPhone app takes.
+protocols:
+  - name: FinanceHub link
+    schemes:
+      - financehub
+
+fileAssociations:
+  - ext: csv
+    name: CSV file
+    description: Open a CSV in FinanceHub Import
+    role: Editor
+
 win:
   icon: build/icon.ico
   target:

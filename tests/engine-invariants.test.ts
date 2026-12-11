@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildEngine, type Bill, type Dataset } from '../core/engine.ts';
+import { buildEngine, type Bill, type BillChange, type Dataset } from '../core/engine.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const ds: Dataset = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'workbook.json'), 'utf8'));
@@ -107,4 +107,66 @@ test('removing one person moves owed by exactly that person', () => {
       `${other.shortName} is unaffected`,
     );
   }
+});
+
+/* ---------------------------------------------- bill changes, retired bills */
+
+function smallDataset(overrides: Partial<Dataset> = {}): Dataset {
+  return {
+    settings: {
+      targetYear: 2026, startMonth: 1, monthsInYear: 12, currency: '£',
+      asOfDate: '2026-11-10', lockCutoff: '2026-11-01', anchorDate: '2026-11-01',
+      primaryAccount: 'Current',
+    },
+    accounts: [{ name: 'Current', targetPence: 0, openingPence: 100_000, sortOrder: 1, active: true }],
+    people: [], cards: [], bills: [], billChanges: [],
+    incomeSchedules: { pip: [], uc: [] }, transactions: [], providers: {},
+    ...overrides,
+  };
+}
+
+const change = (overrides: Partial<BillChange>): BillChange => ({
+  bill: 'Test bill', appliesFrom: '2026-01-01', appliesTo: '', amountOverridePence: null,
+  dueDateOverride: '', changeType: 'Amount', note: '', ...overrides,
+});
+
+const testBill = (overrides: Partial<Bill> = {}): Bill => ({
+  name: 'Test bill', amountPence: 5_000, dueDay: 10, linkedSheet: '', frequency: 'Monthly',
+  latestBalancePence: 0, latestPaymentPence: 0, sortOrder: 1, active: true, effectiveFrom: '',
+  paymentMethod: 'Direct Debit', baseAmountPence: 5_000, baseDueDay: 10, ...overrides,
+});
+
+test('a backdated bill change loses to a later one, whatever the row order', () => {
+  const june = change({ appliesFrom: '2026-06-01', amountOverridePence: 6_000 });
+  const january = change({ appliesFrom: '2026-01-01', amountOverridePence: 7_000 });
+
+  for (const order of [[june, january], [january, june]]) {
+    const engine = buildEngine(smallDataset({ bills: [testBill()], billChanges: order }));
+    assert.equal(engine.scheduledBills(2026, 11)[0].amountPence, 6_000, 'the June price applies in November');
+    assert.equal(engine.scheduledBills(2026, 3)[0].amountPence, 7_000, 'the January price applies in March');
+  }
+});
+
+test('a bill retired without an effective date keeps the months already recorded', () => {
+  const engine = buildEngine(smallDataset({ bills: [testBill({ active: false, effectiveFrom: '' })] }));
+
+  assert.equal(engine.scheduledBillsTotal(2026, 10), 5_000, 'October was recorded while the bill ran');
+  assert.equal(engine.scheduledBillsTotal(2026, 11), 0, 'November is the month it was retired in');
+  assert.equal(engine.scheduledBillsTotal(2026, 12), 0);
+});
+
+test('a year rollover keeps the imported frozen months frozen', () => {
+  const ds = smallDataset({
+    reference: {
+      currentYear: { year: 2026 },
+      months: [{ month: 2, label: 'Feb', balanced: '✓ Balanced', incomePence: 100_000, expensesPence: 50_000, netPence: 50_000, owedPence: 0 }],
+    },
+  });
+  ds.settings.targetYear = 2027;
+  const engine = buildEngine(ds);
+
+  const february = engine.monthlySummary(2026, 2);
+  assert.equal(february.locked, true, 'the 2026 snapshot still applies after the target year moves');
+  assert.equal(february.incomePence, 100_000);
+  assert.equal(engine.monthlySummary(2027, 2).locked, false, 'a later year is not given the snapshot');
 });

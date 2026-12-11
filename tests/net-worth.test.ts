@@ -136,3 +136,29 @@ test('a new lock records savings, debts and assets for the trend', () => {
   assert.equal(point.complete, true);
   assert.equal(point.netPence, 90_000 + 200_000 + 100_000 - 40_000 - 30_000);
 });
+
+test('a lock keeps the exclusions it was closed with', () => {
+  const lock = (accounts: { name: string; balancePence: number }[], excluded?: string[]) => ({
+    lockedAt: '2026-09-30T00:00:00Z', incomePence: 0, expensesPence: 0, netPence: 0, owedPence: 0,
+    accounts, cards: [], people: [], ...(excluded ? { excluded } : {}),
+  });
+  const ds = dataset({
+    accounts: [
+      { name: 'Current', targetPence: 0, openingPence: 100_000, sortOrder: 1, active: true },
+      { name: 'Hidden', targetPence: 0, openingPence: 50_000, sortOrder: 2, active: true, excludeFromNetWorth: true },
+    ],
+    monthLocks: {
+      '2026-09': lock([{ name: 'Current', balancePence: 90_000 }, { name: 'Hidden', balancePence: 50_000 }], []),
+      '2026-08': lock([{ name: 'Current', balancePence: 80_000 }, { name: 'Hidden', balancePence: 50_000 }]),
+    },
+  });
+  const points = netWorthTrend(ds, buildEngine(ds), ds.settings.asOfDate);
+
+  const september = points.find((point) => point.key === '2026-09');
+  assert.ok(september);
+  assert.equal(september.accountsPence, 140_000, 'the closed month counts what it was closed with');
+
+  const august = points.find((point) => point.key === '2026-08');
+  assert.ok(august);
+  assert.equal(august.accountsPence, 80_000, 'an older lock keeps the flags it has always been shown with');
+});

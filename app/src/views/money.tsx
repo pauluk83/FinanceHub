@@ -39,7 +39,7 @@ function auditActionLabel(entry: AuditEntry): string {
 // R18: a double tap on a phone must not post the same new entry twice.
 const transactionTapGuard = createTapGuard();
 
-export function Transactions({ ds, engine, month, setMonth, update, notify, go }: ViewProps) {
+export function Transactions({ ds, engine, year, month, setMonth, update, notify, go }: ViewProps) {
   const [q, setQ] = useState('');
   const [account, setAccount] = useState('All');
   const [monthChoice, setMonthChoice] = useState('current');
@@ -54,6 +54,11 @@ export function Transactions({ ds, engine, month, setMonth, update, notify, go }
     : monthChoice === 'current'
       ? String(thisMonth)
       : monthChoice;
+  // The log is one month of the viewing year, not that month in every year: a
+  // November 2025 row and a November 2026 row must not share a list.
+  const monthKey = monthFilter === 'All'
+    ? null
+    : `${year}-${String(Number(monthFilter)).padStart(2, '0')}`;
   const [page, setPage] = useState(0);
   const [selectedRows, setSelectedRows] = useState<Set<number>>(() => new Set());
   const [bulkCategory, setBulkCategory] = useState('');
@@ -138,23 +143,38 @@ export function Transactions({ ds, engine, month, setMonth, update, notify, go }
   const rows = useMemo(() => ds.transactions
     .filter((t) => {
       if (account !== 'All' && t.account !== account && !(linkedTo && commentsMention(t.comments, linkedTo))) return false;
-      if (monthFilter !== 'All' && Number(t.date.slice(5, 7)) !== Number(monthFilter)) return false;
+      if (monthKey && !t.date.startsWith(monthKey)) return false;
       if (q && !`${t.comments} ${t.account} ${t.type} ${t.amountPence} ${t.category ?? ''} ${tagsText(t.tags)}`.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     })
-    .sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), [ds.transactions, account, linkedTo, monthFilter, q]);
+    .sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), [ds.transactions, account, linkedTo, monthKey, q]);
 
   const linkedCount = linkedTo ? rows.filter((t) => t.account !== linkedTo).length : 0;
   const linkedExpensePence = linkedTo
     ? rows.reduce((sum, t) => sum + (t.type === 'Expense' ? t.amountPence : -t.amountPence), 0)
     : 0;
 
-  useEffect(() => setPage(0), [q, account, monthFilter]);
+  // A filter change starts a new list, so a selection made under the old one
+  // must not stay behind and receive a bulk edit the user cannot see.
+  useEffect(() => {
+    setPage(0);
+    setSelectedRows((current) => (current.size ? new Set() : current));
+  }, [q, account, monthKey]);
+  // A row can also leave the list after an edit, a merge or a delete: drop only
+  // the rows that are no longer visible and keep the rest of the selection.
+  useEffect(() => {
+    setSelectedRows((current) => {
+      if (current.size === 0) return current;
+      const visible = new Set(rows.map((row) => row.row));
+      const next = new Set([...current].filter((row) => visible.has(row)));
+      return next.size === current.size ? current : next;
+    });
+  }, [rows]);
   const logScope = q.trim()
     ? 'every month'
     : monthChoice === 'All'
       ? 'all months'
-      : MONTH_LONG[thisMonth - 1];
+      : `${MONTH_LONG[thisMonth - 1]} ${year}`;
   const categories = useMemo(() => categoryOptions(ds.transactions, ds.categories ?? []), [ds.transactions, ds.categories]);
   const category = normaliseCategory(form.category);
   const formTags = normaliseTags(form.tags);

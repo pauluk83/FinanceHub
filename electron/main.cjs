@@ -7,6 +7,12 @@ const fs = require('fs');
 const { spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 const { createSecureStore } = require('./secure-store.cjs');
+const {
+  appStorageKey,
+  quickAddFromLink,
+  storeRequestAllowed,
+  storeRequestAuthorised,
+} = require('./storeGuard.cjs');
 const { createWindowsHello, nativeWindowHandle } = require('./windows-hello.cjs');
 const { writePdf } = require('./print-pdf.cjs');
 const { pdfFileName } = require('./pdf-name.cjs');
@@ -21,6 +27,8 @@ const {
 let secureStore = null;
 let windowsHello = null;
 let mainWindow = null;
+/** A link or file to hand the page once it has loaded and can take it. */
+let pendingOpenScript = null;
 let oauthServer = null;
 let closeAllowed = false;
 let closeRequested = false;
@@ -57,6 +65,16 @@ const STORE_STARTUP_TIMEOUT = 2 * 60 * 1000;
 // OAuth redirects leave the FinanceHub page for several minutes, so the store must
 // outlive the 30-second browser heartbeat long enough for sign-in to return.
 const BROWSER_IDLE_TIMEOUT = 15 * 60 * 1000;
+// The shared browser store is a loopback service. Only this app's own origins may
+// talk to it, and a client with no browser origin must present the launch token.
+const STORE_HOSTS = new Set([`127.0.0.1:${STORE_PORT}`, `localhost:${STORE_PORT}`]);
+const STORE_TOKEN = crypto.randomUUID();
+// Alerts are the only permission the page asks for. Everything else stays off.
+const ALLOWED_PERMISSIONS = new Set(['notifications']);
+// A file the OS opened for the app: a CSV from Explorer or a share.
+const OPENABLE_EXTENSIONS = new Set(['.csv', '.txt']);
+const MAX_OPEN_FILE_BYTES = 5 * 1024 * 1024;
+const APP_PROTOCOL = 'financehub';
 
 function appPageUrl() {
   return pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href;
@@ -353,15 +371,20 @@ function registerSecureStorage() {
     }
   };
 
-  ipcMain.handle('secure-storage:get', (event, key) => reply(event, async () => secureStore ? secureStore.get(key) : null));
+  const requireKey = (key) => {
+    if (!appStorageKey(key)) throw new Error('This storage key is not available to the app.');
+    return key;
+  };
+
+  ipcMain.handle('secure-storage:get', (event, key) => reply(event, async () => secureStore ? secureStore.get(requireKey(key)) : null));
   ipcMain.handle('secure-storage:set', (event, key, value) => reply(event, async () => {
     if (!secureStore) throw new Error('Secure local storage is unavailable');
-    await secureStore.set(key, value);
+    await secureStore.set(requireKey(key), value);
     return null;
   }));
   ipcMain.handle('secure-storage:remove', (event, key) => reply(event, async () => {
     if (!secureStore) throw new Error('Secure local storage is unavailable');
-    secureStore.remove(key);
+    secureStore.remove(requireKey(key));
     return null;
   }));
 }
@@ -434,12 +457,81 @@ function sharedStoreKey(key) {
   return typeof key === 'string' && key.startsWith('financehub.') && key.length <= 200;
 }
 
+/** A path the OS opened, when it is a small text file the Import view can read. */
+function openableFile(candidate) {
+  try {
+    const resolved = path.resolve(String(candidate));
+    const stat = fs.statSync(resolved);
+    if (!stat.isFile() || stat.size > MAX_OPEN_FILE_BYTES) return null;
+    if (!OPENABLE_EXTENSIONS.has(path.extname(resolved).toLowerCase())) return null;
+    return resolved;
+  } catch {
+    return null;
+  }
+}
+
+/** Runs a prepared script once the page is there to receive it. */
+function flushOpenScript() {
+  const script = pendingOpenScript;
+  if (!script) return;
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading()) return;
+  void mainWindow.webContents.executeJavaScript(script)
+    .then(() => { if (pendingOpenScript === script) pendingOpenScript = null; })
+    .catch(() => { /* a reload is starting; did-finish-load tries again */ });
+}
+
+/**
+ * A link or file from the OS. The page already listens for the same events the
+ * iPhone shell fires, so the same code path opens Import or the Add form.
+ */
+function openTarget(target) {
+  if (typeof target !== 'string' || !target) return false;
+  if (target.toLowerCase().startsWith(`${APP_PROTOCOL}:`)) {
+    const link = quickAddFromLink(target, APP_PROTOCOL);
+    if (!link) return false;
+    const detail = link.error ? { message: link.error } : link.draft;
+    const name = link.error ? 'financehub:native-linkError' : 'financehub:native-add';
+    const parked = link.error ? '' : `window.__financehubPendingAdd = ${JSON.stringify(link.draft)}; `;
+    pendingOpenScript = `${parked}window.dispatchEvent(new CustomEvent(${JSON.stringify(name)}, { detail: ${JSON.stringify(detail)} }));`;
+    flushOpenScript();
+    return true;
+  }
+  const file = openableFile(target);
+  if (!file) return false;
+  try {
+    const payload = { name: path.basename(file), text: fs.readFileSync(file, 'utf8') };
+    pendingOpenScript = `window.__financehubPendingImport = ${JSON.stringify(payload)}; `
+      + `window.dispatchEvent(new CustomEvent('financehub:native-file', { detail: ${JSON.stringify(payload)} }));`;
+    flushOpenScript();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The first argument that is a FinanceHub link or an openable file. */
+function targetFromArgv(argv) {
+  if (!Array.isArray(argv)) return null;
+  return argv.slice(1).find((arg) => typeof arg === 'string'
+    && (arg.toLowerCase().startsWith(`${APP_PROTOCOL}:`) || OPENABLE_EXTENSIONS.has(path.extname(arg).toLowerCase())))
+    ?? null;
+}
+
+function openLaunchArgv(argv) {
+  const target = targetFromArgv(argv);
+  if (target) openTarget(target);
+}
+
 function startStoreServer() {
   if (storeServer) return;
   storeStartedAt = Date.now();
   storeServer = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', `http://127.0.0.1:${STORE_PORT}`);
+      if (!storeRequestAllowed(req.headers, STORE_HOSTS)) {
+        sendJson(res, 403, { ok: false, error: 'This request did not come from FinanceHub.' });
+        return;
+      }
       if (url.pathname === '/api/health' && req.method === 'GET') {
         sendJson(res, 200, { ok: true, store: Boolean(secureStore) });
         return;
@@ -451,6 +543,10 @@ function startStoreServer() {
       }
       if (url.pathname === '/api/store') {
         lastBrowserPing = Date.now();
+        if (!storeRequestAuthorised(req.headers, STORE_TOKEN)) {
+          sendJson(res, 403, { ok: false, error: 'The shared store needs a token from this launch.' });
+          return;
+        }
         if (!secureStore) {
           sendJson(res, 503, { ok: false, error: 'The desktop secure store is unavailable.' });
           return;
@@ -1035,6 +1131,9 @@ function createWindow() {
     }, 1500);
   });
   win.once('ready-to-show', () => win.show());
+  // A link or file that arrived before this window existed is handed over once
+  // the page can take it.
+  win.webContents.on('did-finish-load', () => flushOpenScript());
   win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
   win.webContents.on('render-process-gone', (_event, details) => {
     console.error('Renderer process ended:', details.reason);
@@ -1049,11 +1148,13 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
     if (!mainWindow || mainWindow.isDestroyed()) {
       createWindow();
+      openLaunchArgv(argv);
       return;
     }
+    openLaunchArgv(argv);
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
@@ -1062,8 +1163,18 @@ if (!hasSingleInstanceLock) {
   app.whenReady().then(() => {
     if (process.platform === 'win32') app.setAppUserModelId('com.financehub.desktop');
 
-    session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
-    session.defaultSession.setPermissionCheckHandler(() => false);
+    // Notifications are allowed so a bill alert can appear while the app runs.
+    // Every other device permission — camera, microphone, geolocation, MIDI and
+    // the rest — is still refused.
+    session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => (
+      callback(ALLOWED_PERMISSIONS.has(permission))
+    ));
+    session.defaultSession.setPermissionCheckHandler((_webContents, permission) => (
+      ALLOWED_PERMISSIONS.has(permission)
+    ));
+
+    // A packaged build owns the link scheme; a dev run must not steal it.
+    if (app.isPackaged) app.setAsDefaultProtocolClient(APP_PROTOCOL);
 
     installWebContentsGuards();
     registerSecureStorage();
@@ -1076,11 +1187,20 @@ if (!hasSingleInstanceLock) {
     startStoreServer();
     watchStoreHost();
     Menu.setApplicationMenu(buildApplicationMenu());
-    if (!SERVE_ONLY) createWindow();
+    if (!SERVE_ONLY) {
+      createWindow();
+      openLaunchArgv(process.argv);
+    }
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
+  });
+
+  // macOS hands a link to the running app this way, not as an argument.
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    openTarget(url);
   });
 
   app.on('window-all-closed', () => {

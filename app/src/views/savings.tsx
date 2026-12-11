@@ -25,6 +25,7 @@ export function Savings({ ds, update, notify }: ViewProps) {
   const save = () => {
     const name = form.name.trim();
     if (!name) return notify('Give the savings account a name');
+    if (form.balance.trim() === '') return notify('Enter the balance; a blank field would save £0');
     const balance = parseMoney(form.balance);
     const account: SavingsAccount = {
       id: editing ?? randomId('savings'),
@@ -40,7 +41,8 @@ export function Savings({ ds, update, notify }: ViewProps) {
       contributionDay: Math.min(31, Math.max(1, Number(form.contributionDay) || 1)),
       interestRatePct: Number(form.interest) || 0,
       notes: form.notes.trim(),
-      active: true,
+      // An edit keeps the record's own switch, as Debts does.
+      active: ds.savings?.find((entry) => entry.id === account.id)?.active ?? true,
     };
     update((dataset) => {
       dataset.savings = dataset.savings ?? [];

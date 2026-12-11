@@ -4,10 +4,22 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.9",
-  "buildId": "70824ff5986b",
-  "builtAt": "2026-12-09",
+  "version": "2026.12.11",
+  "buildId": "684ef2529cf4",
+  "builtAt": "2026-12-11",
   "releases": [
+    {
+      "version": "2026.12.11",
+      "date": "11 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Bridge test interface, review fixes and a simpler shell"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.9",
       "date": "9 December 2026",

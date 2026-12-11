@@ -134,13 +134,21 @@ export function NetWorth({ ds, engine, update, notify }: ViewProps) {
                 </select>
               </td>
               <td className="num">
+                {/* Keyed on the stored figure: a committed edit re-mounts the
+                    field with its stored value, so the text never disagrees
+                    with the total beside it. */}
                 <input
+                  key={`value-${asset.id}-${asset.valuePence}`}
                   className="input compact num"
                   defaultValue={(asset.valuePence / 100).toFixed(2)}
                   aria-label={`Value of ${asset.name}`}
                   onBlur={(event) => {
                     const valuePence = parseMoney(event.target.value);
-                    if (!Number.isFinite(valuePence) || valuePence < 0) return;
+                    if (!Number.isFinite(valuePence) || valuePence < 0) {
+                      event.target.value = (asset.valuePence / 100).toFixed(2);
+                      return;
+                    }
+                    event.target.value = (valuePence / 100).toFixed(2);
                     patch(asset.id, (entry) => { entry.valuePence = valuePence; });
                   }}
                 />
@@ -148,6 +156,7 @@ export function NetWorth({ ds, engine, update, notify }: ViewProps) {
               </td>
               <td className="num">
                 <input
+                  key={`own-${asset.id}-${asset.ownershipPct}`}
                   className="input compact num"
                   type="number"
                   min={0}
@@ -155,7 +164,8 @@ export function NetWorth({ ds, engine, update, notify }: ViewProps) {
                   defaultValue={asset.ownershipPct}
                   aria-label={`Ownership percentage of ${asset.name}`}
                   onBlur={(event) => {
-                    const value = Math.max(0, Math.min(100, Number(event.target.value) || 0));
+                    const value = Math.max(0, Math.min(100, Math.round(Number(event.target.value) || 0)));
+                    event.target.value = String(value);
                     patch(asset.id, (entry) => { entry.ownershipPct = value; });
                   }}
                 />%

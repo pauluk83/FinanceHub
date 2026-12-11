@@ -70,3 +70,16 @@ test('the settlement window and buffer are adjustable', () => {
   assert.equal(twoYears?.floored, false);
   assert.ok(Math.abs((twoYears?.projectedPence ?? 0) - 10_000) <= 12, 'rounding is a few pence a month');
 });
+
+test('a blank month field gives a plan, never £NaN', () => {
+  const plan = paymentPlan({
+    usagePence: 60_000, billedMonths: 12, balancePence: 0,
+    settleMonths: Number.NaN, bufferMonths: Number.NaN, cadenceMonths: Number.NaN,
+  });
+  assert.ok(plan);
+  assert.equal(plan.settleMonths, 12);
+  assert.equal(plan.cadenceMonths, 1);
+  assert.equal(plan.bufferPence, 5_000);
+  assert.equal(plan.recommendedPence, 5_000);
+  assert.ok(Number.isFinite(plan.projectedPence));
+});

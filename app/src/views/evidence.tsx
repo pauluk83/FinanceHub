@@ -16,12 +16,18 @@ const PACKS: { id: EvidencePackId; label: string; description: string }[] = [
  * Printable and Excel evidence packs (R14). Every pack is a projection of the
  * current ledger; opening this screen writes nothing.
  */
-export function Evidence({ ds, engine, year, month, notify }: ViewProps) {
+export function Evidence({ ds, engine, year, month, availableYears, notify }: ViewProps) {
   const providerKeys = Object.keys(ds.providers ?? {});
   const [packId, setPackId] = useState<EvidencePackId>('month-close');
   const [providerKey, setProviderKey] = useState(providerKeys[0] ?? '');
   const [packYear, setPackYear] = useState(year);
   const [packMonth, setPackMonth] = useState(month);
+  // Every year the budget holds, not a fixed run: an older or later year can be
+  // packed as soon as its rows exist.
+  const yearChoices = useMemo(() => {
+    const seen = new Set<number>([...availableYears, year, packYear]);
+    return [...seen].sort((a, b) => a - b);
+  }, [availableYears, year, packYear]);
 
   const pack: EvidencePack | null = useMemo(() => {
     if (packId === 'provider-dispute') return providerDisputePack(ds, providerKey, packYear);
@@ -70,7 +76,7 @@ export function Evidence({ ds, engine, year, month, notify }: ViewProps) {
           <label className="field">
             <span>Year</span>
             <select className="select" value={packYear} onChange={(event) => setPackYear(Number(event.target.value))}>
-              {[2026, 2027, 2028].map((option) => <option key={option} value={option}>{option}</option>)}
+              {yearChoices.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
           </label>
           {packId === 'month-close' && (

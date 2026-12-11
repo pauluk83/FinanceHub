@@ -135,3 +135,14 @@ test('year over year compares the same month last year', () => {
   const expenses = comparison.rows.find((row) => row.label === 'Expenses');
   assert.equal(expenses?.deltaPence, 15_000);
 });
+
+test('a target date later this month still leaves a month to save', () => {
+  const [progress] = savingsProgress([{
+    id: 's1', name: 'Deposit', balancePence: 0, targetPence: 120_000,
+    targetDate: '2026-11-30', monthlyContributionPence: 0, interestRatePct: 0,
+  }], '2026-11-18');
+
+  assert.equal(progress.monthsLeft, 1);
+  assert.equal(progress.requiredMonthlyPence, 120_000);
+  assert.ok(Number.isFinite(progress.requiredMonthlyPence ?? Number.NaN));
+});

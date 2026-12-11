@@ -20,15 +20,12 @@ const VIEWS = [
 
 const WIDTHS = [320, 430, 768];
 
-/** Opens a section through the command palette, which works in both shells. */
+/** Opens a section through the Jump to menu, which works in both shells. */
 async function openView(page: Page, label: string) {
   await page.keyboard.press('Control+k');
-  const input = page.locator('.palette-input');
-  await expect(input).toBeVisible();
-  await input.fill(label);
-  const first = page.locator('.palette-item').first();
-  await expect(first).toContainText(label);
-  await first.click();
+  const item = page.locator('.palette-item').filter({ has: page.getByText(label, { exact: true }) }).first();
+  await expect(item).toBeVisible();
+  await item.click();
   await expect(page.locator('.view-title')).toHaveText(label);
   await expect(page.locator('.view > *').first()).toBeVisible();
 }

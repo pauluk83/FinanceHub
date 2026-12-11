@@ -330,7 +330,10 @@ export function savingsProgress(
       const rate = Math.max(0, account.interestRatePct || 0);
       const contribution = Math.max(0, account.monthlyContributionPence || 0);
       const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(account.targetDate ?? '') ? account.targetDate : undefined;
-      const monthsLeft = targetDate ? Math.max(0, monthsBetween(today, targetDate)) : null;
+      // A date later this month still leaves a whole month to save, never zero.
+      const monthsLeft = targetDate
+        ? (targetDate > today ? Math.max(1, monthsBetween(today, targetDate)) : 0)
+        : null;
       const projectedDate = target > 0 ? projectedPayoffDate(balance, target, rate, contribution, today) : null;
 
       if (target <= 0) {

@@ -120,6 +120,8 @@ export interface MonthLock {
   savings?: { name: string; balancePence: number }[];
   debts?: { name: string; balancePence: number }[];
   assets?: { name: string; valuePence: number }[];
+  /** Names left out of the totals when the month was closed. */
+  excluded?: string[];
   /** Closing balances typed against statements when the month was closed. */
   statement?: StatementCheck[];
   /** The written reason recorded when a checked balance did not agree. */
@@ -317,7 +319,10 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
     const eff = bill.effectiveFrom || '';
     if (bill.active) return !eff || mStart >= eff;
     // Workbook also shows an inactive bill before its Effective From (retired rows).
-    return !!eff && mStart < eff;
+    // A bill retired without one was switched off now: it still belongs to the
+    // months already recorded, never to the ones still to come.
+    const retiredFrom = eff || (ds.settings.asOfDate ? `${ds.settings.asOfDate.slice(0, 7)}-01` : '');
+    return !!retiredFrom && mStart < retiredFrom;
   }
 
   function providerMonthlyPence(bill: Bill, year: number, month: number): number | null {
@@ -347,6 +352,17 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
     return typeof amount === 'number' ? amount : null;
   }
 
+  /**
+   * The latest applicable change wins, whatever order the table holds. A
+   * backdated correction can be added after a later row, so the date decides,
+   * not the position.
+   */
+  function laterChange(candidate: BillChange, current: BillChange | null): boolean {
+    if (!current) return true;
+    if (candidate.appliesFrom !== current.appliesFrom) return candidate.appliesFrom > current.appliesFrom;
+    return (candidate.appliesTo ?? '9999-12-31') > (current.appliesTo ?? '9999-12-31');
+  }
+
   /** Base amount, then the latest applicable Bill Change override (XLOOKUP ...,-1). */
   function billAmount(bill: Bill, year: number, month: number): number {
     const mStart = monthStart(year, month);
@@ -359,7 +375,7 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
       if (ch.amountOverridePence === null || ch.amountOverridePence === undefined) continue;
       if (!ch.appliesFrom || mStart < ch.appliesFrom) continue;
       if (ch.appliesTo && mStart > ch.appliesTo) continue;
-      chosen = ch;
+      if (laterChange(ch, chosen)) chosen = ch;
     }
     if (chosen) amount = chosen.amountOverridePence as number;
     return amount;
@@ -374,8 +390,8 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
       if (ch.bill !== bill.name) continue;
       if (!ch.appliesFrom || mStart < ch.appliesFrom) continue;
       if (ch.appliesTo && mStart > ch.appliesTo) continue;
-      if (ch.dueDateOverride) chosenDate = ch;
-      if (typeof ch.dueDayOverride === 'number' && Number.isFinite(ch.dueDayOverride)) chosenDay = ch;
+      if (ch.dueDateOverride && laterChange(ch, chosenDate)) chosenDate = ch;
+      if (typeof ch.dueDayOverride === 'number' && Number.isFinite(ch.dueDayOverride) && laterChange(ch, chosenDay)) chosenDay = ch;
     }
     if (chosenDate?.dueDateOverride) return chosenDate.dueDateOverride;
     if (chosenDay) {
@@ -393,7 +409,7 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
       if (ch.bill !== bill.name) continue;
       if (!ch.appliesFrom || mStart < ch.appliesFrom) continue;
       if (ch.appliesTo && mStart > ch.appliesTo) continue;
-      if (ch.skip !== undefined) chosen = ch;
+      if (ch.skip !== undefined && laterChange(ch, chosen)) chosen = ch;
     }
     return chosen?.skip === true;
   }
@@ -657,7 +673,10 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
    */
   function lockedSnapshot(year: number, month: number) {
     const ref = ds.reference;
-    if (!ref?.months || year !== ds.settings.targetYear) return null;
+    // The frozen table belongs to the year the workbook was imported from, not
+    // to today's target year: a rollover must not re-derive closed months.
+    const frozenYear = Number(ref?.currentYear?.year ?? ds.settings.targetYear);
+    if (!ref?.months || year !== frozenYear) return null;
     const snap = ref.months.find((m: any) => m.month === month);
     if (!snap || snap.balanced !== '✓ Balanced') return null;
     if (monthStart(year, month) >= ds.settings.lockCutoff) return null;

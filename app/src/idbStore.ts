@@ -10,6 +10,7 @@
  * The desktop app never uses this module: it has the DPAPI-backed store.
  */
 import { THEME_PREFERENCE_PREFIX } from './themeKeys.ts';
+import { BRIDGE_PREFERENCE_KEY } from './bridge/bridgeMode.ts';
 
 const DB_NAME = 'financehub-cache';
 const DB_VERSION = 1;
@@ -28,8 +29,11 @@ export function entriesToMigrate(
     .filter(([key, value]) => key.startsWith('financehub.')
       // The boot script reads the theme synchronously from localStorage before
       // this cache hydrates. Moving it into IndexedDB would make the next boot
-      // miss it and paint the sign-in screen dark again.
+      // miss it and paint the sign-in screen dark again. The interface choice is
+      // the same kind of tiny device flag: it is read at first render, so it
+      // stays in localStorage or the next launch drops it.
       && !key.startsWith(THEME_PREFERENCE_PREFIX)
+      && key !== BRIDGE_PREFERENCE_KEY
       && typeof value === 'string'
       && !cached.has(key));
 }
@@ -57,8 +61,15 @@ function open(): Promise<IDBDatabase | null> {
   return dbPromise;
 }
 
-function queueWrite(op: () => Promise<void>): void {
-  writeChain = writeChain.then(op).catch(() => { /* the in-memory copy is still correct */ });
+/**
+ * Run one write after the previous one settles. The chain survives a failure,
+ * so the next write still runs, but the caller sees the rejection: a save can
+ * only report success once IndexedDB has the document.
+ */
+function queueWrite(op: () => Promise<void>): Promise<void> {
+  const run = writeChain.then(op);
+  writeChain = run.catch(() => { /* the next queued write still runs */ });
+  return run;
 }
 
 async function put(db: IDBDatabase, key: string, value: string): Promise<void> {
@@ -139,20 +150,22 @@ export function idbValues(): Map<string, string> | null {
   return cache;
 }
 
-export function idbSet(key: string, value: string): void {
-  if (!cache) return;
+export function idbSet(key: string, value: string): Promise<void> {
+  if (!cache) return Promise.resolve();
   cache.set(key, value);
-  queueWrite(async () => {
+  return queueWrite(async () => {
     const db = await open();
-    if (db) await put(db, key, value);
+    if (!db) throw new Error('This browser refused its local database, so the budget was not written.');
+    await put(db, key, value);
   });
 }
 
-export function idbRemove(key: string): void {
-  if (!cache) return;
+export function idbRemove(key: string): Promise<void> {
+  if (!cache) return Promise.resolve();
   cache.delete(key);
-  queueWrite(async () => {
+  return queueWrite(async () => {
     const db = await open();
-    if (db) await remove(db, key);
+    if (!db) throw new Error('This browser refused its local database, so the entry was not removed.');
+    await remove(db, key);
   });
 }

@@ -88,30 +88,30 @@ test('a bank CSV is staged and only added after confirmation', async ({ page }) 
   await expect(page.getByText('1 transactions appended — nothing was auto-posted')).toBeVisible();
 });
 
-test('the phone changes the theme from Settings with a finger-sized control', async ({ page }) => {
+test('the phone changes the theme from one compact list in Settings', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.keyboard.press('Control+k');
-  await page.locator('.palette-input').fill('Settings');
-  await page.locator('.palette-item').first().click();
+  const settings = page.locator('.palette-item').filter({ hasText: 'Settings' }).first();
+  await expect(settings).toBeVisible();
+  await settings.click();
 
-  const theme = page.getByRole('group', { name: 'Theme' });
+  const theme = page.getByLabel('Theme');
   const html = page.locator('html');
-  await theme.getByRole('button', { name: 'Light' }).click();
+  await theme.selectOption('light');
   await expect(html).toHaveAttribute('data-theme', 'light');
   await expect(html).toHaveAttribute('data-theme-choice', 'light');
 
-  const glass = theme.getByRole('button', { name: 'Liquid glass' });
-  await glass.click();
+  await theme.selectOption('glass');
   await expect(html).toHaveAttribute('data-theme', 'glass');
   await expect(html).toHaveAttribute('data-theme-choice', 'glass');
 
   // The iPhone shell reads this selected value, not the resolved colour, so
   // Follow system can release its native appearance override.
-  await theme.getByRole('button', { name: 'Follow system' }).click();
+  await theme.selectOption('system');
   await expect(html).toHaveAttribute('data-theme-choice', 'system');
   await expect(html).toHaveAttribute('data-theme', /^(light|dark)$/);
 
-  const box = await glass.boundingBox();
+  const box = await theme.boundingBox();
   expect(box).not.toBeNull();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
 });

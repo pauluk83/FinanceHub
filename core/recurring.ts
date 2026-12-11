@@ -86,12 +86,18 @@ function isRecurringCandidate(tx: Tx): boolean {
 }
 
 function billCovers(ds: Dataset, key: string): string | undefined {
+  // Whole words only: a "Water" bill must not swallow "Waterstones", and the
+  // full stop in "netflix.com" must not stop the match.
+  const words = (value: string) => value.split(/[^a-z0-9]+/).filter((word) => word.length > 0);
+  const keyWords = words(key);
   for (const bill of ds.bills) {
     const candidates = [bill.name, bill.linkedSheet].filter(Boolean);
     for (const candidate of candidates) {
       const name = normaliseMerchant(candidate).toLowerCase();
-      if (name.length < 4) continue;
-      if (name.includes(key) || key.includes(name)) return bill.name;
+      const nameWords = words(name);
+      if (name.length < 4 || nameWords.length === 0) continue;
+      if (nameWords.every((word) => keyWords.includes(word))) return bill.name;
+      if (keyWords.length > 0 && keyWords.every((word) => nameWords.includes(word))) return bill.name;
     }
   }
   return undefined;

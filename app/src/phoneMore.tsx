@@ -7,16 +7,15 @@ import { NavIcon } from './navIcons';
  * bar, or tapping More, lifts this sheet: every other section the sidebar would
  * show, in its own group order, one tap away. It is a sheet rather than the
  * search palette so the rest of the menu can be reached by swiping and tapping
- * alone; the search field is one row inside it for when the section is not known.
+ *.
  */
 export function PhoneMore(props: {
   sections: NavSection[];
   current: string;
   onNavigate: (id: string) => void;
-  onOpenSearch: () => void;
   onClose: () => void;
 }) {
-  const { sections, current, onNavigate, onOpenSearch, onClose } = props;
+  const { sections, current, onNavigate, onClose } = props;
   const [drag, setDrag] = useState(0);
   const startY = useRef<number | null>(null);
   // A downward pull past this fraction of the sheet's own height closes it, so
@@ -86,10 +85,6 @@ export function PhoneMore(props: {
               </div>
             </div>
           ))}
-          <button type="button" className="more-item more-search" onClick={onOpenSearch}>
-            <span className="more-item-icon" aria-hidden><NavIcon name="search" /></span>
-            <span className="more-item-label">Search sections and this budget</span>
-          </button>
         </div>
       </div>
     </div>

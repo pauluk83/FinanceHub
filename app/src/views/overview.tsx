@@ -666,6 +666,7 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
           savings: netWorthSnapshot.savings,
           debts: netWorthSnapshot.debts,
           assets: netWorthSnapshot.assets,
+          excluded: netWorthSnapshot.excluded,
           statement: checks,
           reconciledNote: gate.overrideUsed ? note.trim() : '',
         },

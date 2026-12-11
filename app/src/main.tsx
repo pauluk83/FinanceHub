@@ -7,6 +7,7 @@ import { hydrateIdbCache } from './idbStore';
 import { BUNDLED_APP, HOSTED_WEB, STORE_BUILD } from './runtime';
 import { recordCrash } from './crashJournal';
 import './theme.css';
+import './bridge/bridge.css';
 
 type BoundaryProps = { children: React.ReactNode };
 

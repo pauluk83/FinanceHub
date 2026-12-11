@@ -45,6 +45,8 @@ export interface SyncStatus {
 type Listener = (status: SyncStatus) => void;
 
 const EMPTY_META: SyncMeta = { rev: 0, cursor: 0 };
+/** Automatic push attempts before the engine stops and waits for the user. */
+export const MAX_SYNC_ATTEMPTS = 6;
 const metaKey = (userId: string) => `financehub.sync.meta.v1:${userId}`;
 const outboxKey = (userId: string) => `financehub.sync.outbox.v1:${userId}`;
 const conflictsKey = (userId: string) => `financehub.sync.conflicts.v1:${userId}`;
@@ -87,12 +89,14 @@ function normalizeMeta(value: unknown): SyncMeta {
 
 function normalizeOutbox(value: unknown): SyncOutboxItem<AppState>[] {
   if (!Array.isArray(value)) return [];
+  const out: SyncOutboxItem<AppState>[] = [];
   for (const entry of value) {
     if (!entry || typeof entry !== 'object') continue;
     const record = entry as Record<string, unknown>;
     const state = decodeStoredState(record.state);
     if (!state || typeof record.opId !== 'string' || typeof record.recordId !== 'string' || typeof record.deviceId !== 'string') continue;
-    return [{
+    // Every valid entry is kept: dropping all but the first would lose edits.
+    out.push({
       opId: record.opId,
       entity: 'settings',
       recordId: record.recordId,
@@ -103,9 +107,12 @@ function normalizeOutbox(value: unknown): SyncOutboxItem<AppState>[] {
       attempts: Math.max(0, Math.floor(finite(record.attempts))),
       ...(typeof record.nextAttemptAt === 'string' ? { nextAttemptAt: record.nextAttemptAt } : {}),
       ...(typeof record.lastError === 'string' ? { lastError: record.lastError } : {}),
-    }];
+    });
   }
-  return [];
+  // The queue is whole-document, so one operation is enough. Normalise every
+  // entry first and keep the newest: reading only the first slot silently lost
+  // any entry that a older build had written behind it.
+  return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 1);
 }
 
 function normalizeConflicts(value: unknown): StoredConflict<AppState>[] {
@@ -469,11 +476,33 @@ export class CloudSyncEngine {
       item.lastError = message;
       item.nextAttemptAt = new Date(Date.now() + retryDelay(item.attempts)).toISOString();
       await this.saveOutbox();
-      this.schedule(retryDelay(item.attempts));
+      if (item.attempts >= MAX_SYNC_ATTEMPTS) {
+        // A permanent server error must not mean a request every 30 seconds.
+        // The edits stay queued on this device until the user asks again.
+        this.message = `${message} Sync stopped after ${MAX_SYNC_ATTEMPTS} attempts. Your changes are still saved on this device; retry when the connection is back.`;
+      } else {
+        this.schedule(retryDelay(item.attempts));
+      }
     } else {
       this.schedule(15_000);
     }
     this.emit();
+  }
+
+  /** Ask for another round of automatic attempts after they stopped. */
+  retry(): void {
+    if (this.stopped) return;
+    const item = this.outbox[0];
+    if (item) {
+      item.attempts = 0;
+      delete item.nextAttemptAt;
+      item.lastError = undefined;
+      void this.saveOutbox();
+    }
+    this.message = undefined;
+    this.phase = item ? 'pending' : 'idle';
+    this.emit();
+    if (this.ready) this.schedule(0);
   }
 
   private normalizeRemote(value: RemoteDocument<unknown> | null): RemoteDocument<AppState> | null {

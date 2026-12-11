@@ -10,6 +10,8 @@ export interface CloudSyncView extends SyncStatus {
   enabled: boolean;
   flush: (state: AppState) => void;
   syncNow: () => Promise<void>;
+  /** Another round after the automatic attempts stopped. */
+  retry: () => void;
   conflictList: ConflictSummary[];
   resolveConflict: (id: string, choice: 'local' | 'remote') => void;
   exportConflict: (id: string) => ConflictExport | null;
@@ -124,6 +126,7 @@ export function useCloudSync(options: {
     enabled: active,
     flush: (nextState) => { void engineRef.current?.flush(nextState); },
     syncNow: async () => { await engineRef.current?.syncNow(); },
+    retry: () => { engineRef.current?.retry(); },
     conflictList,
     resolveConflict: (id, choice) => {
       const engine = engineRef.current;

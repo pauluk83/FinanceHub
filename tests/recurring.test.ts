@@ -82,3 +82,14 @@ test('a suggestion prefills a monthly bill without writing anything', () => {
   assert.equal(prefill.frequency, 'Monthly');
   assert.equal(prefill.linkedSheet, '');
 });
+
+test('a Water bill does not swallow a Waterstones subscription', () => {
+  const ds = dataset(monthly('WATERSTONES 1234'), [{
+    name: 'Water', amountPence: 4_500, dueDay: 1, linkedSheet: '', frequency: 'Monthly',
+    latestBalancePence: 0, latestPaymentPence: 0, sortOrder: 1, active: true,
+    effectiveFrom: '', paymentMethod: 'Direct Debit', baseAmountPence: 4_500, baseDueDay: 1,
+  }]);
+  const found = recurringSuggestions(ds);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].suppressedBy, undefined);
+});

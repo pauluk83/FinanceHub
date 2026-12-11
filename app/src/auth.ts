@@ -23,6 +23,16 @@ const VERIFIER_KEY_SUFFIX = '-code-verifier';
 const VERIFIER_FLOW_INDEX_SUFFIX = '-flows-code-verifier';
 /** Our own key, which the sign-in library never clears. */
 const VERIFIER_BACKUP_KEY = 'financehub.oauth.verifier.v1';
+/**
+ * A sign-in the user walked away from must not leave a usable verifier behind:
+ * the next attempt would pick up a stale slot with no expiry.
+ */
+export const VERIFIER_TTL_MS = 15 * 60 * 1000;
+
+export function verifierFresh(storedAt: unknown, now = Date.now(), ttl = VERIFIER_TTL_MS): boolean {
+  const at = typeof storedAt === 'string' ? Date.parse(storedAt) : Number.NaN;
+  return Number.isFinite(at) && now - at >= 0 && now - at <= ttl;
+}
 
 /** A verifier value the library just wrote — not its flow index, which is an array. */
 function isVerifierWrite(key: string, value: string): boolean {
@@ -48,9 +58,12 @@ async function readVerifierBackup(): Promise<{ key: string; value: string } | nu
   try {
     const raw = await secureStorage!.getItem(VERIFIER_BACKUP_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as { key?: unknown; value?: unknown } | null;
-      if (typeof parsed?.key === 'string' && typeof parsed.value === 'string') {
+      const parsed = JSON.parse(raw) as { key?: unknown; value?: unknown; at?: unknown } | null;
+      if (typeof parsed?.key === 'string' && typeof parsed.value === 'string' && verifierFresh(parsed.at)) {
         saved = { key: parsed.key, value: parsed.value };
+      } else {
+        // Stale or unreadable: drop it so no later flow can reuse it.
+        void secureStorage!.removeItem(VERIFIER_BACKUP_KEY).catch(() => { /* best effort */ });
       }
     }
   } catch {
@@ -83,7 +96,7 @@ const sessionStorage = secureStorage
           // Durable copy. The library deletes its own verifier keys whenever it
           // finds no session, and a window reload empties this page's memory, so
           // neither copy alone survives the round trip through Google.
-          void secureStorage.setItem(VERIFIER_BACKUP_KEY, JSON.stringify({ key, value })).catch(() => { /* best effort */ });
+          void secureStorage.setItem(VERIFIER_BACKUP_KEY, JSON.stringify({ key, value, at: new Date().toISOString() })).catch(() => { /* best effort */ });
         }
         return secureStorage.setItem(key, value);
       },
@@ -98,8 +111,8 @@ async function restorePendingVerifiers(): Promise<void> {
   try {
     const raw = await secureStorage.getItem(VERIFIER_BACKUP_KEY);
     if (raw) {
-      const saved = JSON.parse(raw) as { key?: unknown; value?: unknown } | null;
-      if (typeof saved?.key === 'string' && typeof saved.value === 'string' && !targets.has(saved.key)) {
+      const saved = JSON.parse(raw) as { key?: unknown; value?: unknown; at?: unknown } | null;
+      if (typeof saved?.key === 'string' && typeof saved.value === 'string' && verifierFresh(saved.at) && !targets.has(saved.key)) {
         targets.set(saved.key, saved.value);
       }
     }
