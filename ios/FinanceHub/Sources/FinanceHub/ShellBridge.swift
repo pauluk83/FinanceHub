@@ -1,4 +1,5 @@
 import Foundation
+import QuickLook
 import UIKit
 import WebKit
 
@@ -9,7 +10,7 @@ import WebKit
 /// `locked` / `unlocked` events the web app listens for, so a lock clears the
 /// decrypted vault session in memory immediately.
 @MainActor
-final class ShellBridge: NSObject, WKScriptMessageHandler {
+final class ShellBridge: NSObject, WKScriptMessageHandler, QLPreviewControllerDelegate {
     /// Where the page's resolved theme is kept for the native surfaces. The page
     /// owns the choice; this is only the copy the shell reads between loads.
     static let themeDefaultsKey = "financehub.theme"
@@ -32,6 +33,10 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     private var pendingAdd: [String: String]?
     private var pendingView: String?
     private var pageReady = false
+    /// Quick Look does not retain its data source, so the shell keeps it while
+    /// a cost-line photo or PDF is open.
+    private var previewSource: AttachmentPreviewSource?
+    private weak var previewController: QLPreviewController?
 
     static let maxImportBytes = 12 * 1024 * 1024
 
@@ -52,7 +57,11 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
             navigate(to: view)
         }
         lock.onLockChanged = { [weak self] locked in
-            self?.emit(locked ? "locked" : "unlocked", ["passphraseStored": self?.lock.hasSavedPassphrase ?? false])
+            guard let self else { return }
+            // Quick Look sits above the SwiftUI lock, so a locked app must also
+            // close any open receipt or booking document.
+            if locked { self.dismissPreview() }
+            self.emit(locked ? "locked" : "unlocked", ["passphraseStored": self.lock.hasSavedPassphrase])
         }
     }
 
@@ -337,6 +346,38 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
             presentShareSheet(url)
             reply(id, ["saved": true, "file": url.lastPathComponent])
 
+        case "previewFile":
+            // A stored holiday cost-line photo or PDF. Quick Look shows both
+            // and offers Share, Save to Files and Print from its toolbar.
+            guard let filename = body["filename"] as? String,
+                  let dataUrl = body["dataUrl"] as? String,
+                  let comma = dataUrl.firstIndex(of: ","),
+                  dataUrl[..<comma].hasPrefix("data:"),
+                  dataUrl[..<comma].contains(";base64")
+            else {
+                reply(id, [:], ok: false, error: "That attachment could not be opened.")
+                return
+            }
+            let encoded = String(dataUrl[dataUrl.index(after: comma)...])
+            guard let data = Data(base64Encoded: encoded), !data.isEmpty, data.count <= 4 * 1024 * 1024,
+                  let url = writeTempFile(name: filename, data: data)
+            else {
+                reply(id, [:], ok: false, error: "That attachment could not be opened.")
+                return
+            }
+            guard let host = topViewController else {
+                reply(id, [:], ok: false, error: "FinanceHub could not open the attachment.")
+                return
+            }
+            let source = AttachmentPreviewSource(url: url)
+            let preview = QLPreviewController()
+            preview.dataSource = source
+            preview.delegate = self
+            previewSource = source
+            previewController = preview
+            host.present(preview, animated: true)
+            reply(id, ["shown": true, "file": url.lastPathComponent])
+
         case "print":
             guard let html = body["html"] as? String else {
                 reply(id, [:], ok: false, error: "The report had no content.")
@@ -429,6 +470,29 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
         default:
             reply(id, [:], ok: false, error: "Unknown FinanceHub shell request.")
         }
+    }
+
+    // MARK: - Attachment preview
+
+    private func dismissPreview() {
+        guard let preview = previewController else { return }
+        preview.dismiss(animated: false)
+        previewController = nil
+        cleanupPreviewFile()
+    }
+
+    nonisolated func previewControllerDidDismiss(_ controller: QLPreviewController) {
+        Task { @MainActor [weak self] in
+            self?.previewController = nil
+            self?.cleanupPreviewFile()
+        }
+    }
+
+    private func cleanupPreviewFile() {
+        if let url = previewSource?.url {
+            try? FileManager.default.removeItem(at: url)
+        }
+        previewSource = nil
     }
 
     // MARK: - Amount pad and receipt scan
@@ -536,5 +600,20 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
         else { return "\"\"" }
         // `["…"]` → `"…"`
         return String(json.dropFirst().dropLast())
+    }
+}
+
+/// One-file data source for Quick Look, used by the holiday attachment preview.
+private final class AttachmentPreviewSource: NSObject, QLPreviewControllerDataSource {
+    let url: URL
+
+    init(url: URL) {
+        self.url = url
+    }
+
+    func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+
+    func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+        url as NSURL
     }
 }

@@ -97,6 +97,33 @@ test('a backup with a malformed row is rejected before it can crash the engine',
   assert.equal(decodeBackupDataset({ ...valid, monthLocks: { '2026-11': {} } }), null);
 });
 
+test('a holiday cost line keeps a valid attachment and transaction link through a backup', () => {
+  const attachment = {
+    name: 'booking.pdf',
+    mime: 'application/pdf',
+    size: 13,
+    data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 test').toString('base64')}`,
+  };
+  const decoded = decodeBackupDataset({
+    ...valid,
+    holidays: {
+      2026: [{ event: 'Hotel', start: '2026-12-22', end: '2026-12-29', nights: 7, transactionRow: 42, attachment }],
+    },
+  });
+  assert.ok(decoded);
+  assert.equal((decoded.holidays?.['2026']?.[0] as any).transactionRow, 42);
+  assert.equal((decoded.holidays?.['2026']?.[0] as any).attachment.name, 'booking.pdf');
+
+  const rejected = decodeBackupDataset({
+    ...valid,
+    holidays: {
+      2026: [{ event: 'Hotel', start: '2026-12-22', end: '2026-12-29', nights: 7, attachment: { ...attachment, data: 'data:text/html;base64,PHNjcmlwdD4=' } }],
+    },
+  });
+  assert.equal(rejected, null, 'an unsafe holiday attachment fails the restore');
+  assert.equal(decodeBackupDataset({ ...valid, holidays: { 2026: 'not a list' } }), null);
+});
+
 test('a backup carrying the newer optional collections is accepted', () => {
   const decoded = decodeBackupDataset({
     ...valid,

@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewProps } from '../types';
 import { Badge, Empty, Field, Section, Table } from '../components';
 import { dateUk, gbp, parseMoney } from '../format';
+import { CAPACITY_LIMITS, datasetBytes } from '../../../core/capacity';
 import { daysBetween, groupHolidayTrips, nightsBetween } from '../../../core/holidays';
+import { isHolidayAttachment, type HolidayAttachment } from '../../../core/holidayAttachments';
+import { attachmentSizeLabel, openHolidayAttachment, readHolidayAttachment } from '../holidayAttachments';
+import { costPrefillFromTransaction, transactionMatchesQuery, txOptionLabel } from '../holidayCostLink';
 
 type Holiday = {
   event?: string;
@@ -16,6 +20,10 @@ type Holiday = {
   totalText?: string;
   totalPence?: number | null;
   address?: string;
+  /** The transaction log row this cost line was matched to. */
+  transactionRow?: number;
+  /** One photo or PDF stored with the cost line. */
+  attachment?: HolidayAttachment;
 };
 
 type HolidayRow = { year: number; index: number; holiday: Holiday };
@@ -32,6 +40,38 @@ type HolidayDraft = {
   address: string;
   notes: string;
 };
+
+type CostDraft = {
+  label: string;
+  amount: string;
+  paid: string;
+  ref: string;
+  notes: string;
+  transactionRow: number | null;
+  attachment: HolidayAttachment | null;
+  autoLabel: string;
+  autoAmount: string;
+};
+
+const TX_OPTIONS_LIMIT = 250;
+
+function emptyCostDraft(): CostDraft {
+  return {
+    label: '',
+    amount: '',
+    paid: '✓ Paid',
+    ref: '',
+    notes: '',
+    transactionRow: null,
+    attachment: null,
+    autoLabel: '',
+    autoAmount: '',
+  };
+}
+
+function holidayAttachmentOf(holiday: Holiday): HolidayAttachment | null {
+  return isHolidayAttachment(holiday.attachment) ? holiday.attachment : null;
+}
 
 function emptyDraft(): HolidayDraft {
   return {
@@ -98,7 +138,11 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
   const [editing, setEditing] = useState<HolidayRow | null>(null);
   const [adding, setAdding] = useState(false);
   const [costFor, setCostFor] = useState<CostTarget | null>(null);
-  const [costDraft, setCostDraft] = useState({ label: '', amount: '', paid: '✓ Paid', ref: '', notes: '' });
+  const [editingCost, setEditingCost] = useState<HolidayRow | null>(null);
+  const [costDraft, setCostDraft] = useState<CostDraft>(emptyCostDraft);
+  const [txQuery, setTxQuery] = useState('');
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const attachmentRead = useRef(0);
   const [openTrips, setOpenTrips] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<HolidayDraft>(emptyDraft);
@@ -113,6 +157,22 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
   const otherYears = [...new Set(allRows.filter((row) => row.year !== year).map((row) => row.year))].sort();
   const asOf = ds.settings.asOfDate;
   const trips = groupHolidayTrips(rows, (row) => row.holiday);
+  // Newest transactions first, so the picker opens on the rows most likely to
+  // match a recent booking or receipt.
+  const sortedTransactions = useMemo(
+    () => [...ds.transactions].sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row),
+    [ds.transactions],
+  );
+  const txSearch = txQuery.trim().toLowerCase();
+  const matchingTransactions = useMemo(() => {
+    if (!txSearch) return sortedTransactions;
+    return sortedTransactions.filter((tx) => transactionMatchesQuery(tx, txSearch));
+  }, [sortedTransactions, txSearch]);
+  const selectedTx = costDraft.transactionRow === null
+    ? undefined
+    : ds.transactions.find((tx) => tx.row === costDraft.transactionRow);
+  const txOptions = matchingTransactions.slice(0, TX_OPTIONS_LIMIT);
+  if (selectedTx && !txOptions.some((tx) => tx.row === selectedTx.row)) txOptions.unshift(selectedTx);
   const formOpen = adding || Boolean(editing);
   // The form's own count as the dates change: 22 to 29 December is 8 days, 7 nights.
   const draftDays = draft.start ? daysBetween(draft.start, draft.end || draft.start) : null;
@@ -209,6 +269,10 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
   });
 
   const openAdd = () => {
+    attachmentRead.current += 1;
+    setAttachmentBusy(false);
+    setTxQuery('');
+    setEditingCost(null);
     setCostFor(null);
     setEditing(null);
     setAdding(true);
@@ -217,40 +281,149 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
   };
 
   const openCostLine = (target: CostTarget) => {
+    attachmentRead.current += 1;
+    setAttachmentBusy(false);
+    setTxQuery('');
     setAdding(false);
     setEditing(null);
-    setCostDraft({ label: '', amount: '', paid: '✓ Paid', ref: '', notes: '' });
+    setEditingCost(null);
+    setCostDraft(emptyCostDraft());
     setCostFor(target);
     returnKey.current = target.key;
   };
 
+  const openEditCostLine = (target: CostTarget, row: HolidayRow) => {
+    attachmentRead.current += 1;
+    setAttachmentBusy(false);
+    setTxQuery('');
+    setAdding(false);
+    setEditing(null);
+    setEditingCost(row);
+    setCostDraft({
+      label: row.holiday.event ?? '',
+      amount: typeof row.holiday.totalPence === 'number' ? (row.holiday.totalPence / 100).toFixed(2) : '',
+      paid: row.holiday.paid ?? '',
+      ref: row.holiday.ref ?? '',
+      notes: row.holiday.notes ?? '',
+      transactionRow: typeof row.holiday.transactionRow === 'number' ? row.holiday.transactionRow : null,
+      attachment: holidayAttachmentOf(row.holiday),
+      autoLabel: '',
+      autoAmount: '',
+    });
+    setCostFor(target);
+    returnKey.current = target.key;
+  };
+
+  const chooseTransaction = (value: string) => {
+    if (!value) {
+      setCostDraft((current) => ({ ...current, transactionRow: null }));
+      return;
+    }
+    const tx = ds.transactions.find((candidate) => candidate.row === Number(value));
+    if (!tx) return;
+    const { label: autoLabel, amount: autoAmount } = costPrefillFromTransaction(tx);
+    setCostDraft((current) => ({
+      ...current,
+      transactionRow: tx.row,
+      label: !current.label.trim() || current.label === current.autoLabel ? autoLabel : current.label,
+      amount: !current.amount.trim() || current.amount === current.autoAmount ? autoAmount : current.amount,
+      autoLabel,
+      autoAmount,
+    }));
+  };
+
+  const pickAttachment = async (file: File | undefined) => {
+    if (!file) return;
+    const ticket = ++attachmentRead.current;
+    setAttachmentBusy(true);
+    try {
+      const attachment = await readHolidayAttachment(file);
+      if (attachmentRead.current !== ticket) return;
+      setCostDraft((current) => ({ ...current, attachment }));
+      notify(`${attachment.mime === 'application/pdf' ? 'PDF' : 'Photo'} ready: ${attachment.name}`);
+    } catch (error) {
+      if (attachmentRead.current !== ticket) return;
+      notify(error instanceof Error && error.message ? error.message : 'That file could not be read');
+    } finally {
+      if (attachmentRead.current === ticket) setAttachmentBusy(false);
+    }
+  };
+
+  const clearAttachment = () => {
+    attachmentRead.current += 1;
+    setAttachmentBusy(false);
+    setCostDraft((current) => ({ ...current, attachment: null }));
+  };
+
+  const openAttachment = (attachment: HolidayAttachment, name: string) => {
+    void openHolidayAttachment(attachment).then((opened) => {
+      if (!opened) notify(`${name} could not be opened`);
+    });
+  };
+
   const saveCostLine = () => {
     if (!costFor) return;
+    if (attachmentBusy) return notify('Wait for the photo or PDF to finish loading');
     const label = costDraft.label.trim();
     if (!label) return notify('Name the cost line, e.g. Hotel, car park or travel insurance');
+    if (costDraft.attachment && !isHolidayAttachment(costDraft.attachment)) {
+      notify('That attachment could not be saved. Choose the file again');
+      return;
+    }
+    if (costDraft.attachment) {
+      const currentBytes = datasetBytes(ds);
+      const replacedChars = editingCost?.row.holiday.attachment?.data.length ?? 0;
+      const addedChars = costDraft.attachment.data.length + costDraft.attachment.name.length - replacedChars;
+      if (addedChars > 0 && currentBytes + addedChars >= CAPACITY_LIMITS.warnBytes
+        && !confirm('This photo or PDF brings the budget near its storage warning limit. Keep a backup and continue?')) {
+        return;
+      }
+    }
     const amount = costDraft.amount.trim();
+    const existing = editingCost?.row.holiday;
     const next: Holiday = {
+      ...(existing ?? {}),
       event: label,
       start: costFor.start,
       end: costFor.end,
       nights: '-',
       paid: costDraft.paid,
-      totalPence: amount ? parseMoney(amount) : null,
+      totalPence: amount ? parseMoney(amount) : existing?.totalPence ?? null,
+      totalText: amount ? undefined : existing?.totalText,
       ref: costDraft.ref.trim(),
       notes: costDraft.notes.trim(),
     };
+    if (costDraft.transactionRow !== null) next.transactionRow = costDraft.transactionRow;
+    else delete next.transactionRow;
+    if (costDraft.attachment) next.attachment = costDraft.attachment;
+    else delete next.attachment;
     update((dataset) => {
       dataset.holidays = dataset.holidays ?? {};
-      const key = String(costFor.year);
-      dataset.holidays[key] = [...(dataset.holidays[key] ?? []), next];
+      const key = String(editingCost ? editingCost.row.year : costFor.year);
+      const list = dataset.holidays[key] ?? [];
+      if (editingCost) {
+        if (!list[editingCost.row.index]) return;
+        list[editingCost.row.index] = next;
+        dataset.holidays[key] = list;
+      } else {
+        dataset.holidays[key] = [...list, next];
+      }
     });
     setOpenTrips((current) => new Set(current).add(costFor.key));
-    notify(`${label} added to ${costFor.trip}`);
+    notify(editingCost ? `${label} updated` : `${label} added to ${costFor.trip}`);
+    attachmentRead.current += 1;
+    setAttachmentBusy(false);
+    setEditingCost(null);
     setCostFor(null);
     revealTrip(costFor.key);
   };
 
   const openEdit = (row: HolidayRow) => {
+    attachmentRead.current += 1;
+    setAttachmentBusy(false);
+    setTxQuery('');
+    setEditingCost(null);
+    setCostFor(null);
     setAdding(false);
     setEditing(row);
     setDraft(draftFor(row.holiday));
@@ -260,7 +433,10 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
   const closeForm = () => {
     const key = returnKey.current;
     returnKey.current = null;
+    attachmentRead.current += 1;
+    setAttachmentBusy(false);
     setEditing(null);
+    setEditingCost(null);
     setAdding(false);
     setCostFor(null);
     setDraft(emptyDraft());
@@ -329,7 +505,8 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
       if (next.length === 0) delete dataset.holidays[key];
       else dataset.holidays[key] = next;
     });
-    if (editing?.year === row.year && editing.index === row.index) closeForm();
+    if ((editing?.year === row.year && editing.index === row.index)
+      || (editingCost && editingCost.row.year === row.year && editingCost.row.index === row.index)) closeForm();
     notify(`${name} removed`);
   };
 
@@ -348,7 +525,7 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
 
       {costFor && (
         <div ref={trackForm} style={{ padding: 16, borderBottom: '1px solid var(--line)' }}>
-          <h3 className="card-title">Add a cost line to {costFor.trip}</h3>
+          <h3 className="card-title">{editingCost ? `Edit cost line for ${costFor.trip}` : `Add a cost line to ${costFor.trip}`}</h3>
           <p className="card-sub">
             {costFor.start ? `${dateUk(costFor.start)} → ${dateUk(costFor.end || costFor.start)}` : 'No dates on this trip'} — the cost line shares the trip's dates and is totalled with it.
           </p>
@@ -366,9 +543,78 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
             </Field>
             <Field label="Reference"><input className="input" placeholder="Booking reference" value={costDraft.ref} onChange={(e) => setCostDraft({ ...costDraft, ref: e.target.value })} /></Field>
             <Field label="Notes"><input className="input" placeholder="e.g. Annual policy" value={costDraft.notes} onChange={(e) => setCostDraft({ ...costDraft, notes: e.target.value })} /></Field>
+            <div className="field" style={{ gridColumn: '1 / -1' }} role="group" aria-labelledby="holiday-cost-transaction-label">
+              <span id="holiday-cost-transaction-label">Transaction from the log (optional)</span>
+              <div style={{ display: 'grid', gap: 6 }}>
+                <input
+                  className="input"
+                  placeholder="Search by date, account, amount or comment…"
+                  aria-label="Search transaction log"
+                  value={txQuery}
+                  onChange={(e) => setTxQuery(e.target.value)}
+                />
+                <select
+                  className="select"
+                  aria-label="Transaction from the log"
+                  value={costDraft.transactionRow === null ? '' : String(costDraft.transactionRow)}
+                  onChange={(e) => chooseTransaction(e.target.value)}
+                >
+                  <option value="">No linked transaction</option>
+                  {txOptions.map((tx) => <option key={tx.row} value={String(tx.row)}>{txOptionLabel(tx)}</option>)}
+                </select>
+                <small>
+                  {matchingTransactions.length === 0
+                    ? 'No transactions match that search.'
+                    : matchingTransactions.length > TX_OPTIONS_LIMIT
+                      ? `Newest ${TX_OPTIONS_LIMIT} of ${matchingTransactions.length} matching transactions — type to narrow the list.`
+                      : `${matchingTransactions.length} matching transaction${matchingTransactions.length === 1 ? '' : 's'} · newest first.`}
+                </small>
+                {selectedTx && (
+                  <div className="notice info" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span>Linked to {txOptionLabel(selectedTx)}</span>
+                    <button type="button" className="btn ghost sm" onClick={() => chooseTransaction('')}>Clear link</button>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <span>Photo or PDF (optional)</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <label className="btn ghost sm provider-upload">
+                  {attachmentBusy ? 'Reading file…' : costDraft.attachment ? 'Change photo or PDF' : 'Choose photo or PDF'}
+                  <input
+                    type="file"
+                    accept="image/*,.pdf,application/pdf"
+                    disabled={attachmentBusy}
+                    aria-label="Choose a photo or PDF"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      void pickAttachment(file);
+                    }}
+                  />
+                </label>
+                {costDraft.attachment && !attachmentBusy && (
+                  <>
+                    {costDraft.attachment.mime.startsWith('image/') ? (
+                      <img
+                        src={costDraft.attachment.data}
+                        alt=""
+                        style={{ width: 56, height: 42, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--line)' }}
+                      />
+                    ) : (
+                      <Badge tone="blue">PDF</Badge>
+                    )}
+                    <span className="muted small">{costDraft.attachment.name} · {attachmentSizeLabel(costDraft.attachment.size)}</span>
+                    <button type="button" className="btn ghost sm" onClick={clearAttachment}>Remove</button>
+                  </>
+                )}
+              </div>
+              <small>Photos are resized to save space · PDF up to 1 MB. Stored with the budget and its backups.</small>
+            </div>
           </div>
           <div className="toolbar" style={{ borderBottom: 0, padding: '12px 0 0' }}>
-            <button className="btn primary" onClick={saveCostLine}>Add cost line</button>
+            <button className="btn primary" onClick={saveCostLine} disabled={attachmentBusy}>{editingCost ? 'Save changes' : 'Add cost line'}</button>
             <button className="btn" onClick={closeForm}>Cancel</button>
           </div>
         </div>
@@ -445,6 +691,11 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
             const headlineTotal = trip.extras.length > 0 && trip.totalPence !== null
               ? <>{gbp(trip.totalPence)}<div className="muted small">trip total</div></>
               : totalLabel(row.holiday);
+            const attachment = holidayAttachmentOf(row.holiday);
+            const hasTransactionLink = typeof row.holiday.transactionRow === 'number';
+            const linkedTransaction = hasTransactionLink
+              ? ds.transactions.find((tx) => tx.row === row.holiday.transactionRow)
+              : undefined;
             return (
               <tr
                 key={`${row.year}-${row.index}-${row.holiday.event ?? 'holiday'}`}
@@ -466,6 +717,32 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
                   </div>
                   <div className="muted small">{row.year}{row.holiday.address ? ` · ${row.holiday.address}` : ''}</div>
                   {row.holiday.notes && <div className="muted small">{row.holiday.notes}</div>}
+                  {hasTransactionLink && (
+                    <div className="muted small">
+                      {linkedTransaction
+                        ? `Linked transaction: ${txOptionLabel(linkedTransaction)}`
+                        : 'Linked transaction is no longer in the log'}
+                    </div>
+                  )}
+                  {attachment && (
+                    <div style={{ marginTop: 4 }}>
+                      <button
+                        type="button"
+                        className="btn ghost sm"
+                        onClick={() => openAttachment(attachment, row.holiday.event || 'attachment')}
+                        aria-label={`Open ${attachment.mime === 'application/pdf' ? 'PDF' : 'photo'} ${attachment.name}`}
+                      >
+                        {attachment.mime !== 'application/pdf' && (
+                          <img
+                            src={attachment.data}
+                            alt=""
+                            style={{ width: 28, height: 22, objectFit: 'cover', borderRadius: 3, border: '1px solid var(--line)' }}
+                          />
+                        )}
+                        {attachment.mime === 'application/pdf' ? 'View PDF' : 'View photo'} · {attachment.name}
+                      </button>
+                    </div>
+                  )}
                 </td>
                 <td className="nowrap">
                   {extra ? (
@@ -495,7 +772,12 @@ export function Holidays({ ds, year, update, notify }: ViewProps) {
                       onClick={() => openCostLine({ key: trip.key, trip: row.holiday.event || 'this trip', year: Number(trip.start.slice(0, 4)) || row.year, start: trip.start, end: trip.end })}
                     >Add cost line</button>
                   )}
-                  <button className="btn ghost sm" onClick={() => openEdit(row)}>Edit</button>
+                  <button
+                    className="btn ghost sm"
+                    onClick={() => extra
+                      ? openEditCostLine({ key: trip.key, trip: trip.headline.holiday.event || 'this trip', year: Number(trip.start.slice(0, 4)) || row.year, start: trip.start, end: trip.end }, row)
+                      : openEdit(row)}
+                  >Edit</button>
                   <button className="btn ghost sm" onClick={() => remove(row)}>Remove</button>
                 </td>
               </tr>

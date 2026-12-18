@@ -299,8 +299,8 @@ export const USER_GUIDE: GuideEntry[] = [
     summary: 'Trips, dates, payments and booking details.',
     steps: [
       'Add a trip with its destination, dates and expected total.',
-      'Record deposits and payments, and link them to transactions where useful.',
-      'Compare planned against actual spend as the trip approaches.',
+      'Use Add cost line for bookings, parking and insurance; link a transaction from the log and attach a photo or PDF receipt.',
+      'Expand the trip to open a linked transaction or attachment, and compare planned against actual spend as the trip approaches.',
     ],
     notes: [
       'Holiday spend still belongs in Transactions for the budget totals.',

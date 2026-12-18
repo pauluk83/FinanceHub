@@ -161,6 +161,16 @@ export async function saveNativeFile(filename: string, content: string, mime = '
   return false;
 }
 
+/**
+ * Opens a stored cost-line photo or PDF in Quick Look from the shell, so a
+ * data URL does not have to navigate in WKWebView. Returns false when the
+ * shell could not show it.
+ */
+export async function previewNativeAttachment(filename: string, dataUrl: string): Promise<boolean> {
+  const reply = await call('previewFile', { filename, dataUrl }, 60_000);
+  return reply?.shown === true;
+}
+
 /** Renders report HTML to a PDF in the shell and offers it to save, share or print. */
 export async function printNativeHtml(html: string, filename = 'financehub-report.pdf'): Promise<boolean> {
   const reply = await call('print', { html, filename }, 120_000);

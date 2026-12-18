@@ -765,11 +765,18 @@ test('the AI settings pane saves a key without a vault passphrase', async () => 
 
 test('a holiday trip can take extra cost lines', async () => {
   const { Holidays } = await server.ssrLoadModule('/src/views/holidays.tsx');
+  const { attachmentSizeLabel } = await server.ssrLoadModule('/src/holidayAttachments.ts');
+  assert.equal(attachmentSizeLabel(2048), '2 KB');
+  assert.equal(attachmentSizeLabel(1024 * 1024), '1.0 MB');
   const ds = dataset({
+    transactions: [
+      { row: 1, date: '2026-08-01', account: 'Current', type: 'Expense', amountPence: 5000, comments: 'Airport parking', status: '', budgetTreatment: '' },
+    ],
     dataset: {
       holidays: {
         2026: [
           { event: 'Unity - Mum', start: '2026-08-01', end: '2026-08-05', nights: 4, totalPence: 40000, paid: '✓ Paid' },
+          { event: 'Airport parking', start: '2026-08-01', end: '2026-08-05', nights: '-', totalPence: 5000, paid: '✓ Paid', transactionRow: 1 },
         ],
         2027: [
           { event: 'Mum 2027', start: '2027-04-17', end: '2027-04-24', nights: 7, totalPence: 30000, paid: '✓ Paid' },

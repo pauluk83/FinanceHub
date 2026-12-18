@@ -9,6 +9,7 @@ and the build time.
 
 ### Changed
 - Deduct a bill due today from the dashboard balance before the next bank import
+- Link holiday cost lines to transaction log rows and attach a photo or PDF
 
 ## [2026.12.13] — 13 December 2026
 

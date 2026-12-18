@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.18",
-  "buildId": "38776776c1b6",
+  "buildId": "605147a8abf9",
   "builtAt": "2026-12-18",
-  "builtAtTime": "2026-12-18T06:35:30.371Z",
+  "builtAtTime": "2026-12-18T07:27:32.392Z",
   "releases": [
     {
       "version": "2026.12.18",
@@ -16,7 +16,8 @@ export const APP_CHANGELOG: AppChangelog = {
         {
           "title": "Changed",
           "items": [
-            "Deduct a bill due today from the dashboard balance before the next bank import"
+            "Deduct a bill due today from the dashboard balance before the next bank import",
+            "Link holiday cost lines to transaction log rows and attach a photo or PDF"
           ]
         }
       ]

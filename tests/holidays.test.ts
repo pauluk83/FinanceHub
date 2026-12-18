@@ -3,6 +3,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { daysBetween, groupHolidayTrips, nightsBetween, rekeyHolidaysByStartYear } from '../core/holidays.ts';
+import {
+  cleanHolidayAttachmentName,
+  holidayAttachmentName,
+  holidayAttachmentProblem,
+  isHolidayAttachment,
+  isHolidayImageFile,
+  isHolidayPdfFile,
+  MAX_HOLIDAY_ATTACHMENT_NAME,
+  MAX_HOLIDAY_PDF_BYTES,
+  MAX_HOLIDAY_PDF_DATA_CHARS,
+} from '../core/holidayAttachments.ts';
+import { costPrefillFromTransaction, transactionMatchesQuery, txOptionLabel } from '../app/src/holidayCostLink.ts';
 
 type Row = {
   event?: string;
@@ -125,6 +137,81 @@ test('a holiday is filed under the year it starts', () => {
   assert.deepEqual(Object.keys(keyed).sort(), ['2026', '2027']);
   assert.deepEqual(keyed['2026'].map((row) => row.event), ['December']);
   assert.deepEqual(keyed['2027'].map((row) => row.event).sort(), ['Mum 2027', 'No date']);
+});
+
+test('a cost line attachment accepts a stored photo or PDF and refuses anything else', () => {
+  const pdf = {
+    name: 'booking.pdf',
+    mime: 'application/pdf',
+    size: 13,
+    data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 test').toString('base64')}`,
+  };
+  const photo = {
+    name: 'receipt.jpg',
+    mime: 'image/jpeg',
+    size: 4,
+    data: `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64')}`,
+  };
+  assert.equal(isHolidayAttachment(pdf), true);
+  assert.equal(isHolidayAttachment(photo), true);
+  assert.equal(isHolidayAttachment({ ...pdf, data: 'data:text/html;base64,PHNjcmlwdD4=' }), false, 'another data type is refused');
+  assert.equal(isHolidayAttachment({ ...pdf, data: 'javascript:alert(1)' }), false, 'a script URL is refused');
+  assert.equal(isHolidayAttachment({ ...pdf, mime: 'image/png' }), false, 'the MIME must match the data URL');
+  assert.equal(isHolidayAttachment({ ...pdf, name: '' }), false);
+  assert.equal(isHolidayAttachment({ ...pdf, size: 0 }), false);
+  assert.equal(
+    isHolidayAttachment({ ...pdf, data: `data:application/pdf;base64,${'A'.repeat(MAX_HOLIDAY_PDF_DATA_CHARS)}` }),
+    false,
+    'a PDF over the data limit is refused',
+  );
+});
+
+test('the cost line file picker checks the file type and size before reading it', () => {
+  assert.equal(holidayAttachmentProblem(null), 'Choose a photo or PDF.');
+  assert.equal(holidayAttachmentProblem({ name: 'empty.pdf', type: 'application/pdf', size: 0 }), 'That file is empty.');
+  assert.match(holidayAttachmentProblem({ name: 'big.pdf', type: 'application/pdf', size: MAX_HOLIDAY_PDF_BYTES + 1 }) ?? '', /under 1 MB/);
+  assert.equal(holidayAttachmentProblem({ name: 'booking.pdf', type: 'application/pdf', size: MAX_HOLIDAY_PDF_BYTES }), null);
+  assert.equal(holidayAttachmentProblem({ name: 'IMG_0001.HEIC', type: 'image/heic', size: 5000 }), null);
+  assert.equal(holidayAttachmentProblem({ name: 'receipt.png', type: 'image/png', size: 5000 }), null);
+  assert.equal(holidayAttachmentProblem({ name: 'notes.txt', type: 'text/plain', size: 5000 }), 'Choose a JPEG, PNG or WebP photo, or a PDF.');
+  assert.equal(isHolidayPdfFile({ name: 'statement.PDF', type: '' }), true);
+  assert.equal(isHolidayImageFile({ name: 'IMG_0001.HEIC', type: '' }), true);
+  assert.equal(isHolidayImageFile({ name: 'notes.txt', type: 'text/plain' }), false);
+});
+
+test('attachment names lose folders and control characters', () => {
+  assert.equal(cleanHolidayAttachmentName('C:\\Users\\me\\receipt.pdf'), 'receipt.pdf');
+  assert.equal(cleanHolidayAttachmentName('../../secret/booking.jpg'), 'booking.jpg');
+  assert.equal(cleanHolidayAttachmentName('bad\u0000name\n.pdf'), 'badname.pdf');
+  assert.equal(cleanHolidayAttachmentName('   '), 'attachment');
+});
+
+test('the final attachment name always keeps its extension and fits the stored limit', () => {
+  const longName = `${'a'.repeat(118)}.pdf`;
+  const pdfName = holidayAttachmentName(longName, '.pdf');
+  assert.equal(pdfName.length, MAX_HOLIDAY_ATTACHMENT_NAME);
+  assert.match(pdfName, /\.pdf$/);
+  const photoName = holidayAttachmentName(`${'b'.repeat(300)}.HEIC`, '.jpg');
+  assert.equal(photoName.length, MAX_HOLIDAY_ATTACHMENT_NAME);
+  assert.match(photoName, /\.jpg$/);
+  assert.equal(holidayAttachmentName('receipt.PNG', '.jpg'), 'receipt.jpg');
+  assert.equal(holidayAttachmentName('holiday.booking.pdf', '.pdf'), 'holiday.booking.pdf');
+  assert.equal(holidayAttachmentName('.pdf', '.pdf'), 'attachment.pdf');
+  assert.equal(holidayAttachmentName('C:\\Users\\me\\receipt.pdf', '.pdf'), 'receipt.pdf');
+});
+
+test('transaction picker helpers format, search and prefill from a log row', () => {
+  const tx = {
+    row: 12, date: '2026-08-01', account: 'Current', type: 'Expense', amountPence: 12345,
+    comments: 'Hotel deposit', status: '', budgetTreatment: '',
+  };
+  assert.equal(txOptionLabel(tx), '01/08/2026 · Current · Hotel deposit · £123.45');
+  assert.equal(transactionMatchesQuery(tx, 'hotel'), true);
+  assert.equal(transactionMatchesQuery(tx, '123.45'), true);
+  assert.equal(transactionMatchesQuery(tx, 'parking'), false);
+  assert.equal(transactionMatchesQuery(tx, '  '), true);
+  assert.deepEqual(costPrefillFromTransaction(tx), { label: 'Hotel deposit', amount: '123.45' });
+  assert.deepEqual(costPrefillFromTransaction({ ...tx, comments: '  ' }), { label: 'Expense', amount: '123.45' });
 });
 
 test('two real trips on the same dates stay separate and cost lines attach to the latest', () => {

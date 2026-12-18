@@ -1,6 +1,7 @@
 import type { Dataset } from '../../core/engine';
 import { isCalendarDate } from '../../core/dates.ts';
 import { stripReceiptIds } from '../../core/receipts.ts';
+import { isHolidayAttachment } from '../../core/holidayAttachments.ts';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -110,6 +111,14 @@ export function decodeBackupDataset(value: unknown): Dataset | null {
     if (!record(parsed[key])) return null;
   }
   if (parsed.monthLocks !== undefined && !record(parsed.monthLocks)) return null;
+
+  for (const list of Object.values(parsed.holidays as Record<string, unknown>)) {
+    if (!Array.isArray(list)) return null;
+    for (const row of list) {
+      if (!record(row)) continue;
+      if (row.attachment !== undefined && !isHolidayAttachment(row.attachment)) return null;
+    }
+  }
 
   // A null or half-written row used to pass the shape check and then crash the
   // engine after it had replaced the live budget, so every row is checked here.
