@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Menu, dialog, shell, ipcMain, session } = require('electron');
+const { app, BrowserWindow, Menu, Notification, dialog, shell, ipcMain, session } = require('electron');
 const http = require('http');
 const crypto = require('crypto');
 const path = require('path');
@@ -351,6 +351,7 @@ function registerStarlingBank() {
     }));
   }));
 }
+
 
 function registerSecureStorage() {
   try {
@@ -713,7 +714,10 @@ async function checkForUpdate(current) {
     if (text.length > 1024 * 1024) throw new Error('The update manifest is too large');
     const manifest = validateManifest(JSON.parse(text));
 
-    if (!shouldOfferUpdate({ version: app.getVersion(), buildId: current.buildId }, manifest)) {
+    // The build time orders two builds of the same version, so a publish that
+    // was made before this build can never replace it.
+    const builtAt = typeof current.builtAt === 'string' ? current.builtAt : '';
+    if (!shouldOfferUpdate({ version: app.getVersion(), buildId: current.buildId, builtAt }, manifest)) {
       return publishUpdate({ phase: 'current' });
     }
 
@@ -1028,6 +1032,110 @@ function registerPrint() {
   });
 }
 
+/** Alerts the page scheduled, by alert id, so a new set replaces the old one. */
+const notificationTimers = new Map();
+/** setTimeout stores a signed 32-bit delay, so a far-away alert is re-armed. */
+const MAX_NOTIFICATION_DELAY = 2 ** 31 - 1;
+/** The same ceiling the iPhone shell keeps, so both platforms agree. */
+const NOTIFICATION_LIMIT = 60;
+
+function clearNotificationTimers() {
+  for (const timer of notificationTimers.values()) clearTimeout(timer);
+  notificationTimers.clear();
+}
+
+/** Bring the window back, or make one when the page was closed. */
+function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  mainWindow.focus();
+}
+
+/** A tap on a toast opens the section the alert belongs to. */
+function openNotificationView(view) {
+  focusMainWindow();
+  const win = mainWindow;
+  if (!win || win.isDestroyed()) return;
+  const deliver = () => {
+    if (win.isDestroyed()) return;
+    try {
+      win.webContents.send('notifications:open', { view: typeof view === 'string' ? view : '' });
+    } catch (error) {
+      console.error('Could not tell the page which alert was opened:', error);
+    }
+  };
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', deliver);
+  else deliver();
+}
+
+function showBudgetNotification(item) {
+  notificationTimers.delete(item.id);
+  if (!Notification.isSupported()) return;
+  const toast = new Notification({ title: item.title, body: item.body, silent: false });
+  toast.on('click', () => openNotificationView(item.view));
+  toast.show();
+}
+
+/**
+ * Arm one alert. A far date is re-armed when the timer that can wait no longer
+ * fires, so a bill due in a year still arrives instead of firing at once.
+ */
+function armBudgetNotification(item) {
+  const delay = Date.parse(item.at) - Date.now();
+  if (!Number.isFinite(delay) || delay < 0) return;
+  if (delay > MAX_NOTIFICATION_DELAY) {
+    notificationTimers.set(item.id, setTimeout(() => armBudgetNotification(item), MAX_NOTIFICATION_DELAY));
+    return;
+  }
+  notificationTimers.set(item.id, setTimeout(() => showBudgetNotification(item), delay));
+}
+
+/** Keep the fields a toast needs, and drop anything the page got wrong. */
+function cleanNotificationItems(value) {
+  if (!Array.isArray(value)) return [];
+  const items = [];
+  const seen = new Set();
+  for (const raw of value) {
+    if (items.length >= NOTIFICATION_LIMIT) break;
+    if (!raw || typeof raw !== 'object') continue;
+    const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+    const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+    const when = Date.parse(typeof raw.at === 'string' ? raw.at : '');
+    if (!id || id.length > 200 || !title || !Number.isFinite(when) || seen.has(id)) continue;
+    seen.add(id);
+    items.push({
+      id,
+      title: title.slice(0, 120),
+      body: typeof raw.body === 'string' ? raw.body.slice(0, 240) : '',
+      at: new Date(when).toISOString(),
+      view: typeof raw.view === 'string' ? raw.view.slice(0, 40) : '',
+    });
+  }
+  return items;
+}
+
+/**
+ * Windows notifications. The page owns the alert set; the main process owns the
+ * clock, so a minimised or hidden window still gets its bill alert at 09:00.
+ */
+function registerNotifications() {
+  ipcMain.handle('notifications:status', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted renderer');
+    return { supported: Notification.isSupported(), scheduled: notificationTimers.size };
+  });
+  ipcMain.handle('notifications:schedule', (event, items) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted renderer');
+    // A new list replaces the old one, so a bill that was paid cannot fire.
+    clearNotificationTimers();
+    for (const item of cleanNotificationItems(items)) armBudgetNotification(item);
+    return { scheduled: notificationTimers.size, supported: Notification.isSupported() };
+  });
+}
+
 function registerWindowClose() {
   ipcMain.on('app:close-ready', (event) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -1183,6 +1291,7 @@ if (!hasSingleInstanceLock) {
     registerUpdater();
     registerPrint();
     registerWindowClose();
+    registerNotifications();
     registerOAuthCallback();
     startStoreServer();
     watchStoreHost();
@@ -1211,6 +1320,8 @@ if (!hasSingleInstanceLock) {
 }
 
 app.on('will-quit', () => {
+  // A toast timer must not keep the process alive after the app quits.
+  clearNotificationTimers();
   updateController?.abort();
   updateController = null;
   if (installTimer) clearTimeout(installTimer);

@@ -52,6 +52,8 @@ contextBridge.exposeInMainWorld('financeHubDesktop', {
       transactions: (params) => ipcRenderer.invoke('bank:starling:transactions', params),
     },
   },
+  // Open Banking through Enable Banking. The application ID and private key
+  // stay in the main process; the page only hears whether one is saved.
   print: {
     pdf: (html, filename) => ipcRenderer.invoke('print:pdf', { html, filename }),
   },
@@ -74,6 +76,15 @@ contextBridge.exposeInMainWorld('financeHubDesktop', {
       const listener = (_event, state) => callback(state);
       ipcRenderer.on('updater:state', listener);
       return () => ipcRenderer.removeListener('updater:state', listener);
+    },
+  },
+  notifications: {
+    status: () => ipcRenderer.invoke('notifications:status'),
+    schedule: (items) => ipcRenderer.invoke('notifications:schedule', items),
+    onOpen: (callback) => {
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on('notifications:open', listener);
+      return () => ipcRenderer.removeListener('notifications:open', listener);
     },
   },
 });

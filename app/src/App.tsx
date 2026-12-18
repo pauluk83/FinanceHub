@@ -34,6 +34,11 @@ import { APP_VERSION } from './version';
 import { APP_CHANGELOG } from './appChangelog.generated';
 import { deliverPushAlerts } from './push';
 import { scheduleNativeBudgetNotifications } from './nativeNotifications';
+import {
+  isDesktopShell,
+  onDesktopNotificationOpen,
+  scheduleDesktopBudgetNotifications,
+} from './desktopNotifications';
 // Screens load on demand so the first paint carries only the shell, the engine
 // and the dashboard. The import lists stay explicit so a missing view fails the
 // build rather than silently rendering an empty screen.
@@ -1229,6 +1234,16 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     void scheduleNativeBudgetNotifications(budgetNotifications);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pushSignature]);
+
+  // Windows toasts. The main process holds the clock, so a minimised or hidden
+  // window still gets its 09:00 bill alert; a tap reopens the app on that view.
+  useEffect(() => {
+    if (!isDesktopShell()) return;
+    void scheduleDesktopBudgetNotifications(budgetNotifications);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pushSignature]);
+
+  useEffect(() => onDesktopNotificationOpen((target) => setView(target)), []);
 
   const showNavTip = (event: { currentTarget: HTMLElement }, label: string, text: string) => {
     if (!text) return;

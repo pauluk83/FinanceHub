@@ -1,4 +1,5 @@
 import type { Dataset, Engine } from '../../core/engine';
+import { savingsPlan } from '../../core/savingsPlan.ts';
 
 /**
  * The AI assistant talks to OpenRouter with the owner's own key. The key lives
@@ -83,6 +84,7 @@ export function budgetSnapshot(ds: Dataset, engine: Engine, year: number, month:
     providers: Object.keys(ds.providers ?? {}),
     monthLocks: Object.keys(ds.monthLocks ?? {}),
     view: engine.dashboard(year, month),
+    plan: savingsPlan(ds, engine, year, month),
   };
 }
 

@@ -13,19 +13,34 @@ import {
   normaliseProfile, parseDelimited, type CsvDelimiter, type CsvProfile,
 } from '../../../../core/csvMapping';
 import { batchLockedMonths, commitImportBatch, undoImportBatch } from '../../../../core/reconciliation';
-import { classifyAccount, importAccountTarget } from '../../../../core/accounts';
-import { normaliseCategory, normaliseTags } from '../../../../core/categories';
+import { classifyAccount, importAccountTarget, PSEUDO_ACCOUNTS } from '../../../../core/accounts';
+import { categoryOptions, normaliseCategory, normaliseTags } from '../../../../core/categories';
 import { ruleFieldText, suggestForTransaction, type ImportRule } from '../../../../core/importRules';
 import { mergeStagedRows, type StageCandidate, type StageRow } from './staging';
 import { StarlingFeedSection } from './starlingFeed';
 import { onIncomingImport, takeIncomingImport } from '../../incomingImport';
+import { extractPdfText } from '../../../../core/pdfText';
+import { looksLikePdf, parseStatementLines, statementToCsv } from '../../../../core/pdfStatement';
+import { useAiSettings } from '../../aiKeyStore';
+import { aiSettingsFromVault } from '../../aiVault';
+import {
+  applyGuess, askGuess, buildGuessRequest, monthlyPicture, type MonthlyPicture,
+} from '../../aiImport';
 
 /** One parser for the built-in path and the column-mapping wizard. */
 const parseCsv = (text: string, delimiter: CsvDelimiter = ',') => parseDelimited(text, delimiter);
 
-export function ImportView({ ds, update, go, notify }: ViewProps) {
+export function ImportView({ ds, update, go, notify, userId, vaultSession }: ViewProps) {
   const [staging, setStaging] = useState<StageRow[]>([]);
+  // The AI pass: the key comes from the vault when it is unlocked, else from
+  // this device's saved key, so the button only appears to someone who has one.
+  const device = useAiSettings(userId);
+  const aiSettings = aiSettingsFromVault(vaultSession) ?? (device.settings.apiKey ? device.settings : null);
+  const [guessing, setGuessing] = useState(false);
+  const [picture, setPicture] = useState<MonthlyPicture | null>(null);
   const [fileName, setFileName] = useState('');
+  // What a PDF statement gave us: pages read and rows found, or why not.
+  const [pdfNote, setPdfNote] = useState('');
   const [error, setError] = useState('');
   const [rawGrid, setRawGrid] = useState<string[][] | null>(null);
   const [rawDelimiter, setRawDelimiter] = useState<CsvDelimiter>(',');
@@ -45,12 +60,14 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
   // own order is kept for rows on the same date.
   const reviewRows = [...staging].sort((a, b) => b.date.localeCompare(a.date));
 
-  const isStarlingRow = (id: string) => id.startsWith('starling_');
-  /** A person target only applies to a Starling import; a bank target applies anywhere. */
+  // A bank feed (Starling or Enable Banking) is the only place a person can be
+  // the target, because only there does the money leave the owner's own account.
+  const isBankFeedRow = (id: string) => id.startsWith('starling_');
+  /** A person target only applies to a bank feed import; a bank target applies anywhere. */
   const allowedRuleTarget = (id: string, target: string | undefined): string | undefined => {
     const name = String(target ?? '').trim();
     if (!name) return undefined;
-    if (isStarlingRow(id)) return name;
+    if (isBankFeedRow(id)) return name;
     return ds.people.some((entry) => entry.shortName === name) ? undefined : name;
   };
 
@@ -66,7 +83,13 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
       // A PIP or UC credit is unticked only when the Income page already carries
       // that payment; one the schedule does not have stays ticked.
       const benefit = isScheduledBenefitRow(ds, candidate);
-      const target = allowedRuleTarget(candidate.id, suggestion.targetAccount);
+      // A rule that names an account wins; otherwise the account chosen beside
+      // the bank feed (or in the grid) stays on the row.
+      const ruleTarget = allowedRuleTarget(candidate.id, suggestion.targetAccount);
+      const chosenTarget = candidate.targetAccount
+        ? allowedRuleTarget(candidate.id, candidate.targetAccount)
+        : undefined;
+      const target = ruleTarget ?? chosenTarget;
       const keepRule = Boolean(target) || Boolean(suggestion.category) || suggestion.tags.length > 0 || Boolean(suggestion.name);
       // The rules sheet is the only naming authority: the merchant dictionary
       // seeds those rules, so a name amended or removed there takes effect here.
@@ -81,7 +104,8 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         category: suggestion.category || undefined,
         tags: suggestion.tags.length > 0 ? suggestion.tags : undefined,
         targetAccount: target,
-        accountSource: target ? ('rule' as const) : undefined,
+        // The account chosen beside the feed is a default, not the owner's edit
+        // in this grid, so a rule that names someone still moves the row.
         ruleId: keepRule ? suggestion.rule?.id : undefined,
         ruleLabel: keepRule && suggestion.rule ? (suggestion.rule.label || ruleFieldText(suggestion.rule)) : undefined,
       };
@@ -125,7 +149,11 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
         account,
         amountPence: base.amountPence,
       });
-      const target = manual ? base.targetAccount : allowedRuleTarget(base.id, suggestion.targetAccount);
+      // A rule wins; otherwise the row keeps the account it already carries —
+      // the feed's default, or the account the owner chose in this grid.
+      const target = manual
+        ? base.targetAccount
+        : allowedRuleTarget(base.id, suggestion.targetAccount) ?? base.targetAccount;
       const keepRule = Boolean(target) || Boolean(suggestion.category) || suggestion.tags.length > 0 || Boolean(suggestion.name);
       return {
         ...base,
@@ -143,6 +171,40 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
   const applySuggestions = () => {
     applyRulesToStaging(ds.importRules ?? []);
     notify('Rule suggestions applied in the review grid — nothing has been added yet');
+  };
+
+  /**
+   * One AI pass over the unique merchants in the grid. It fills empty cells only,
+   * and the monthly picture below the metrics is an estimate from the staged rows
+   * alone. Nothing is posted from either; the owner reviews every row.
+   */
+  const guessWithAi = async () => {
+    if (!aiSettings || staging.length === 0) return;
+    // People are a bank feed target only, so they are offered here only when a
+    // bank row is in the grid — the same rule the account lists follow.
+    const accounts = [
+      ...ds.accounts.map((entry) => entry.name),
+      ...PSEUDO_ACCOUNTS,
+      ...(staging.some((row) => isBankFeedRow(row.id))
+        ? ds.people.filter((person) => person.active !== false).map((person) => person.shortName)
+        : []),
+    ];
+    const request = buildGuessRequest({ rows: staging, transactions: ds.transactions ?? [], accounts });
+    if (!request) return notify('There is nothing in the grid to label yet');
+    setGuessing(true);
+    try {
+      const guess = await askGuess(aiSettings, request);
+      const applied = applyGuess(staging, guess);
+      setStaging(applied.rows);
+      setPicture(monthlyPicture(applied.rows));
+      notify(applied.filled === 0
+        ? 'The AI had no new labels for these rows — nothing changed'
+        : `AI filled ${applied.filled} row${applied.filled === 1 ? '' : 's'} — check them before adding`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'The AI guess did not finish');
+    } finally {
+      setGuessing(false);
+    }
   };
 
   /** A person's name rule and category rule are saved together, then applied. */
@@ -185,6 +247,9 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
   const stageText = (name: string, text: string) => {
     setFileName(name);
     setError('');
+    if (!/\.pdf$/i.test(name)) setPdfNote('');
+    // A new file is a new picture; the estimate must not outlive its rows.
+    setPicture(null);
     const sizeProblem = csvFileProblem(text.length);
     if (sizeProblem) {
       setStaging([]);
@@ -219,6 +284,12 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
     stageCandidates(candidates, name);
   };
 
+  /**
+   * A picked file is read by its content, not its name: a PDF statement is read
+   * on this device and its rows go through the same CSV staging path, so
+   * dedupe, the import window and the rules behave exactly as they do for an
+   * export. A scan with no text layer says so instead of guessing.
+   */
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     const fileProblem = csvFileProblem(file.size);
@@ -228,7 +299,48 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
       setError(fileProblem);
       return;
     }
-    stageText(file.name, await file.text());
+    // A PDF is recognised by its magic bytes, so a renamed file cannot slip a
+    // binary into the CSV reader. Everything else keeps the CSV text path.
+    const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+    if (!looksLikePdf(head)) {
+      setPdfNote('');
+      stageText(file.name, await file.text());
+      return;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    setFileName(file.name);
+    setStaging([]);
+    setPicture(null);
+    setError('');
+    setPdfNote('Reading the statement…');
+    try {
+      const pdf = await extractPdfText(bytes);
+      if (pdf.scanned) {
+        setPdfNote('');
+        setError('That statement is a picture, so there is no text to read. Ask the bank for a text PDF or a CSV export.');
+        return;
+      }
+      // Some PDFs draw their letters with a font that carries no letter table, so
+      // the page comes back as codes, not words. Say that plainly.
+      if (!/[A-Za-z]{2}/.test(pdf.text)) {
+        setPdfNote('');
+        setError('That PDF stores its letters in a way this reader cannot open, so there are no words to read. Ask the bank for a CSV export of the same period.');
+        return;
+      }
+      const parsed = parseStatementLines(pdf.lines);
+      const pages = pdf.pages === 1 ? '1 page' : `${pdf.pages} pages`;
+      if (parsed.rows.length === 0) {
+        const sample = pdf.lines.find((line) => line.trim()) ?? '';
+        setPdfNote(`Read ${pages} from ${file.name}: ${pdf.lines.length} line${pdf.lines.length === 1 ? '' : 's'} of text, but found no rows.`);
+        setError(sample ? `${parsed.reason} The first line read was “${sample.slice(0, 120)}”.` : parsed.reason);
+        return;
+      }
+      setPdfNote(`Read ${pages} from ${file.name}: ${parsed.rows.length} row${parsed.rows.length === 1 ? '' : 's'}${parsed.skipped ? `, ${parsed.skipped} other line${parsed.skipped === 1 ? '' : 's'} skipped` : ''}.`);
+      stageText(file.name, statementToCsv(parsed.rows));
+    } catch {
+      setPdfNote('');
+      setError('That PDF could not be read. Try the bank’s CSV export instead.');
+    }
   };
 
   // A CSV sent from the iPhone share sheet or opened from Files. It was queued
@@ -298,12 +410,14 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
   const toggle = (id: string) => setStaging((rows) => rows.map((r) => (r.id === id && !r.outOfWindow ? { ...r, add: !r.add } : r)));
 
   // The same resolution the commit uses, so the grid never shows one account
-  // while the row would land on another. Person accounts are Starling-only.
+  // while the row would land on another. Person accounts are bank-feed only.
   const targetFor = (row: StageRow) => importAccountTarget(row.targetAccount, account, ds, {
-    allowPeople: isStarlingRow(row.id),
+    allowPeople: isBankFeedRow(row.id),
   });
   const personAccountNames = ds.people.filter((person) => person.active !== false).map((person) => person.shortName);
-  const rowAccountNames = [...ds.accounts.map((entry) => entry.name), ...personAccountNames];
+  // Petrol and Other are cash ledgers, not bank accounts, but a bank row can be
+  // moved to one, so every account list that can move a row offers them.
+  const rowAccountNames = [...ds.accounts.map((entry) => entry.name), ...personAccountNames, ...PSEUDO_ACCOUNTS];
 
   const commit = () => {
     if (ready.length === 0) return;
@@ -329,6 +443,7 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
     });
     notify(`${ready.length} transactions appended${movedTo ? ` — As-of date moved to ${dateUk(movedTo)}` : ''} — nothing was auto-posted`);
     setStaging([]);
+    setPicture(null);
     setFileName('');
   };
 
@@ -351,15 +466,20 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
       <Section
         className="import-csv"
         title="Bank CSV import"
-        sub="Bank CSV export → flagged review → ready to add. Rows are never posted automatically."
+        sub="Bank CSV export or PDF statement → flagged review → ready to add. Rows are never posted automatically."
       >
         <div className="toolbar">
           <select className="select" aria-label="Import into account" value={account} onChange={(e) => setAccount(e.target.value)}>
             {ds.accounts.length === 0 && <option value={account}>{account}</option>}
-            {ds.accounts.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
+            <optgroup label="Bank accounts">
+              {ds.accounts.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
+            </optgroup>
+            <optgroup label="Cash accounts">
+              {PSEUDO_ACCOUNTS.map((name) => <option key={name} value={name}>{name}</option>)}
+            </optgroup>
           </select>
-          <input className="input" type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} />
-          <span className="muted small">{fileName || 'Choose a bank CSV export'}</span>
+          <input className="input" type="file" accept=".csv,.pdf,text/csv,application/pdf" onChange={(e) => onFile(e.target.files?.[0])} />
+          <span className="muted small">{fileName || 'Choose a bank CSV export or PDF statement'}</span>
           <div className="toolbar-spacer" />
           <Badge tone="blue">Open period {dateUk(ds.settings.lockCutoff)} → {dateUk(importThrough)}</Badge>
         </div>
@@ -369,6 +489,19 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
           <div className="metric"><span>Duplicates (±1 day)</span><strong>{duplicateCount}</strong></div>
           <div className="metric"><span>Out of window</span><strong>{outsideCount}</strong></div>
         </div>
+        {pdfNote && <div className="muted small" style={{ padding: '0 14px 12px' }}>{pdfNote}</div>}
+        {picture && staging.length > 0 && (
+          <div className="muted small" style={{ padding: '0 14px 12px', display: 'grid', gap: 4 }}>
+            <div>
+              First monthly picture from {picture.months} staged month{picture.months === 1 ? '' : 's'}: about{' '}
+              <strong>{gbp(picture.incomePence)}</strong> in and <strong>{gbp(picture.spendPence)}</strong> out.
+            </div>
+            {picture.byCategory.length > 0 && (
+              <div>{picture.byCategory.slice(0, 6).map((entry) => `${entry.category} ${gbp(entry.monthlyPence)}`).join(' · ')}</div>
+            )}
+            <div>An estimate from the staged rows only — nothing has been added to the log.</div>
+          </div>
+        )}
         {error && <div style={{ padding: 14 }}><div className="notice danger">{error}</div></div>}
         {staging.length > 0 ? (
           <>
@@ -405,11 +538,14 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
                         <optgroup label="Bank accounts">
                           {ds.accounts.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
                         </optgroup>
-                        {personAccountNames.length > 0 && isStarlingRow(r.id) && (
+                        {personAccountNames.length > 0 && isBankFeedRow(r.id) && (
                           <optgroup label="People">
                             {personAccountNames.map((name) => <option key={name} value={name}>{name}</option>)}
                           </optgroup>
                         )}
+                        <optgroup label="Cash accounts">
+                          {PSEUDO_ACCOUNTS.map((name) => <option key={name} value={name}>{name}</option>)}
+                        </optgroup>
                       </select>
                     </td>
                     <td>{r.type}</td>
@@ -453,6 +589,16 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
                 Rows before {dateUk(ds.settings.lockCutoff)} or after {dateUk(importThrough)} cannot be added.
               </span>
               <div className="toolbar-spacer" />
+              <button
+                className="btn ghost"
+                type="button"
+                aria-label="Guess categories from history"
+                title={aiSettings ? 'Name each merchant’s category, tags and account with the AI' : 'Add an OpenRouter key in Settings → AI first'}
+                disabled={staging.length === 0 || guessing || !aiSettings}
+                onClick={() => void guessWithAi()}
+              >
+                {guessing ? 'Guessing…' : 'Guess with AI'}
+              </button>
               <button className="btn ghost" type="button" disabled={staging.length === 0 || (ds.importRules ?? []).length === 0} onClick={applySuggestions}>
                 Apply rule suggestions
               </button>
@@ -461,7 +607,7 @@ export function ImportView({ ds, update, go, notify }: ViewProps) {
             </div>
           </>
         ) : (
-          <Empty>Load a bank CSV export to build the review grid. Nothing is imported until you confirm.</Empty>
+          <Empty>Load a bank CSV export or a PDF statement to build the review grid. Nothing is imported until you confirm.</Empty>
         )}
       </Section>
 

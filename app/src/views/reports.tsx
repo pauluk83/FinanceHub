@@ -5,6 +5,7 @@ import { download, gbp, MONTH_LONG, parseMoney, pct, toCsv } from '../format';
 import { buildExcelWorkbook, buildPrintReport } from '../../../core/exporters';
 import { buildAccountantPack } from '../../../core/accountantPack';
 import { categoryTargets, spendReport, targetProgress } from '../../../core/reports';
+import { CAP_PRESETS, capSpend } from '../../../core/caps';
 import { printHtml } from '../print';
 import { normaliseCategory } from '../../../core/categories';
 
@@ -20,6 +21,8 @@ export function Reports({ ds, engine, year, month, update, notify }: ViewProps) 
   const targets = useMemo(() => targetProgress(ds, year, periodMonth), [ds, year, periodMonth]);
   const targetMap = useMemo(() => new Map(targets.map((entry) => [entry.category, entry])), [targets]);
   const savedTargets = categoryTargets(ds);
+  const savedCapAmounts = useMemo(() => new Map((Array.isArray(ds.spendingCaps) ? ds.spendingCaps : []).map((cap) => [cap.id, cap.amountPence])), [ds]);
+  const capSpendNow = useMemo(() => capSpend(ds, year, periodMonth), [ds, year, periodMonth]);
   const periodLabel = wholeYear ? `${year}` : `${MONTH_LONG[month - 1]} ${year}`;
   const top = report.categories[0];
 
@@ -34,6 +37,24 @@ export function Reports({ ds, engine, year, month, update, notify }: ViewProps) 
       d.categoryTargets = next;
     });
     notify(pence > 0 ? `Target for ${name} set to ${gbp(pence)} a month` : `Target for ${name} removed`);
+  };
+
+  const saveCap = (id: string, label: string, pence: number) => {
+    update((d) => {
+      const current = Array.isArray(d.spendingCaps) ? d.spendingCaps : [];
+      const rest = current.filter((cap) => cap.id !== id);
+      d.spendingCaps = pence > 0 ? [...rest, { id, label, amountPence: pence }] : rest;
+    });
+    notify(pence > 0 ? `Cap for ${label} set to ${gbp(pence)} a month` : `Cap for ${label} removed`);
+  };
+
+  const usePlanCaps = () => {
+    update((d) => {
+      const current = Array.isArray(d.spendingCaps) ? d.spendingCaps : [];
+      const known = new Set(current.map((cap) => cap.id));
+      d.spendingCaps = [...current, ...CAP_PRESETS.filter((preset) => !known.has(preset.id)).map((preset) => ({ id: preset.id, label: preset.label, amountPence: preset.defaultPence }))];
+    });
+    notify('The plan caps are in place');
   };
 
   const exportAccountantPack = () => {
@@ -176,6 +197,63 @@ export function Reports({ ds, engine, year, month, update, notify }: ViewProps) 
         <div className="notice info" style={{ margin: 16 }}>
           Targets are report-only: they never change a balance, a total or a locked month. A target is stored as a monthly amount;
           the yearly view compares twelve months of spend against twelve monthly targets. Entries are saved when you leave the field.
+        </div>
+      </Section>
+
+      <Section
+        title="Monthly caps"
+        sub={`${periodLabel} · a cap covers the whole habit, not just one category label`}
+        actions={<button className="btn ghost" onClick={usePlanCaps}>Use plan figures</button>}
+      >
+        <Table head={['Cap', 'Spent', 'Monthly cap', 'Left', 'Progress', '']} numHead={[1, 2, 3]}>
+          {CAP_PRESETS.map((preset) => {
+            const amountPence = savedCapAmounts.get(preset.id) ?? 0;
+            const spentPence = capSpendNow[preset.id]?.spentPence ?? 0;
+            const capPence = periodMonth === null ? amountPence * 12 : amountPence;
+            const ratio = capPence > 0 ? spentPence / capPence : 0;
+            return (
+              <tr key={preset.id}>
+                <td>
+                  <strong>{preset.label}</strong>
+                  <div className="muted small">{preset.description}</div>
+                </td>
+                <td className="num">{gbp(spentPence)}</td>
+                <td className="num">
+                  <input
+                    key={`cap-${preset.id}-${amountPence}`}
+                    className="table-input"
+                    inputMode="decimal"
+                    aria-label={`Monthly cap for ${preset.label}`}
+                    defaultValue={amountPence ? (amountPence / 100).toFixed(2) : ''}
+                    placeholder="Set cap"
+                    onBlur={(event) => {
+                      const next = parseMoney(event.target.value);
+                      if (next !== amountPence) saveCap(preset.id, preset.label, next);
+                    }}
+                  />
+                </td>
+                <td className="num">
+                  {capPence > 0 ? (
+                    <span className={capPence - spentPence < 0 ? 'amount neg' : ''}>{gbp(capPence - spentPence)}</span>
+                  ) : '—'}
+                </td>
+                <td style={{ minWidth: 120 }}>
+                  {capPence > 0 ? (
+                    <>
+                      <Bar value={ratio} tone={ratio > 1 ? 'red' : ratio >= 0.8 ? 'amber' : 'accent'} />
+                      <div className="muted small">{pct(ratio, 0)} of cap</div>
+                    </>
+                  ) : <span className="muted small">No cap</span>}
+                </td>
+                <td>{amountPence > 0 ? <button className="btn ghost sm" onClick={() => saveCap(preset.id, preset.label, 0)}>Remove</button> : null}</td>
+              </tr>
+            );
+          })}
+        </Table>
+        <div className="notice info" style={{ margin: 16 }}>
+          A cap warns you at 80% of the figure and again when you pass it. Amazon matches Amazon rows, Loans matches money to a person
+          or a row marked as a loan, Food matches food shops and takeaways, and Petrol matches fuel. A cap is report-only: it never
+          changes a balance or a locked month.
         </div>
       </Section>
 

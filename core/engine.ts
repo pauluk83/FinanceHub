@@ -164,6 +164,13 @@ export interface SavingsAccount {
   excludeFromNetWorth?: boolean;
 }
 
+/** A monthly cap the owner sets; `id` names a preset in `core/caps.ts`. */
+export interface SpendingCap {
+  id: string;
+  label: string;
+  amountPence: number;
+}
+
 export interface Dataset {
   settings: {
     targetYear: number; startMonth: number; currency: string; monthsInYear: number;
@@ -205,6 +212,8 @@ export interface Dataset {
   categories?: string[];
   /** Monthly report-only targets by category, in pence (R16). */
   categoryTargets?: Record<string, number>;
+  /** Monthly spending caps for a merchant, a person or a category, in pence. */
+  spendingCaps?: SpendingCap[];
   /** Manually recorded insurance, MOT, tenancy and other expiry dates (R15). */
   expiries?: Expiry[];
   holidays?: Record<string, any[]>;

@@ -11,6 +11,7 @@ import {
 } from '../ai';
 import { useAiSettings } from '../aiKeyStore';
 import { aiSettingsFromVault } from '../aiVault';
+import { takePlanQuestion } from '../planQuestion';
 
 type ChatEntry = {
   role: 'user' | 'assistant';
@@ -45,7 +46,8 @@ export function AssistantView({ ds, engine, year, month, update, notify, userId,
     : device.settings;
   const loading = vault ? false : device.loading;
   const [messages, setMessages] = useState<ChatEntry[]>([]);
-  const [question, setQuestion] = useState('');
+  // The Savings plan hands one question over on open; reading it clears it.
+  const [question, setQuestion] = useState(() => takePlanQuestion());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -114,6 +116,7 @@ export function AssistantView({ ds, engine, year, month, update, notify, userId,
           {loading
             ? 'Opening the saved key…'
             : 'Save your OpenRouter key in Settings → AI and the chat opens here — no vault passphrase needed.'}
+          {!loading && question && <div className="notice info" style={{ marginTop: 10 }}>Your plan question is ready: “{question}”</div>}
         </Empty>
       </Section>
     );

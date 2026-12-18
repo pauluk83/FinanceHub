@@ -3,6 +3,7 @@ import type { ViewProps } from '../types';
 import { Badge, Empty, Field, Section, Table } from '../components';
 import { gbp, MONTH_LONG } from '../format';
 import { normaliseCategory, normaliseTags } from '../../../core/categories';
+import { PSEUDO_ACCOUNTS } from '../../../core/accounts';
 import {
   RULE_FIELDS,
   RULE_OPERATORS,
@@ -138,6 +139,9 @@ export function RulesView({ ds, update, notify }: ViewProps) {
                   ))}
                 </optgroup>
               )}
+              <optgroup label="Cash accounts">
+                {PSEUDO_ACCOUNTS.map((name) => <option key={name} value={name}>{name}</option>)}
+              </optgroup>
             </select>
           </Field>
           <button className="btn primary" type="button" onClick={add}>Add rule</button>

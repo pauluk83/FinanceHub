@@ -33,6 +33,7 @@ export function UpdateCheckSection({ notify }: { notify: (message: string) => vo
   const nativeShell = isNativeShell();
   const canCheck = Boolean(window.financeHubDesktop?.updater) || !nativeShell;
   const running = { version: APP_VERSION, buildId: APP_CHANGELOG.buildId };
+  const currentBuild = { ...running, builtAt: APP_CHANGELOG.builtAtTime };
   const changelogCurrent = changelogMatchesBuild(APP_CHANGELOG);
   const newestNote = APP_CHANGELOG.releases[0]?.version ?? 'none';
 
@@ -43,7 +44,7 @@ export function UpdateCheckSection({ notify }: { notify: (message: string) => vo
       let latest: LatestBuild | null = null;
       let source = '';
       if (bridge) {
-        const state = await bridge.check(running);
+        const state = await bridge.check(currentBuild);
         if (state.phase === 'current') {
           latest = running;
           source = 'the desktop updater';

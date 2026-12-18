@@ -130,10 +130,11 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
         {/* The theme sits above the panes so a phone can change it without
             hunting through App, which is where it used to live alone. */}
         <div className="settings-theme">
-          <label className="settings-theme-label" htmlFor="settings-theme-select">Theme</label>
+          <span className="settings-theme-label">Theme</span>
           <select
             id="settings-theme-select"
             className="select settings-theme-select"
+            aria-label="Theme"
             value={theme}
             onChange={(event) => setTheme(event.target.value as Theme)}
           >

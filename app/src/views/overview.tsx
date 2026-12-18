@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ViewProps } from '../types';
 import { Badge, Bar, Card, Donut, Empty, Field, Money, Section, Table } from '../components';
 import { dateTimeUk, dateUk, gbp, MONTHS, MONTH_LONG, parseMoney, pct, todayIso } from '../format';
@@ -10,8 +10,19 @@ import { accountsNeedingReview } from '../../../core/accounts';
 import { providerBalancesForYear } from '../../../core/providerSnapshot';
 import { monthLockNetWorthSnapshot } from '../../../core/assets';
 import { targetsSummary } from '../../../core/reports';
+import { savingsPlan } from '../../../core/savingsPlan';
 import { buildStatementChecks, reconciliationGate, reconciliationKey, reconciliationRows } from '../../../core/reconciliation';
 import { applyIncomeRateChange, incomeRateTargets } from '../incomeSchedule';
+import { explainMonth, type ExplainWhich } from '../../../core/explain';
+import { ExplainPanel } from '../explainFigure';
+
+/** A headline figure stays a figure; the only clue is a quiet dotted underline. */
+const FIGURE_BUTTON = {
+  background: 'none', border: 0, padding: 0, margin: 0, font: 'inherit',
+  color: 'inherit', textAlign: 'left' as const, cursor: 'pointer',
+};
+const FIGURE_NUMBER = { textDecoration: 'underline dotted', textUnderlineOffset: '5px' };
+const EXPLAIN_LABEL: Record<ExplainWhich, string> = { income: 'Income', expenses: 'Expenses', net: 'Net' };
 
 /**
  * One glanceable judgment instead of three figures to combine in your head. A
@@ -50,8 +61,22 @@ function monthVerdict(locked: boolean, netPence: number, spentShare: number, inc
   };
 }
 
-export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, lastSavedAt, lastSyncedAt, feedbackItems, openFeedback, userEmail }: ViewProps) {
+export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, feedbackItems, openFeedback, userEmail }: ViewProps) {
   const d = engine.dashboard(year, month);
+  // The figure, the trail behind it, and the button that opened the trail, so
+  // closing the panel puts the reader back where they were.
+  const [explain, setExplain] = useState<ExplainWhich | null>(null);
+  const explainTrigger = useRef<HTMLElement | null>(null);
+  const openExplain = (which: ExplainWhich, element: HTMLElement | null) => {
+    explainTrigger.current = element;
+    setExplain(which);
+  };
+  const closeExplain = () => {
+    setExplain(null);
+    explainTrigger.current?.focus();
+    explainTrigger.current = null;
+  };
+  const explained = explain ? explainMonth(ds, engine, year, month, explain) : null;
   // The Starling tile shows the latest balance that is actually recorded: the
   // dataset's as-of date, or the newest ledger row when that is later. It never
   // runs ahead of the data into days that only hold scheduled/planned money.
@@ -136,9 +161,30 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
           <span className="eyebrow">Current month // FH telemetry</span>
           <h2>{MONTH_LONG[month - 1]} {year}</h2>
           <div className="hero-figures">
-            <div className="hero-figure"><span>Income</span><strong className="amount pos">{gbp(d.current.incomePence)}</strong></div>
-            <div className="hero-figure"><span>Expenses</span><strong className="amount neg">{gbp(d.current.expensesPence)}</strong></div>
-            <div className="hero-figure"><span>Net</span><strong className={`amount ${d.current.netPence < 0 ? 'neg' : 'pos'}`}>{gbp(d.current.netPence, { sign: true })}</strong></div>
+            <button
+              type="button" className="hero-figure" style={FIGURE_BUTTON}
+              aria-label="Explain income" title="Show the rows behind this figure"
+              onClick={(event) => openExplain('income', event.currentTarget)}
+            >
+              <span>Income</span>
+              <strong className="amount pos" style={FIGURE_NUMBER}>{gbp(d.current.incomePence)}</strong>
+            </button>
+            <button
+              type="button" className="hero-figure" style={FIGURE_BUTTON}
+              aria-label="Explain expenses" title="Show the rows behind this figure"
+              onClick={(event) => openExplain('expenses', event.currentTarget)}
+            >
+              <span>Expenses</span>
+              <strong className="amount neg" style={FIGURE_NUMBER}>{gbp(d.current.expensesPence)}</strong>
+            </button>
+            <button
+              type="button" className="hero-figure" style={FIGURE_BUTTON}
+              aria-label="Explain net" title="Show the rows behind this figure"
+              onClick={(event) => openExplain('net', event.currentTarget)}
+            >
+              <span>Net</span>
+              <strong className={`amount ${d.current.netPence < 0 ? 'neg' : 'pos'}`} style={FIGURE_NUMBER}>{gbp(d.current.netPence, { sign: true })}</strong>
+            </button>
           </div>
         </div>
         <div className="hero-side">
@@ -148,11 +194,11 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
           <div className="saved-meta">
             <span>Data as of <strong>{dateUk(ds.settings.asOfDate)}</strong></span>
             <span>Last saved <strong>{lastSavedAt ? dateTimeUk(lastSavedAt) : '—'}</strong></span>
-            {!isLocal && (
-              <span>{lastSyncedAt ? `Cloud synced ${dateTimeUk(lastSyncedAt)}` : 'Cloud sync pending'}</span>
-            )}
           </div>
         </div>
+        {explain && explained && (
+          <ExplainPanel label={EXPLAIN_LABEL[explain]} figure={explained} onClose={closeExplain} />
+        )}
         <div className="hero-telemetry" aria-hidden="true">
           <span className="hero-telemetry-label">YEAR {pct(yearProgress, 0)}</span>
           <Bar value={yearProgress} tone="accent" />
@@ -495,6 +541,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
             <span>Up next</span>
             <span className="deck-side-count">{dueNext.length === 0 ? 'clear' : `${dueNext.length} due`}</span>
           </div>
+          <SavingsPlanCard ds={ds} engine={engine} year={year} month={month} go={go} />
           <IncomeAndHolidayCards ds={ds} engine={engine} year={year} />
           <section className="panel due-next">
             <header className="panel-head">
@@ -523,6 +570,59 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, isLocal, last
         </aside>
       </div>
     </>
+  );
+}
+
+/**
+ * How the month is going against the savings plan, at a glance: the habits met,
+ * the pots, and the one action worth taking next. It reads the same plan the
+ * Savings page draws, so the two can never disagree.
+ */
+export function SavingsPlanCard({ ds, engine, year, month, go }: Pick<ViewProps, 'ds' | 'engine' | 'year' | 'month' | 'go'>) {
+  const plan = savingsPlan(ds, engine, year, month);
+  const over = plan.habits.filter((habit) => habit.state === 'over').length;
+  const close = plan.habits.filter((habit) => habit.state === 'close').length;
+  const tone = over > 0 ? 'red' : close > 0 ? 'amber' : 'green';
+  const verdict = over > 0
+    ? `${over} habit${over === 1 ? '' : 's'} over`
+    : plan.totalHabits > 0 && plan.doneHabits === plan.totalHabits
+      ? 'All habits met'
+      : 'Keeping on track';
+  const next = plan.actions[0];
+
+  return (
+    <section className="panel savings-plan-card" aria-label="Savings plan">
+      <header className="panel-head">
+        <div>
+          <h2>Savings plan</h2>
+          <p>How this month is going</p>
+        </div>
+        <button className="btn ghost sm" onClick={() => go('savings')}>Open</button>
+      </header>
+      <div style={{ padding: '0 16px 16px', display: 'grid', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Badge tone={tone}>{plan.doneHabits}/{plan.totalHabits} habits met</Badge>
+          <span className="muted small">{verdict}</span>
+        </div>
+        {plan.pots.slice(0, 2).map((pot) => (
+          <div key={pot.id}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <span className="muted small">{pot.name}</span>
+              <strong>{gbp(pot.balancePence)} / {gbp(pot.targetPence)}</strong>
+            </div>
+            <Bar value={pot.progress} tone={pot.done ? 'green' : pot.progress >= 0.5 ? 'accent' : 'amber'} />
+          </div>
+        ))}
+        {next ? (
+          <div className="notice warn" style={{ margin: 0 }}>
+            <strong>{next.title}</strong>
+            <div className="small">{next.detail}</div>
+          </div>
+        ) : (
+          <div className="muted small">Nothing to fix this month. Keep the caps as they are.</div>
+        )}
+      </div>
+    </section>
   );
 }
 

@@ -188,7 +188,7 @@ export function AppUpdatePrompt() {
     const unsubscribe = bridge.onState((next) => {
       if (alive) setState(next);
     });
-    bridge.check({ version: APP_VERSION, buildId: APP_CHANGELOG.buildId })
+    bridge.check({ version: APP_VERSION, buildId: APP_CHANGELOG.buildId, builtAt: APP_CHANGELOG.builtAtTime })
       .then((next) => { if (alive) setState(next); })
       .catch(() => { /* A launch check is best-effort and must not block the app. */ });
     return () => {

@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scheduleNativeBudgetNotifications, toNativeNotifications } from '../app/src/nativeNotifications.ts';
+import {
+  isDesktopShell,
+  scheduleDesktopBudgetNotifications,
+} from '../app/src/desktopNotifications.ts';
 import type { BudgetNotification } from '../core/notifications.ts';
 
 function notice(overrides: Partial<BudgetNotification> = {}): BudgetNotification {
@@ -87,4 +91,58 @@ test('the shell receives the set through syncNotifications', async () => {
     if (previous === undefined) delete root.financehubShell;
     else root.financehubShell = previous;
   }
+});
+
+type DesktopItem = { id: string; title: string; body: string; at: string; view?: string };
+
+async function withDesktopBridge(
+  schedule: (items: readonly DesktopItem[]) => Promise<{ supported?: boolean; scheduled?: number } | null>,
+  run: () => Promise<void>,
+) {
+  const root = globalThis as {
+    financeHubDesktop?: { notifications?: { schedule?: typeof schedule } };
+  };
+  const previous = root.financeHubDesktop;
+  try {
+    root.financeHubDesktop = { notifications: { schedule } };
+    await run();
+  } finally {
+    if (previous === undefined) delete root.financeHubDesktop;
+    else root.financeHubDesktop = previous;
+  }
+}
+
+test('the Windows app receives the same alerts as the phone', async () => {
+  const sent: (readonly DesktopItem[])[] = [];
+  await withDesktopBridge(async (items) => {
+    sent.push(items);
+    return { supported: true, scheduled: items.length };
+  }, async () => {
+    assert.equal(isDesktopShell(), true);
+    const count = await scheduleDesktopBudgetNotifications([notice()], at('2026-12-05T08:00:00'));
+    assert.equal(count, 1);
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]?.[0]?.id, 'financehub.bill:rent:2026-12-06');
+  assert.equal(sent[0]?.[0]?.title, 'Rent is due in 1 day');
+  const when = new Date(sent[0]?.[0]?.at ?? '');
+  assert.equal(when.getHours(), 9);
+  assert.equal(when.getDate(), 6);
+});
+
+test('an empty set still reaches Windows, so a paid bill cannot fire', async () => {
+  const sent: (readonly DesktopItem[])[] = [];
+  await withDesktopBridge(async (items) => {
+    sent.push(items);
+    return { supported: true, scheduled: 0 };
+  }, async () => {
+    assert.equal(await scheduleDesktopBudgetNotifications([], at('2026-12-05T08:00:00')), 0);
+  });
+  assert.equal(sent.length, 1, 'the main process is told to clear its timers');
+  assert.equal(sent[0]?.length, 0);
+});
+
+test('outside the desktop app nothing is scheduled', async () => {
+  assert.equal(isDesktopShell(), false);
+  assert.equal(await scheduleDesktopBudgetNotifications([notice()], at('2026-12-05T08:00:00')), 0);
 });

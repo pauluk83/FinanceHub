@@ -33,12 +33,24 @@ function manifestFor(buffer: Buffer, version = '2026.11.15', buildId = 'abcdef12
 }
 
 test('a newer version or a new build of the same version is offered', () => {
-  const manifest = { version: '2026.11.15', buildId: 'abcdef123456' };
+  const manifest = { version: '2026.11.15', buildId: 'abcdef123456', generatedAt: '2026-11-15T10:00:00.000Z' };
   assert.equal(shouldOfferUpdate({ version: '2026.11.14', buildId: '111111111111' }, manifest), true);
-  assert.equal(shouldOfferUpdate({ version: '2026.11.15', buildId: '111111111111' }, manifest), true);
+  assert.equal(shouldOfferUpdate({ version: '2026.11.15', buildId: '111111111111', builtAt: '2026-11-15T09:00:00.000Z' }, manifest), true);
   assert.equal(shouldOfferUpdate({ version: '2026.11.15', buildId: 'abcdef123456' }, manifest), false);
   assert.equal(shouldOfferUpdate({ version: '2026.11.16', buildId: '111111111111' }, manifest), false);
   assert.equal(compareVersions('2026.11.15', '2026.11.9'), 6);
+});
+
+test('a build published before the installed one is never installed', () => {
+  // Same day, same version, two builds. The published one is older, so taking it
+  // would undo the fixes the installed build carries.
+  const published = { version: '2026.12.11', buildId: '6a6f42774226', generatedAt: '2026-12-11T08:00:00.000Z' };
+  const installed = { version: '2026.12.11', buildId: 'ce32ab8c5edb', builtAt: '2026-12-11T19:12:00.000Z' };
+  assert.equal(shouldOfferUpdate(installed, published), false);
+  assert.equal(shouldOfferUpdate({ version: '2026.12.11', buildId: 'ce32ab8c5edb' }, published), false,
+    'an unknown build time keeps the installed build');
+  assert.equal(shouldOfferUpdate(installed, { ...published, generatedAt: '2026-12-11T20:00:00.000Z' }), true,
+    'a later build of the same version is offered');
 });
 
 test('the manifest names its own archive, and only as a plain .asar filename', () => {

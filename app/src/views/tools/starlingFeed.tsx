@@ -11,6 +11,7 @@ import {
 import type { StageCandidate, StageRow } from './staging';
 import { PersonImportPanel } from './personImportPanel';
 import type { ImportRule } from '../../../../core/importRules';
+import { PSEUDO_ACCOUNTS } from '../../../../core/accounts';
 import { currentStarlingBridge } from '../../starlingNative';
 
 type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
@@ -41,6 +42,16 @@ export function StarlingFeedSection({
   const [bankError, setBankError] = useState('');
   const [bankBalance, setBankBalance] = useState<StarlingBalance | null>(null);
   const [checking, setChecking] = useState(false);
+  // Where the reviewed rows land. Petrol and Other are cash ledgers, not bank
+  // accounts, so they are offered here as well as the bank and people accounts.
+  const [feedInto, setFeedInto] = useState(
+    ds.settings.primaryAccount || ds.accounts[0]?.name || '',
+  );
+  const intoNames = [
+    ...ds.accounts.map((entry) => entry.name),
+    ...ds.people.filter((person) => person.active !== false).map((person) => person.shortName),
+    ...PSEUDO_ACCOUNTS,
+  ];
   // Each account is checked once per visit, so switching accounts back and forth
   // does not pull the same month again.
   const pulledAccounts = useRef<Set<string>>(new Set());
@@ -191,6 +202,9 @@ export function StarlingFeedSection({
         type: row.type,
         pending: row.pending,
         outOfWindow: importOutOfWindow(row.date, ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
+        // The account chosen beside the Starling account; a rule that names an
+        // account still wins, and the owner can change any row in the grid.
+        ...(feedInto ? { targetAccount: feedInto } : {}),
       }));
       const pendingCount = rows.filter((row) => row.pending).length;
       void loadBalance(selected.accountUid);
@@ -359,6 +373,28 @@ export function StarlingFeedSection({
                       {entry.name}{entry.currency ? ` · ${entry.currency}` : ''}{entry.accountType ? ` · ${entry.accountType}` : ''}
                     </option>
                   ))}
+                </select>
+                <select
+                  className="select"
+                  aria-label="Add Starling rows into"
+                  value={feedInto}
+                  onChange={(event) => setFeedInto(event.target.value)}
+                  disabled={bankBusy}
+                >
+                  {!intoNames.includes(feedInto) && <option value={feedInto}>{feedInto || 'Choose an account'}</option>}
+                  <optgroup label="Bank accounts">
+                    {ds.accounts.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
+                  </optgroup>
+                  {ds.people.filter((person) => person.active !== false).length > 0 && (
+                    <optgroup label="People">
+                      {ds.people.filter((person) => person.active !== false).map((person) => (
+                        <option key={person.shortName} value={person.shortName}>{person.shortName}</option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label="Cash accounts">
+                    {PSEUDO_ACCOUNTS.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </optgroup>
                 </select>
                 <button className="btn" onClick={() => void loadStarlingAccounts()} disabled={bankBusy}>
                   {bankBusy ? 'Working…' : 'Refresh accounts'}

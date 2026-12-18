@@ -32,7 +32,7 @@ export interface DesktopUpdateState {
 }
 
 export interface DesktopUpdaterBridge {
-  check(current: { version: string; buildId: string }): Promise<DesktopUpdateState>;
+  check(current: { version: string; buildId: string; builtAt?: string }): Promise<DesktopUpdateState>;
   download(): Promise<DesktopUpdateState>;
   cancel(): Promise<DesktopUpdateState>;
   install(): Promise<{ ok: boolean; error?: string }>;

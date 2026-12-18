@@ -6,7 +6,7 @@
  * merged duplicate carries a zero amount so it cannot be counted twice. No
  * target or report figure is ever consumed by the calculation engine.
  */
-import type { Dataset } from './engine.ts';
+import type { Dataset, Tx } from './engine.ts';
 import { normaliseCategory, normaliseTags } from './categories.ts';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -39,8 +39,9 @@ function monthKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`;
 }
 
-function inWindow(ds: Dataset, year: number, month: number | null) {
-  return ds.transactions.filter((tx) => {
+/** Ordinary expense rows for one month (or the whole year): no income, no transfers, no generated bill rows. */
+export function expenseRows(ds: Dataset, year: number, month: number | null): Tx[] {
+  return (ds.transactions ?? []).filter((tx) => {
     if (tx.type !== 'Expense') return false;
     if (tx.budgetTreatment === 'Transfer') return false;
     if (tx.autoBill === true) return false;
@@ -50,6 +51,8 @@ function inWindow(ds: Dataset, year: number, month: number | null) {
     return true;
   });
 }
+
+const inWindow = expenseRows;
 
 function lines(counts: Map<string, { amountPence: number; count: number }>, totalPence: number): SpendLine[] {
   return [...counts.entries()]

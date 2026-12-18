@@ -9,6 +9,7 @@
 import type { Dataset, Engine } from './engine.ts';
 import { expiryReminders } from './billTimeline.ts';
 import { targetProgress } from './reports.ts';
+import { capProgress } from './caps.ts';
 
 export type NotificationKind = 'bill' | 'expiry' | 'account' | 'card' | 'target';
 export type NotificationSeverity = 'info' | 'warning' | 'critical';
@@ -176,6 +177,47 @@ function targetNotifications(ds: Dataset, today: string): BudgetNotification[] {
   return notices;
 }
 
+/**
+ * A spending cap is the early warning that one habit is drifting. The figure
+ * comes from the same cap progress the Reports page draws, so the alert and the
+ * bar can never disagree. Caps share the target kind, so they read and dismiss
+ * like any other spending warning.
+ */
+function capNotifications(ds: Dataset, today: string): BudgetNotification[] {
+  const caps = capProgress(ds, Number(today.slice(0, 4)), Number(today.slice(5, 7)));
+  if (caps.length === 0) return [];
+  const daysInMonth = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate();
+  const day = Math.min(daysInMonth, Math.max(1, Number(today.slice(8, 10)) || daysInMonth));
+  const month = today.slice(0, 7);
+  const notices: BudgetNotification[] = [];
+  for (const entry of caps) {
+    if (entry.spentPence <= 0) continue;
+    const base = `cap:${entry.id}:${month}`;
+    if (entry.ratio >= 1) {
+      notices.push({
+        id: `${base}:over`,
+        kind: 'target',
+        severity: 'critical',
+        title: `${entry.label} is over its monthly cap`,
+        detail: `Spent ${money(entry.spentPence)} of ${money(entry.amountPence)}; ${money(entry.spentPence - entry.amountPence)} over with ${daysInMonth - day} day${daysInMonth - day === 1 ? '' : 's'} left.`,
+        date: today,
+        view: 'reports',
+      });
+    } else if (entry.ratio >= 0.8) {
+      notices.push({
+        id: `${base}:near`,
+        kind: 'target',
+        severity: 'warning',
+        title: `${entry.label} is at ${Math.round(entry.ratio * 100)}% of its monthly cap`,
+        detail: `Spent ${money(entry.spentPence)} of ${money(entry.amountPence)}; ${money(entry.remainingPence)} left with ${daysInMonth - day} day${daysInMonth - day === 1 ? '' : 's'} to go.`,
+        date: today,
+        view: 'reports',
+      });
+    }
+  }
+  return notices;
+}
+
 function expiryNotifications(ds: Dataset, today: string, horizonDays: number): BudgetNotification[] {
   return expiryReminders(ds, today, horizonDays).map((item) => ({
     id: `expiry:${item.id}:${item.date}`,
@@ -193,7 +235,7 @@ export function buildBudgetNotifications(ds: Dataset, engine: Engine, options: N
   const horizonDays = Math.max(0, Math.min(60, options.horizonDays ?? 7));
   const horizon = addDays(today, horizonDays);
   const dismissed = ds.settings.notificationDismissed ?? {};
-  return [...billNotifications(ds, engine, today, horizon), ...expiryNotifications(ds, today, horizonDays), ...balanceNotifications(ds, engine, today), ...targetNotifications(ds, today)]
+  return [...billNotifications(ds, engine, today, horizon), ...expiryNotifications(ds, today, horizonDays), ...balanceNotifications(ds, engine, today), ...targetNotifications(ds, today), ...capNotifications(ds, today)]
     .filter((notification) => !dismissed[notification.id])
     .sort((a, b) => {
       const rank: Record<NotificationSeverity, number> = { critical: 0, warning: 1, info: 2 };

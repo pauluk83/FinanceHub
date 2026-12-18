@@ -136,9 +136,12 @@ function validateManifest(value) {
 }
 
 /**
- * A same-version release is a new build when its content id changes. A lower
- * version is never offered, because a force-moved tag can be older than the
- * installed app.
+ * A same-version release is a new build when its content id changes, but only a
+ * build made after the installed one is offered. A rebuild publishes a different
+ * id for the same version, so an id alone cannot order two builds; the publish
+ * time can. A lower version is never offered, because a force-moved tag can be
+ * older than the installed app. When either time is unknown the installed build
+ * stays: going backwards loses fixes and is worse than waiting for the next one.
  */
 function shouldOfferUpdate(current, manifest) {
   if (!current || typeof current.version !== 'string' || typeof current.buildId !== 'string') {
@@ -148,7 +151,11 @@ function shouldOfferUpdate(current, manifest) {
   const order = compareVersions(manifest.version, current.version);
   if (order > 0) return true;
   if (order < 0) return false;
-  return manifest.buildId !== current.buildId;
+  if (manifest.buildId === current.buildId) return false;
+  const published = Date.parse(String(manifest.generatedAt ?? ''));
+  const installed = Date.parse(String(current.builtAt ?? ''));
+  if (!Number.isFinite(published) || !Number.isFinite(installed)) return false;
+  return published > installed;
 }
 
 /**

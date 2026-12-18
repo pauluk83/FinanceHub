@@ -5,11 +5,34 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.13] — 13 December 2026
+
+### Changed
+- Read a Starling PDF export: a printed plus, the running balance and a footer after the amount no longer stop a row, and a word split into runs no longer gets spaces inside it
+- Read PDF statements whose fonts sit on the pages node or carry no letter table, so the letters are read instead of a line of invisible codes
+- Place PDF text by the page's own matrices, so a statement drawn with one matrix per block and a small text scale reads rows and columns instead of one glued line
+- Monthly spending caps for Amazon, lottery, loans, food and petrol, with warnings at 80% and when a cap is passed
+- Savings plan: pots, monthly habits marked off, next actions, and an AI handoff
+- Savings plan wording: keep the cap name in the advice, and show a pending plan question in the assistant
+- Petrol cap set to the real fuel average of £90 a month
+- Petrol cap set to the real fuel average of £90 a month
+- Dashboard card for the savings plan: habits met, pots and the next action
+- Savings plan money text with thousands separators
+
 ## [2026.12.11] — 11 December 2026
 
 ### Changed
 - Bridge test interface, review fixes and a simpler shell
 - Theme picker labelled once so the phone test finds it
+- Offer the Petrol and Other cash accounts in the import account lists
+- Choose the account Starling rows land on, including Petrol and Other
+- Never install a published build that is older than the one running
+- Windows alerts at 09:00 and an AI guess for imported rows
+- Windows alerts at 09:00 and an AI guess for imported rows
+- Connect a UK bank with Enable Banking, and remove the cloud sync line from Current month
+- Show which countries the bank link can reach, and say when Enable Banking lists no UK banks
+- Remove the Enable Banking card and its code
+- Read a bank statement PDF in Import, and explain any Current month figure
 
 ## [2026.12.9] — 9 December 2026
 
