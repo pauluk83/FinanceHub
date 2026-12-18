@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.18] — 18 December 2026
+
+### Changed
+- Deduct a bill due today from the dashboard balance before the next bank import
+
 ## [2026.12.13] — 13 December 2026
 
 ### Changed

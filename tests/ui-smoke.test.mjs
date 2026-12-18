@@ -286,6 +286,41 @@ test('the dashboard no longer warns about duplicates in any month', async () => 
   assert.doesNotMatch(novemberViewWithDuplicates, /Review in Data health/);
 });
 
+test('the dashboard balance deducts a bill due today before the next bank import', async () => {
+  const { Dashboard } = await server.ssrLoadModule('/src/views/overview.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const now = new Date();
+  const iso = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const today = iso(now);
+  const yesterday = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const ds = dataset({
+    settings: {
+      targetYear: year,
+      asOfDate: yesterday,
+      lockCutoff: `${year}-${String(month).padStart(2, '0')}-01`,
+      anchorDate: yesterday,
+    },
+    dataset: {
+      accounts: [{ name: 'Current', targetPence: 0, openingPence: 20_000, sortOrder: 1, active: true }],
+      cards: [],
+      bills: [{
+        name: 'PureGym', amountPence: 950, dueDay: now.getDate(), linkedSheet: '', frequency: 'Monthly',
+        latestBalancePence: 0, latestPaymentPence: 0, sortOrder: 1, active: true,
+        effectiveFrom: '', paymentMethod: 'Direct Debit', baseAmountPence: 950, baseDueDay: now.getDate(),
+      }],
+      transactions: [],
+    },
+  });
+  const engine = buildEngine(ds, { today });
+  assert.equal(engine.starlingBalance(yesterday), 20_000, 'yesterday still holds the whole balance');
+  assert.equal(engine.starlingBalance(today), 19_050, 'today deducts the bill from midnight');
+  const html = render(Dashboard, props(ds, { engine, year, month }));
+  assert.match(html, /Current balance<\/h3><p class="card-sub">As of \d{2}\/\d{2}\/\d{4}<\/p><\/div><\/header><div class="kpi-value pos">£190\.50<\/div>/);
+  assert.match(html, /Account balance<\/h3><p class="card-sub">Across 1 bank accounts<\/p><\/div><\/header><div class="kpi-value neutral">£190\.50<\/div>/);
+});
+
 test('account security renders passkey and deletion controls without authenticator setup', async () => {
   const { AccountSecuritySection } = await server.ssrLoadModule('/src/views/accountSecurity.tsx');
   const cloud = render(AccountSecuritySection, props({}, { isLocal: false }));

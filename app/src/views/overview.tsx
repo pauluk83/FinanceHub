@@ -77,16 +77,17 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
     explainTrigger.current = null;
   };
   const explained = explain ? explainMonth(ds, engine, year, month, explain) : null;
-  // The Starling tile shows the latest balance that is actually recorded: the
-  // dataset's as-of date, or the newest ledger row when that is later. It never
-  // runs ahead of the data into days that only hold scheduled/planned money.
+  const today = todayIso();
+  // Latest recorded date: the dataset's as-of date, or the newest ledger row when
+  // that is later. A bill due today counts from midnight, though, so the balance
+  // runs to today even before the next bank import moves the recorded date on.
   const recordedThrough = ds.transactions.reduce((latest, t) => (t.date > latest ? t.date : latest), ds.settings.asOfDate);
-  const starlingLive = engine.starlingBalance(recordedThrough);
-  // The account total reads the same recorded date, so the two tiles always agree.
-  const accountsRecorded = engine.accountBalances(recordedThrough);
+  const balanceThrough = today > recordedThrough ? today : recordedThrough;
+  const starlingLive = engine.starlingBalance(balanceThrough);
+  // The account total reads the same cutoff, so the two tiles always agree.
+  const accountsRecorded = engine.accountBalances(balanceThrough);
   const accountTotalRecorded = accountsRecorded.reduce((sum, a) => sum + a.balancePence, 0);
   const categoryTargets = targetsSummary(ds, year, month);
-  const today = todayIso();
 
   const ytd = d.ytd;
   const refMonths = (ds.reference?.months ?? []) as any[];
@@ -261,7 +262,7 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
           <Card
             title={`${mainAccount} balance`}
             value={gbp(starlingLive)}
-            sub={`Recorded to ${dateUk(recordedThrough)}`}
+            sub={`As of ${dateUk(balanceThrough)}`}
             tone={starlingLive < 0 ? 'neg' : 'pos'}
           />
           <Card
