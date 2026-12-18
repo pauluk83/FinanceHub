@@ -57,7 +57,7 @@
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.6",
+    "vite": "^8.4.4",
     "wrangler": "^4.170.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
