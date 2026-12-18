@@ -101,19 +101,16 @@ test('the phone changes the theme from one compact list in Settings', async ({ p
 
   const theme = page.locator('#settings-theme-select');
   const html = page.locator('html');
-  await theme.selectOption('light');
-  await expect(html).toHaveAttribute('data-theme', 'light');
-  await expect(html).toHaveAttribute('data-theme-choice', 'light');
+  await expect(theme.locator('option')).toHaveText(['🖖 Star Trek Academy', '🫧 Liquid glass', '🌙 Dark']);
 
   await theme.selectOption('glass');
   await expect(html).toHaveAttribute('data-theme', 'glass');
-  await expect(html).toHaveAttribute('data-theme-choice', 'glass');
 
-  // The iPhone shell reads this selected value, not the resolved colour, so
-  // Follow system can release its native appearance override.
-  await theme.selectOption('system');
-  await expect(html).toHaveAttribute('data-theme-choice', 'system');
-  await expect(html).toHaveAttribute('data-theme', /^(light|dark)$/);
+  await theme.selectOption('dark');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+
+  await theme.selectOption('starfleet');
+  await expect(html).toHaveAttribute('data-theme', 'starfleet');
 
   const box = await theme.boundingBox();
   expect(box).not.toBeNull();

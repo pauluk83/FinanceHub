@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.18",
-  "buildId": "605147a8abf9",
+  "buildId": "e0f3b9bd5da6",
   "builtAt": "2026-12-18",
-  "builtAtTime": "2026-12-18T07:27:32.392Z",
+  "builtAtTime": "2026-12-18T22:29:00.674Z",
   "releases": [
     {
       "version": "2026.12.18",
@@ -17,7 +17,9 @@ export const APP_CHANGELOG: AppChangelog = {
           "title": "Changed",
           "items": [
             "Deduct a bill due today from the dashboard balance before the next bank import",
-            "Link holiday cost lines to transaction log rows and attach a photo or PDF"
+            "Link holiday cost lines to transaction log rows and attach a photo or PDF",
+            "Add the Star Trek Academy theme, and move the Starling import Add to log button directly under the ticked rows so already-in-log rows sit below it",
+            "Remove the Futuristic, Light, Contrast and Follow system themes"
           ]
         }
       ]

@@ -4,7 +4,7 @@ import type { PortalFeedback } from './portal';
 import type { EncryptedVault, UnlockedVault } from './vault';
 import type { AppLockConfig } from './appLock';
 
-export type Theme = 'futuristic' | 'dark' | 'glass' | 'light' | 'contrast' | 'system';
+export type Theme = 'starfleet' | 'glass' | 'dark';
 export type WorkspaceMode = 'account' | 'local' | 'demo';
 
 export interface LocalAccountControls {

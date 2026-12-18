@@ -16,7 +16,7 @@ import { batchLockedMonths, commitImportBatch, undoImportBatch } from '../../../
 import { classifyAccount, importAccountTarget, PSEUDO_ACCOUNTS } from '../../../../core/accounts';
 import { categoryOptions, normaliseCategory, normaliseTags } from '../../../../core/categories';
 import { ruleFieldText, suggestForTransaction, type ImportRule } from '../../../../core/importRules';
-import { mergeStagedRows, type StageCandidate, type StageRow } from './staging';
+import { isReadyToAdd, mergeStagedRows, reviewGroups, type StageCandidate, type StageRow } from './staging';
 import { StarlingFeedSection } from './starlingFeed';
 import { onIncomingImport, takeIncomingImport } from '../../incomingImport';
 import { extractPdfText } from '../../../../core/pdfText';
@@ -32,6 +32,8 @@ const parseCsv = (text: string, delimiter: CsvDelimiter = ',') => parseDelimited
 
 export function ImportView({ ds, update, go, notify, userId, vaultSession }: ViewProps) {
   const [staging, setStaging] = useState<StageRow[]>([]);
+  // The row whose checkbox was just toggled; focus follows it to its new group.
+  const [toggleFocus, setToggleFocus] = useState<string | null>(null);
   // The AI pass: the key comes from the vault when it is unlocked, else from
   // this device's saved key, so the button only appears to someone who has one.
   const device = useAiSettings(userId);
@@ -55,10 +57,10 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
   const importThrough = importWindowEnd(ds.settings.asOfDate, todayIso());
   const duplicateCount = staging.filter((r) => r.duplicateWith).length;
   const outsideCount = staging.filter((r) => r.outOfWindow).length;
-  const ready = staging.filter((r) => r.add && !r.outOfWindow);
-  // Newest first, so the rows loaded last are seen without scrolling. The file's
-  // own order is kept for rows on the same date.
-  const reviewRows = [...staging].sort((a, b) => b.date.localeCompare(a.date));
+  const ready = staging.filter(isReadyToAdd);
+  // Ticked rows sit above the Add button; the rest sit below it. Both groups
+  // show the newest row first, and the button adds the rows in the top group.
+  const { likely: likelyRows, other: otherRows } = reviewGroups(staging);
 
   // A bank feed (Starling or Enable Banking) is the only place a person can be
   // the target, because only there does the money leave the owner's own account.
@@ -407,7 +409,20 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
     notify(message || 'That import could not be undone');
   };
 
-  const toggle = (id: string) => setStaging((rows) => rows.map((r) => (r.id === id && !r.outOfWindow ? { ...r, add: !r.add } : r)));
+  const toggle = (id: string) => {
+    setStaging((rows) => rows.map((r) => (r.id === id && !r.outOfWindow ? { ...r, add: !r.add } : r)));
+    setToggleFocus(id);
+  };
+
+  // A toggled row moves to the other table, so its checkbox is a new element.
+  // Put keyboard focus back on it after React has moved the row.
+  useEffect(() => {
+    if (!toggleFocus) return;
+    const box = Array.from(document.querySelectorAll<HTMLInputElement>('input[data-stage-toggle]'))
+      .find((input) => input.dataset.stageToggle === toggleFocus);
+    if (box) box.focus();
+    setToggleFocus(null);
+  }, [toggleFocus, staging]);
 
   // The same resolution the commit uses, so the grid never shows one account
   // while the row would land on another. Person accounts are bank-feed only.
@@ -461,6 +476,83 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
     </Field>
   );
 
+  const reviewHead = ['Add?', 'Date', 'Comment', 'Account', 'Type', 'Amount', 'Category', 'Tags', 'Rule', 'Flag'];
+  const reviewRow = (r: StageRow) => (
+    <tr key={r.id} className={r.duplicateWith || r.outOfWindow ? 'locked' : ''}>
+      <td><input type="checkbox" data-stage-toggle={r.id} checked={r.add} disabled={r.outOfWindow} onChange={() => toggle(r.id)} aria-label={`Add ${r.description}`} /></td>
+      <td className="muted nowrap">{dateUk(r.date)}</td>
+      <td>
+        <input
+          className="input compact"
+          style={{ minWidth: 150 }}
+          value={r.comment ?? r.description}
+          placeholder="—"
+          aria-label={`Comment for ${r.description}`}
+          onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id ? { ...row, comment: event.target.value } : row))}
+        />
+        {((r.comment ?? r.description) !== r.description) && <div className="muted small">{r.description}</div>}
+        {r.pending && <Badge tone="blue">Pending</Badge>}
+      </td>
+      <td>
+        <select
+          className="select compact"
+          style={{ minWidth: 120 }}
+          value={targetFor(r)}
+          aria-label={`Account for ${r.description}`}
+          title={r.accountSource === 'manual' ? 'Chosen here' : r.ruleLabel ? 'Chosen by a rule' : 'Default account'}
+          onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id
+            ? { ...row, targetAccount: event.target.value, accountSource: 'manual' }
+            : row))}
+        >
+          {!rowAccountNames.includes(targetFor(r)) && <option value={targetFor(r)}>{targetFor(r)}</option>}
+          <optgroup label="Bank accounts">
+            {ds.accounts.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
+          </optgroup>
+          {personAccountNames.length > 0 && isBankFeedRow(r.id) && (
+            <optgroup label="People">
+              {personAccountNames.map((name) => <option key={name} value={name}>{name}</option>)}
+            </optgroup>
+          )}
+          <optgroup label="Cash accounts">
+            {PSEUDO_ACCOUNTS.map((name) => <option key={name} value={name}>{name}</option>)}
+          </optgroup>
+        </select>
+      </td>
+      <td>{r.type}</td>
+      <td className="num"><strong>{gbp(r.amountPence)}</strong></td>
+      <td>
+        <input
+          className="input compact"
+          style={{ minWidth: 110 }}
+          value={r.category ?? ''}
+          placeholder="—"
+          aria-label={`Category for ${r.description}`}
+          onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id ? { ...row, category: event.target.value } : row))}
+        />
+      </td>
+      <td>
+        <input
+          className="input compact"
+          style={{ minWidth: 110 }}
+          value={(r.tags ?? []).join(', ')}
+          placeholder="—"
+          aria-label={`Tags for ${r.description}`}
+          onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id ? { ...row, tags: normaliseTags(event.target.value) } : row))}
+        />
+      </td>
+      <td>
+        {r.ruleLabel ? <Badge tone="blue" >{r.ruleLabel}</Badge> : <span className="muted small">—</span>}
+      </td>
+      <td>
+        {r.duplicateWith === 'staged' ? <Badge tone="amber">Duplicate in file</Badge>
+          : r.duplicateWith === 'existing' ? <Badge tone="amber">In log</Badge>
+            : r.outOfWindow ? <Badge tone="red">Out of window</Badge>
+              : r.benefit ? <Badge tone="amber">PIP/UC scheduled</Badge>
+                : <Badge tone="green">Ready</Badge>}
+      </td>
+    </tr>
+  );
+
   return (
     <>
       <Section
@@ -505,86 +597,26 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
         {error && <div style={{ padding: 14 }}><div className="notice danger">{error}</div></div>}
         {staging.length > 0 ? (
           <>
-            <div className="review-scroll">
-              <Table className="review-rows" head={['Add?', 'Date', 'Comment', 'Account', 'Type', 'Amount', 'Category', 'Tags', 'Rule', 'Flag']}>
-                {reviewRows.map((r) => (
-                  <tr key={r.id} className={r.duplicateWith || r.outOfWindow ? 'locked' : ''}>
-                    <td><input type="checkbox" checked={r.add} disabled={r.outOfWindow} onChange={() => toggle(r.id)} aria-label={`Add ${r.description}`} /></td>
-                    <td className="muted nowrap">{dateUk(r.date)}</td>
-                    <td>
-                      <input
-                        className="input compact"
-                        style={{ minWidth: 150 }}
-                        value={r.comment ?? r.description}
-                        placeholder="—"
-                        aria-label={`Comment for ${r.description}`}
-                        onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id ? { ...row, comment: event.target.value } : row))}
-                      />
-                      {((r.comment ?? r.description) !== r.description) && <div className="muted small">{r.description}</div>}
-                      {r.pending && <Badge tone="blue">Pending</Badge>}
-                    </td>
-                    <td>
-                      <select
-                        className="select compact"
-                        style={{ minWidth: 120 }}
-                        value={targetFor(r)}
-                        aria-label={`Account for ${r.description}`}
-                        title={r.accountSource === 'manual' ? 'Chosen here' : r.ruleLabel ? 'Chosen by a rule' : 'Default account'}
-                        onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id
-                          ? { ...row, targetAccount: event.target.value, accountSource: 'manual' }
-                          : row))}
-                      >
-                        {!rowAccountNames.includes(targetFor(r)) && <option value={targetFor(r)}>{targetFor(r)}</option>}
-                        <optgroup label="Bank accounts">
-                          {ds.accounts.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
-                        </optgroup>
-                        {personAccountNames.length > 0 && isBankFeedRow(r.id) && (
-                          <optgroup label="People">
-                            {personAccountNames.map((name) => <option key={name} value={name}>{name}</option>)}
-                          </optgroup>
-                        )}
-                        <optgroup label="Cash accounts">
-                          {PSEUDO_ACCOUNTS.map((name) => <option key={name} value={name}>{name}</option>)}
-                        </optgroup>
-                      </select>
-                    </td>
-                    <td>{r.type}</td>
-                    <td className="num"><strong>{gbp(r.amountPence)}</strong></td>
-                    <td>
-                      <input
-                        className="input compact"
-                        style={{ minWidth: 110 }}
-                        value={r.category ?? ''}
-                        placeholder="—"
-                        aria-label={`Category for ${r.description}`}
-                        onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id ? { ...row, category: event.target.value } : row))}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        className="input compact"
-                        style={{ minWidth: 110 }}
-                        value={(r.tags ?? []).join(', ')}
-                        placeholder="—"
-                        aria-label={`Tags for ${r.description}`}
-                        onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id ? { ...row, tags: normaliseTags(event.target.value) } : row))}
-                      />
-                    </td>
-                    <td>
-                      {r.ruleLabel ? <Badge tone="blue" >{r.ruleLabel}</Badge> : <span className="muted small">—</span>}
-                    </td>
-                    <td>
-                      {r.duplicateWith === 'staged' ? <Badge tone="amber">Duplicate in file</Badge>
-                        : r.duplicateWith === 'existing' ? <Badge tone="amber">In log</Badge>
-                          : r.outOfWindow ? <Badge tone="red">Out of window</Badge>
-                            : r.benefit ? <Badge tone="amber">PIP/UC scheduled</Badge>
-                              : <Badge tone="green">Ready</Badge>}
-                    </td>
-                  </tr>
-                ))}
-              </Table>
+            <div className="review-group review-group-likely" role="region" aria-labelledby="review-likely-title">
+              <div className="review-group-head">
+                <div>
+                  <h3 id="review-likely-title">Likely to add</h3>
+                  <p>Ticked rows ready to add — rows already in the log start unticked.</p>
+                </div>
+                <Badge tone={ready.length > 0 ? 'green' : 'neutral'}>{ready.length} ready</Badge>
+              </div>
+              <span className="sr-only" role="status">{ready.length} row{ready.length === 1 ? '' : 's'} ready to add</span>
+              {likelyRows.length > 0 ? (
+                <div className="review-scroll">
+                  <Table className="review-rows" head={reviewHead}>
+                    {likelyRows.map(reviewRow)}
+                  </Table>
+                </div>
+              ) : (
+                <div className="muted small review-group-empty">No rows are ticked yet. Tick a row in Other rows to add it to the log.</div>
+              )}
             </div>
-            <div className="toolbar" style={{ borderBottom: 0, borderTop: '1px solid var(--line)' }}>
+            <div className="toolbar" style={{ borderTop: '1px solid var(--line)' }}>
               <span className="muted small">
                 Rows before {dateUk(ds.settings.lockCutoff)} or after {dateUk(importThrough)} cannot be added.
               </span>
@@ -605,6 +637,22 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
               <button className="btn ghost" onClick={() => go('bills')}>Review subscriptions</button>
               <button className="btn primary" disabled={ready.length === 0} onClick={commit}>Add {ready.length} to log</button>
             </div>
+            {otherRows.length > 0 && (
+              <div className="review-group review-group-other" role="region" aria-labelledby="review-other-title">
+                <div className="review-group-head">
+                  <div>
+                    <h3 id="review-other-title">Other rows</h3>
+                    <p>Not ticked, already in the log, duplicate in the file, or out of window.</p>
+                  </div>
+                  <Badge tone="neutral">{otherRows.length} rows</Badge>
+                </div>
+                <div className="review-scroll">
+                  <Table className="review-rows" head={reviewHead}>
+                    {otherRows.map(reviewRow)}
+                  </Table>
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <Empty>Load a bank CSV export or a PDF statement to build the review grid. Nothing is imported until you confirm.</Empty>

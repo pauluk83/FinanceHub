@@ -655,9 +655,13 @@ test('settings keeps only its own controls, not record or sign-in editors', asyn
   assert.doesNotMatch(html, /Add change/);
   assert.doesNotMatch(html, /Update future rent/);
   assert.doesNotMatch(html, /Duplicate check/);
+  assert.match(html, /🖖 Star Trek Academy/);
+  assert.match(html, /🫧 Liquid glass/);
   assert.match(html, /🌙 Dark/);
-  assert.match(html, /☀ Light/);
-  assert.match(html, /◐ Contrast/);
+  assert.doesNotMatch(html, /◇ Futuristic/);
+  assert.doesNotMatch(html, /☀ Light/);
+  assert.doesNotMatch(html, /◐ Contrast/);
+  assert.doesNotMatch(html, /Follow system/);
 });
 
 test('deleted transactions are restored from Settings, not the transaction log', async () => {

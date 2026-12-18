@@ -17,7 +17,6 @@ test('every message resolves, with no empty strings', () => {
   const keys = [
     'app.name',
     'a11y.skip',
-    'theme.system',
     'language.title',
     'language.label',
     'language.hint',

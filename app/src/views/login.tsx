@@ -19,7 +19,6 @@ import { THEMES, themeLabel } from '../themeOptions';
 import { DEFAULT_THEME, readThemePreference, THEME_PREFERENCE_KEY, writeThemePreference } from '../themePreference';
 import { isLoginSectionHidden, readHiddenLoginSections } from '../loginLayout';
 import { applyTheme } from '../themeDom';
-import { useSystemTheme } from '../useSystemTheme';
 import type { Theme } from '../types';
 
 type Mode = 'signIn' | 'signUp' | 'reset';
@@ -79,16 +78,14 @@ function AuthThemePicker() {
   const [choice, setChoice] = useState<Theme>(() => {
     const stored = readThemePreference();
     if (stored) return stored;
-    const current = typeof document === 'undefined' ? null : document.documentElement.dataset.themeChoice;
+    const current = typeof document === 'undefined' ? null : document.documentElement.dataset.theme;
     return current && THEMES.some((entry) => entry.id === current) ? current as Theme : DEFAULT_THEME;
   });
-  const systemTheme = useSystemTheme();
-
   // Apply immediately so choosing a theme here updates the auth screen before
   // the user signs in; the choice is stored only when they actually pick one.
   useEffect(() => {
-    applyTheme(choice, systemTheme);
-  }, [choice, systemTheme]);
+    applyTheme(choice);
+  }, [choice]);
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {

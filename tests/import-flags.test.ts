@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Dataset } from '../core/engine.ts';
 import { isScheduledBenefitRow } from '../core/importFlags.ts';
-import { mergeStagedRows, type StageRow } from '../app/src/views/tools/staging.ts';
+import { isReadyToAdd, mergeStagedRows, reviewGroups, type StageRow } from '../app/src/views/tools/staging.ts';
 
 /** A budget that carries nothing but the benefit schedule a test needs. */
 const budget = (schedules: { pip?: any[]; uc?: any[] } = {}): Dataset => ({
@@ -106,4 +106,40 @@ test('a settled Starling row refreshes without losing the owner edits', () => {
   assert.equal(merged[0].add, false, 'a row the owner unticked stays unticked');
   assert.equal(merged[0].comment, 'my note');
   assert.equal(merged[0].category, 'Food');
+});
+
+test('the import review splits ticked rows from the rest, newest first', () => {
+  const rows = [
+    staged('starling_old_ready', { date: '2026-11-02' }),
+    staged('starling_in_log', { date: '2026-11-05', duplicateWith: 'existing', add: false }),
+    staged('starling_ticked_in_log', { date: '2026-11-06', duplicateWith: 'existing', add: true }),
+    staged('starling_unticked', { date: '2026-11-04', add: false }),
+    staged('starling_dup_file', { date: '2026-11-03', duplicateWith: 'staged', add: false }),
+    staged('starling_new', { date: '2026-11-07' }),
+    staged('starling_out', { date: '2026-11-08', outOfWindow: true, add: true }),
+  ];
+  const { likely, other } = reviewGroups(rows);
+  const ready = rows.filter(isReadyToAdd);
+
+  assert.deepEqual(likely.map((row) => row.id), ['starling_new', 'starling_ticked_in_log', 'starling_old_ready']);
+  assert.deepEqual(likely.map((row) => row.id).sort(), ready.map((row) => row.id).sort(), 'the top group is exactly what the button adds');
+  assert.equal(likely.every(isReadyToAdd), true);
+  assert.deepEqual(other.map((row) => row.id), [
+    'starling_out', 'starling_in_log', 'starling_unticked', 'starling_dup_file',
+  ]);
+  assert.equal(other.some(isReadyToAdd), false, 'every ticked row in the window sits above the button');
+});
+
+test('the Add to log button sits directly under the ticked rows, above the other rows', () => {
+  const importView = readFileSync(new URL('../app/src/views/tools/import.tsx', import.meta.url), 'utf8');
+  const likely = importView.indexOf('Likely to add');
+  const addButton = importView.indexOf('Add {ready.length} to log');
+  const other = importView.indexOf('review-group-other');
+
+  assert.ok(likely !== -1 && addButton !== -1 && other !== -1);
+  assert.ok(likely < addButton, 'the likely rows come before the Add button');
+  assert.ok(addButton < other, 'the Add button comes before the other rows');
+  assert.match(importView, /const ready = staging\.filter\(isReadyToAdd\)/);
+  assert.match(importView, /Ticked rows ready to add/);
+  assert.match(importView, /data-stage-toggle=/);
 });

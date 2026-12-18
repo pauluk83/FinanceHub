@@ -9,9 +9,6 @@ enum LoadState: Equatable {
 struct RootView: View {
     @StateObject private var lock = AppLockModel()
     @Environment(\.scenePhase) private var scenePhase
-    /// Written by the theme observer in the web view, so the lock/loading/offline
-    /// screens and the status bar agree with the theme chosen in Settings.
-    @AppStorage(ShellBridge.themeDefaultsKey) private var nativeTheme = "glass"
     @State private var webURL: URL?
     @State private var server: LocalWebServer?
     @State private var localToken = ""
@@ -47,7 +44,9 @@ struct RootView: View {
             }
         }
         .background(Color(uiColor: .systemBackground))
-        .preferredColorScheme(preferredScheme)
+        // Star Trek Academy, Liquid glass and Dark all use dark surfaces, so the
+        // lock, loading and status-bar chrome stays dark too.
+        .preferredColorScheme(.dark)
         .task { startBundledApp() }
         // A CSV opened from Files or sent from another app's share sheet arrives
         // here; the bridge reads it and passes the text to the import flow.
@@ -58,16 +57,6 @@ struct RootView: View {
             case .active: lock.didBecomeActive()
             default: break
             }
-        }
-    }
-
-    /// Light follows the page's light theme; Follow system defers to the phone;
-    /// glass, dark and contrast are all dark surfaces.
-    private var preferredScheme: ColorScheme? {
-        switch nativeTheme {
-        case "light": return .light
-        case "system": return nil
-        default: return .dark
         }
     }
 

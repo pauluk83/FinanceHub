@@ -36,8 +36,8 @@ struct LiquidGlassSurface: UIViewRepresentable {
             view.layer.cornerRadius = cornerRadius
             view.layer.cornerCurve = .continuous
             view.clipsToBounds = true
-            // Adaptive, so the light theme's lock and loading screens are not
-            // forced into a dark material on iOS 17.
+            // Adaptive, so the lock and loading screens keep readable contrast
+            // on iOS 17.
             view.effect = UIBlurEffect(style: .systemUltraThinMaterial)
         }
     }
@@ -70,37 +70,26 @@ struct GlassCard<Content: View>: View {
     }
 }
 
-/// The sky the glass refracts: a night wash for the glass theme and a daylight
-/// wash for Light, following the interface style the page selected.
+/// The night sky the glass refracts behind the lock, loading and offline screens.
 struct GlassBackdrop: View {
-    @Environment(\.colorScheme) private var scheme
-
-    private var light: Bool { scheme == .light }
-
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: light
-                    ? [
-                        Color(red: 0.95, green: 0.98, blue: 1.0),
-                        Color(red: 0.85, green: 0.94, blue: 0.96),
-                        Color(red: 0.93, green: 0.96, blue: 1.0),
-                    ]
-                    : [
-                        Color(red: 0.016, green: 0.035, blue: 0.062),
-                        Color(red: 0.024, green: 0.075, blue: 0.10),
-                        Color(red: 0.014, green: 0.027, blue: 0.047),
-                    ],
+                colors: [
+                    Color(red: 0.016, green: 0.035, blue: 0.062),
+                    Color(red: 0.024, green: 0.075, blue: 0.10),
+                    Color(red: 0.014, green: 0.027, blue: 0.047),
+                ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
             Circle()
-                .fill(Color.teal.opacity(light ? 0.16 : 0.28))
+                .fill(Color.teal.opacity(0.28))
                 .frame(width: 300, height: 300)
                 .blur(radius: 80)
                 .offset(x: -120, y: -240)
             Circle()
-                .fill(Color.blue.opacity(light ? 0.14 : 0.24))
+                .fill(Color.blue.opacity(0.24))
                 .frame(width: 300, height: 300)
                 .blur(radius: 90)
                 .offset(x: 130, y: 260)

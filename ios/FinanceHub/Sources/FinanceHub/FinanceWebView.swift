@@ -67,13 +67,6 @@ struct FinanceWebView: UIViewRepresentable {
                 forMainFrameOnly: true
             )
         )
-        configuration.userContentController.addUserScript(
-            WKUserScript(
-                source: ShellBridge.themeObserverScript,
-                injectionTime: .atDocumentEnd,
-                forMainFrameOnly: true
-            )
-        )
 
         let webView = ShellWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator

@@ -10,6 +10,8 @@ and the build time.
 ### Changed
 - Deduct a bill due today from the dashboard balance before the next bank import
 - Link holiday cost lines to transaction log rows and attach a photo or PDF
+- Add the Star Trek Academy theme, and move the Starling import Add to log button directly under the ticked rows so already-in-log rows sit below it
+- Remove the Futuristic, Light, Contrast and Follow system themes
 
 ## [2026.12.13] — 13 December 2026
 

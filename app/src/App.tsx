@@ -6,7 +6,6 @@ import { syncProviderPaymentsFromBills } from '../../core/providerBillLink';
 import { pushViewHistory } from './viewHistory';
 import { nextTheme, themeColor, themeLabel } from './themeOptions';
 import { applyTheme } from './themeDom';
-import { useSystemTheme } from './useSystemTheme';
 import { DEFAULT_THEME, readThemePreference, THEME_PREFERENCE_KEY, writeThemePreference } from './themePreference';
 import { BrandMark } from './brandMark';
 import { NavIcon } from './navIcons';
@@ -777,13 +776,10 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     if (!yearOptions.includes(activeYear)) setActiveYear(state.dataset.settings.targetYear);
   }, [yearOptions, activeYear, state.dataset.settings.targetYear]);
 
-  // "Follow system" resolves against the operating system's light/dark choice
-  // and keeps listening, so a theme flip at sunset reaches the app as well.
-  const systemTheme = useSystemTheme();
   useEffect(() => {
     writeThemePreference(state.theme);
-    applyTheme(state.theme, systemTheme);
-  }, [state.theme, systemTheme]);
+    applyTheme(state.theme);
+  }, [state.theme]);
 
   // A theme changed in another tab should update this open budget too. The auth
   // screen has its own listener because it renders before FinanceHub mounts.

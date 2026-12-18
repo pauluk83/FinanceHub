@@ -63,5 +63,22 @@ export function mergeStagedRows(
   return [...merged, ...added];
 }
 
+/** A ticked row inside the open window. The Add button adds exactly these. */
+export function isReadyToAdd(row: Pick<StageRow, 'add' | 'outOfWindow'>): boolean {
+  return row.add && !row.outOfWindow;
+}
+
+/**
+ * Split the review grid so the ticked rows sit above the Add button and the
+ * rest sit below it. Both groups keep the newest row first.
+ */
+export function reviewGroups(rows: readonly StageRow[]): { likely: StageRow[]; other: StageRow[] } {
+  const sorted = [...rows].sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    likely: sorted.filter(isReadyToAdd),
+    other: sorted.filter((row) => !isReadyToAdd(row)),
+  };
+}
+
 const paymentKey = (row: StageRow) => `${row.date}|${row.amountPence}|${row.description.trim().toLowerCase().replace(/\s+/g, ' ')}`;
 const sameStagedPayment = (a: StageRow, b: StageRow) => paymentKey(a) === paymentKey(b);

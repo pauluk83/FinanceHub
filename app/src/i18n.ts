@@ -17,7 +17,6 @@ export const LOCALES: { id: Locale; label: string }[] = [
 const EN_GB = {
   'app.name': 'FinanceHub',
   'a11y.skip': 'Skip to main content',
-  'theme.system': 'Follow system',
   'language.title': 'Language',
   'language.label': 'Interface language',
   'language.hint': 'The interface language is stored on this device. New languages appear here as their catalogues are written.',

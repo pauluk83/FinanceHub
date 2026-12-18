@@ -156,20 +156,20 @@ test('the phone chrome floats like iOS 26', () => {
 test('one theme catalogue drives the picker, the topbar and the browser colour', async () => {
   const { THEMES, nextTheme, themeColor, themeLabel } = await import('../app/src/themeOptions.ts');
   const { isThemeChoice } = await import('../app/src/themePreference.ts');
-  assert.deepEqual(THEMES.map((entry) => entry.id), ['futuristic', 'glass', 'dark', 'light', 'contrast', 'system']);
+  assert.deepEqual(THEMES.map((entry) => entry.id), ['starfleet', 'glass', 'dark']);
   for (const entry of THEMES) assert.equal(isThemeChoice(entry.id), true, `${entry.id} is accepted from storage`);
   assert.equal(isThemeChoice('sepia'), false, 'unknown themes are rejected');
   assert.equal(themeColor('glass'), '#04070d', 'matches the glass --bg');
   assert.match(themeLabel('glass'), /Liquid glass/);
-  assert.equal(nextTheme('dark'), 'futuristic');
-  assert.equal(nextTheme('system'), 'dark', 'the cycle wraps');
+  assert.equal(nextTheme('dark'), 'starfleet');
+  assert.equal(nextTheme('glass'), 'dark', 'the cycle wraps');
 
   const settings = readFileSync(new URL('../app/src/views/tools/settings.tsx', import.meta.url), 'utf8');
   assert.match(settings, /aria-label="Theme"/);
   const app = readFileSync(new URL('../app/src/App.tsx', import.meta.url), 'utf8');
-  assert.match(app, /applyTheme\(state\.theme, systemTheme\)/);
+  assert.match(app, /applyTheme\(state\.theme\)/);
   const themeDom = readFileSync(new URL('../app/src/themeDom.ts', import.meta.url), 'utf8');
-  assert.match(themeDom, /themeColor\(resolved\)/, 'the shared document helper owns the browser colour');
+  assert.match(themeDom, /themeColor\(theme\)/, 'the shared document helper owns the browser colour');
 
   // The boot script cannot import the TS catalogue, so keep its copy honest.
   const boot = readFileSync(new URL('../app/public/theme-boot.js', import.meta.url), 'utf8');
@@ -177,7 +177,7 @@ test('one theme catalogue drives the picker, the topbar and the browser colour',
     boot.includes(`const CHOICES = [${THEMES.map((entry) => `'${entry.id}'`).join(', ')}];`),
     'the pre-React script has the same theme ids as the catalogue',
   );
-  for (const entry of THEMES.filter((theme) => theme.id !== 'system')) {
+  for (const entry of THEMES) {
     assert.ok(boot.includes(`${entry.id}: '${themeColor(entry.id)}'`), `${entry.id} uses the same browser colour`);
   }
   const sw = readFileSync(new URL('../app/public/sw.js', import.meta.url), 'utf8');
@@ -198,7 +198,7 @@ test('the saved theme paints the signed-out screens before React mounts', async 
   const boot = readFileSync(new URL('../app/public/theme-boot.js', import.meta.url), 'utf8');
   assert.match(boot, /financehub\.theme\.v1/, 'the boot script reads the device theme key');
   assert.match(boot, /root\.dataset\.theme/, 'the boot script sets the document theme');
-  assert.match(boot, /prefers-color-scheme: light/, 'Follow system resolves before React too');
+  assert.doesNotMatch(boot, /prefers-color-scheme|matchMedia/, 'there is no Follow system resolution');
 
   const { readThemePreference, writeThemePreference, THEME_PREFERENCE_KEY } = await import('../app/src/themePreference.ts');
   const values = new Map<string, string>();
@@ -206,12 +206,13 @@ test('the saved theme paints the signed-out screens before React mounts', async 
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => { values.set(key, value); },
   };
-  assert.equal(readThemePreference(storage), 'futuristic', 'a new device opens on the new default');
+  assert.equal(readThemePreference(storage), 'starfleet', 'a new device opens on the default');
   assert.equal(writeThemePreference('glass', storage), true);
   assert.equal(readThemePreference(storage), 'glass');
   assert.equal(values.get(THEME_PREFERENCE_KEY), 'glass');
   values.set(THEME_PREFERENCE_KEY, 'unknown-theme');
-  assert.equal(readThemePreference(storage), null, 'an unknown saved value is ignored');
+  assert.equal(readThemePreference(storage), 'starfleet', 'an unknown saved value moves to the default');
+  assert.equal(values.get(THEME_PREFERENCE_KEY), 'starfleet', 'the stale value is replaced');
 
   const app = readFileSync(new URL('../app/src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /readThemePreference\(\)/, 'the app loads the device theme when a budget opens');

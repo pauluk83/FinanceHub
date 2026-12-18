@@ -172,7 +172,7 @@ test('editing a preference or a target moves no figure', { skip }, () => {
   const before = buildEngine(ds, { today: TODAY });
   const next = structuredClone(ds);
   const appearance = next.settings as unknown as Record<string, unknown>;
-  appearance.theme = 'light';
+  appearance.theme = 'starfleet';
   next.accounts[0].targetPence = (next.accounts[0].targetPence ?? 0) + 123_45;
   const after = buildEngine(next, { today: TODAY });
 
