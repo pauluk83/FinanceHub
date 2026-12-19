@@ -83,7 +83,8 @@ test('a bank CSV is staged and only added after confirmation', async ({ page }) 
   // The bank's description is the staged comment, which lives in an input rather
   // than row text; the row itself is proven by the Ready badge below.
   await expect(page.getByLabel('Comment for E2E CSV import')).toHaveValue('E2E CSV import');
-  await expect(page.locator('span.badge.green').filter({ hasText: 'Ready' })).toBeVisible();
+  const stagedRow = page.getByRole('row').filter({ has: page.getByLabel('Comment for E2E CSV import') });
+  await expect(stagedRow.locator('span.badge.green')).toHaveText('Ready');
   // Petrol and Other are cash ledgers, not bank accounts: the row must still
   // offer them, or a petrol payment can only be moved after it is added.
   const rowAccount = page.getByLabel('Account for E2E CSV import');
