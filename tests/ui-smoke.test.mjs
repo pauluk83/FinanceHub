@@ -383,10 +383,15 @@ test('the update dialog shows delta size, speed, progress and install controls',
       downloadedBytes: 4 * 1024 * 1024,
       speedBps: 2.5 * 1024 * 1024,
       verified: true,
+      requiresElevation: true,
+      error: 'Administrator permission is needed to replace the app files. Approve the Windows prompt, then try again.',
     },
   });
   assert.match(ready, /SHA-256 passed/);
   assert.match(ready, /Restart and install/);
+  assert.match(ready, /administrator permission/);
+  assert.match(ready, /Update not installed/);
+  assert.match(ready, /Administrator permission is needed/);
 });
 
 test('countdown helpers handle today, future, overdue and DST boundaries', async () => {

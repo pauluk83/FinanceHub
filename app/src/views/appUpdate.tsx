@@ -140,6 +140,12 @@ export function UpdatePanel({ state, ...actions }: { state: DesktopUpdateState }
             <div className="notice info">
               <strong>Download complete and verified.</strong> FinanceHub will close, replace the app archive and reopen on v{version}.
             </div>
+            {state.error && (
+              <div className="notice danger" role="alert"><strong>Update not installed.</strong> {state.error}</div>
+            )}
+            {state.requiresElevation && (
+              <p className="update-foot">Windows will ask for administrator permission to replace the app files, then FinanceHub reopens normally.</p>
+            )}
             <div className="update-stats">
               <div><span>Downloaded</span><strong>{formatBytes(state.downloadedBytes ?? state.downloadBytes)}</strong></div>
               <div><span>Reused locally</span><strong>{formatBytes(state.reusedBytes)}</strong></div>
@@ -157,6 +163,7 @@ export function UpdatePanel({ state, ...actions }: { state: DesktopUpdateState }
         {phase === 'installing' && (
           <>
             <div className="notice info">Closing FinanceHub, applying the verified archive and reopening…</div>
+            {state.requiresElevation && <p className="update-foot">Approve the Windows permission prompt to finish the update.</p>}
             <p className="update-foot">If the window does not return, open FinanceHub again from the Start menu.</p>
           </>
         )}

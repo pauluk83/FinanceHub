@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.19",
-  "buildId": "43b108f8dabe",
+  "buildId": "1a48e6da54aa",
   "builtAt": "2026-12-19",
-  "builtAtTime": "2026-12-19T09:32:55.276Z",
+  "builtAtTime": "2026-12-19T10:04:27.461Z",
   "releases": [
     {
       "version": "2026.12.19",
@@ -16,7 +16,8 @@ export const APP_CHANGELOG: AppChangelog = {
         {
           "title": "Changed",
           "items": [
-            "Remove the Star Trek delta crest logo from the Star Trek Academy theme"
+            "Remove the Star Trek delta crest logo from the Star Trek Academy theme",
+            "Fix Windows updates installed in Program Files: ask once for administrator permission and reopen FinanceHub normally instead of needing to run the app as admin"
           ]
         }
       ]

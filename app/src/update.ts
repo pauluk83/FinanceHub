@@ -26,6 +26,7 @@ export interface DesktopUpdateState {
   speedBps?: number;
   etaSeconds?: number | null;
   requiresFullInstaller?: boolean;
+  requiresElevation?: boolean;
   verified?: boolean;
   canRetry?: boolean;
   error?: string | null;

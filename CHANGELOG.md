@@ -9,6 +9,7 @@ and the build time.
 
 ### Changed
 - Remove the Star Trek delta crest logo from the Star Trek Academy theme
+- Fix Windows updates installed in Program Files: ask once for administrator permission and reopen FinanceHub normally instead of needing to run the app as admin
 
 ## [2026.12.18] — 18 December 2026
 

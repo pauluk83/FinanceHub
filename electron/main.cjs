@@ -4,7 +4,7 @@ const http = require('http');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
-const { spawnSync } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 const { createSecureStore } = require('./secure-store.cjs');
 const {
@@ -23,6 +23,11 @@ const {
   shouldOfferUpdate,
   validateManifest,
 } = require('./update-core.cjs');
+const {
+  buildHelperLauncher,
+  buildInstallHelper,
+  canWriteDirectory,
+} = require('./update-install.cjs');
 
 let secureStore = null;
 let windowsHello = null;
@@ -677,7 +682,7 @@ function updateArchiveUrl(manifest) {
   return name ? UPDATE_ARCHIVE_URL.replace(/[^/]+$/, name) : UPDATE_ARCHIVE_URL;
 }
 
-function updateAvailable(manifest, plan, requiresFullInstaller) {
+function updateAvailable(manifest, plan, requiresFullInstaller, requiresElevation) {
   return {
     phase: 'available',
     version: manifest.version,
@@ -689,6 +694,7 @@ function updateAvailable(manifest, plan, requiresFullInstaller) {
     changedBlocks: plan.changedBlocks,
     totalBlocks: plan.totalBlocks,
     requiresFullInstaller,
+    requiresElevation,
     downloadedBytes: 0,
     speedBps: 0,
     etaSeconds: null,
@@ -726,9 +732,11 @@ async function checkForUpdate(current) {
     const requiresFullInstaller = Boolean(
       manifest.runtime?.electron && manifest.runtime.electron !== process.versions.electron,
     ) || !windowsHelloInstalled();
+    const requiresElevation = process.platform === 'win32'
+      && !canWriteDirectory(path.dirname(installedAsarPath()));
     updateManifest = manifest;
     updatePlan = plan;
-    return publishUpdate(updateAvailable(manifest, plan, requiresFullInstaller));
+    return publishUpdate(updateAvailable(manifest, plan, requiresFullInstaller, requiresElevation));
   } catch (error) {
     console.error('Update check failed:', error);
     return publishUpdate({
@@ -736,6 +744,33 @@ async function checkForUpdate(current) {
       error: 'Could not check GitHub for a newer build. FinanceHub will keep working normally.',
     });
   }
+}
+
+function runPowerShellLauncher(powershell, command, timeoutMs) {
+  return new Promise((resolve) => {
+    const child = spawn(powershell, [
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy', 'Bypass',
+      '-Command',
+      command,
+    ], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch { /* already gone */ }
+      finish({ status: 1, stderr: 'The update helper did not respond.' });
+    }, timeoutMs);
+    child.stderr.on('data', (chunk) => { stderr = `${stderr}${chunk}`.slice(-4000); });
+    child.on('error', (error) => finish({ status: 1, stderr: error.message }));
+    child.on('close', (code) => finish({ status: code ?? 1, stderr }));
+  });
 }
 
 async function downloadUpdate() {
@@ -868,75 +903,44 @@ function cancelUpdateDownload() {
   });
 }
 
-function startUpdateHelper(pending) {
+async function startUpdateHelper(pending) {
   const directory = path.dirname(pending.staged);
   const script = path.join(directory, 'install-update.ps1');
   const log = path.join(directory, 'install.log');
-  const literal = (value) => `'${String(value).replace(/'/g, "''")}'`;
-  const body = [
-    `$AppPid = ${Number(process.pid)}`,
-    `$NewAsar = ${literal(pending.staged)}`,
-    `$TargetAsar = ${literal(pending.target)}`,
-    `$Exe = ${literal(pending.exe)}`,
-    `$Log = ${literal(log)}`,
-    "$ErrorActionPreference = 'Stop'",
-    'function Wait-ForExit {',
-    '  for ($i = 0; $i -lt 120; $i++) {',
-    '    if (-not (Get-Process -Id $AppPid -ErrorAction SilentlyContinue)) { return }',
-    '    Start-Sleep -Milliseconds 500',
-    '  }',
-    '}',
-    'try {',
-    '  Wait-ForExit',
-    '  Start-Sleep -Milliseconds 700',
-    '  $backup = "$TargetAsar.bak"',
-    '  for ($i = 0; $i -lt 20; $i++) {',
-    '    try { Copy-Item -LiteralPath $TargetAsar -Destination $backup -Force -ErrorAction Stop; break }',
-    '    catch { Start-Sleep -Milliseconds 300 }',
-    '  }',
-    '  $copied = $false',
-    '  for ($i = 0; $i -lt 40; $i++) {',
-    '    try { Copy-Item -LiteralPath $NewAsar -Destination "$TargetAsar.new" -Force -ErrorAction Stop; Move-Item -LiteralPath "$TargetAsar.new" -Destination $TargetAsar -Force -ErrorAction Stop; $copied = $true; break }',
-    '    catch { Start-Sleep -Milliseconds 250 }',
-    '  }',
-    "  if (-not $copied) { throw 'The updated archive was not written' }",
-    '  Remove-Item -LiteralPath $NewAsar -Force -ErrorAction SilentlyContinue',
-    '  Start-Process -FilePath $Exe',
-    '} catch {',
-    '  "$(Get-Date -Format o) $($_.Exception.Message)" | Out-File -LiteralPath $Log -Append -Encoding utf8',
-    '  Start-Process -FilePath $Exe',
-    '}',
-    '',
-  ].join('\r\n');
+  const elevated = pending.elevated === true;
+  const body = buildInstallHelper({
+    appPid: process.pid,
+    staged: pending.staged,
+    target: pending.target,
+    log,
+    exe: pending.exe,
+    sha256: pending.sha256,
+    elevated,
+  });
   fs.writeFileSync(script, body, 'utf8');
   const encoded = Buffer.from(body, 'utf16le').toString('base64');
 
   const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const launch = `"${powershell}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${encoded}`;
-  const created = spawnSync(powershell, [
-    '-NoProfile',
-    '-NonInteractive',
-    '-ExecutionPolicy', 'Bypass',
-    '-Command',
-    [
-      "$ErrorActionPreference = 'Stop'",
-      `$commandLine = '${launch.replace(/'/g, "''")}'`,
-      '$result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $commandLine }',
-      'if ($result.ReturnValue -ne 0) { throw "Process creation returned $($result.ReturnValue)" }',
-    ].join('\r\n'),
-  ], { windowsHide: true, encoding: 'utf8', timeout: 15000 });
-  if (created.status !== 0) {
-    throw new Error((created.stderr || created.error?.message || 'The update helper did not start').trim());
+  const started = await runPowerShellLauncher(
+    powershell,
+    buildHelperLauncher({ powershell, encoded, elevated }),
+    elevated ? 120000 : 15000,
+  );
+  if (started.status !== 0) {
+    if (elevated) {
+      throw new Error('Administrator permission is needed to replace the app files. Approve the Windows prompt, then try again.');
+    }
+    throw new Error((started.stderr || 'The update helper did not start').trim());
   }
 }
 
-function performInstallAndQuit() {
+async function performInstallAndQuit() {
   if (!pendingInstall || installStarted) return;
   installStarted = true;
   if (installTimer) clearTimeout(installTimer);
   installTimer = null;
   try {
-    startUpdateHelper(pendingInstall);
+    await startUpdateHelper(pendingInstall);
     pendingInstall = null;
     closeAllowed = true;
     app.quit();
@@ -945,7 +949,10 @@ function performInstallAndQuit() {
     pendingInstall = null;
     closeAllowed = false;
     console.error('Update install could not start:', error);
-    publishUpdate({ phase: 'ready', error: 'The update could not be started. FinanceHub is still running your current build.' });
+    const message = error instanceof Error && /Administrator permission/i.test(error.message)
+      ? error.message
+      : 'The update could not be started. FinanceHub is still running your current build.';
+    publishUpdate({ phase: 'ready', error: message });
   }
 }
 
@@ -955,20 +962,23 @@ function installUpdate() {
   if (!app.isPackaged) throw new Error('Updates can only be installed from the packaged app');
   if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The FinanceHub window is not available');
 
-  const target = installedAsarPath();
-  try {
-    fs.accessSync(path.dirname(target), fs.constants.W_OK);
-  } catch {
-    throw new Error('FinanceHub cannot write to its install folder. Reinstall the app in a per-user location, then try again.');
+  const expectedHash = updateManifest?.asar?.sha256;
+  if (typeof expectedHash !== 'string' || !/^[0-9a-f]{64}$/.test(expectedHash)) {
+    throw new Error('The downloaded update has no checksum to verify');
   }
+  const target = installedAsarPath();
+  // Windows access checks can report Program Files as writable while the copy
+  // still gets access denied. Probe the folder with a real file so the helper
+  // asks for one UAC prompt only when the install folder actually needs it.
+  const elevated = !canWriteDirectory(path.dirname(target));
 
-  pendingInstall = { staged: updateArchivePath, target, exe: process.execPath };
+  pendingInstall = { staged: updateArchivePath, target, exe: process.execPath, sha256: expectedHash, elevated };
   installStarted = false;
-  publishUpdate({ phase: 'installing', error: null });
+  publishUpdate({ phase: 'installing', error: null, requiresElevation: elevated });
   mainWindow.webContents.send('app:before-close');
   if (installTimer) clearTimeout(installTimer);
   installTimer = setTimeout(() => {
-    if (pendingInstall && !installStarted) performInstallAndQuit();
+    if (pendingInstall && !installStarted) void performInstallAndQuit();
   }, 8000);
   return { ok: true };
 }
@@ -1141,7 +1151,7 @@ function registerWindowClose() {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (event.sender !== mainWindow.webContents) return;
     if (pendingInstall) {
-      performInstallAndQuit();
+      void performInstallAndQuit();
       return;
     }
     closeAllowed = true;

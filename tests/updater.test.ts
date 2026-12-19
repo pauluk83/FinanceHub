@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const {
@@ -11,6 +14,11 @@ const {
   shouldOfferUpdate,
   validateManifest,
 } = require('../electron/update-core.cjs');
+const {
+  buildHelperLauncher,
+  buildInstallHelper,
+  canWriteDirectory,
+} = require('../electron/update-install.cjs');
 
 const BLOCK = 64 * 1024;
 
@@ -116,4 +124,53 @@ test('a missing installed archive produces a full download plan', () => {
   assert.equal(plan.changedBlocks, 2);
   assert.equal(plan.reusedBytes, 0);
   assert.equal(plan.downloadBytes, newAsar.length);
+});
+
+test('the update helper runs elevated only for a protected install folder', () => {
+  const base = {
+    appPid: 4321,
+    staged: "C:\\Users\\O'Brien\\AppData\\FinanceHub-update.package",
+    target: 'C:\\Program Files\\FinanceHub\\resources\\app.asar',
+    log: "C:\\Users\\O'Brien\\install.log",
+    exe: 'C:\\Program Files\\FinanceHub\\FinanceHub.exe',
+    sha256: 'a'.repeat(64),
+  };
+
+  const normal = buildInstallHelper(base);
+  assert.match(normal, /^\$AppPid = 4321\r\n/);
+  assert.match(normal, /\$ExpectedHash = 'a{64}'/);
+  assert.match(normal, /Get-FileHash -LiteralPath \$NewAsar -Algorithm SHA256/);
+  assert.match(normal, /The staged update failed its checksum/);
+  assert.match(normal, /Start-Process -FilePath \$Exe\r\n/);
+  assert.doesNotMatch(normal, /explorer\.exe|-Verb RunAs/);
+  assert.match(normal, /O''Brien/, 'single quotes in paths are doubled for PowerShell');
+  assert.throws(() => buildInstallHelper({ ...base, sha256: 'bad' }), /SHA-256/);
+
+  const elevated = buildInstallHelper({ ...base, elevated: true });
+  assert.match(elevated, /Start-Process -FilePath 'explorer\.exe' -ArgumentList \('"' \+ \$Exe \+ '"'\)/);
+  assert.doesNotMatch(elevated, /^  Start-Process -FilePath \$Exe$/m, 'the elevated helper never opens the app with admin rights');
+});
+
+test('the helper launcher asks Windows for one UAC prompt only when needed', () => {
+  const powershell = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+  const normal = buildHelperLauncher({ powershell, encoded: 'AAAA' });
+  assert.match(normal, /Win32_Process/);
+  assert.match(normal, /CommandLine/);
+  assert.doesNotMatch(normal, /-Verb RunAs/);
+
+  const elevated = buildHelperLauncher({ powershell, encoded: 'AAAA', elevated: true });
+  assert.match(elevated, /Start-Process -FilePath 'C:\\Windows\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe'/);
+  assert.match(elevated, /'-ExecutionPolicy','Bypass','-EncodedCommand','AAAA'/);
+  assert.match(elevated, /-Verb RunAs/);
+  assert.match(elevated, /-WindowStyle Hidden/);
+});
+
+test('the install folder check uses a real write probe', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'financehub-update-'));
+  try {
+    assert.equal(canWriteDirectory(dir), true, 'a writable folder passes');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.equal(canWriteDirectory(dir), false, 'a missing folder does not pass');
 });
