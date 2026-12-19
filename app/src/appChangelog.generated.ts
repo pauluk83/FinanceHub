@@ -4,11 +4,23 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; builtAtTime: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.18",
-  "buildId": "e0f3b9bd5da6",
-  "builtAt": "2026-12-18",
-  "builtAtTime": "2026-12-18T22:29:00.674Z",
+  "version": "2026.12.19",
+  "buildId": "43b108f8dabe",
+  "builtAt": "2026-12-19",
+  "builtAtTime": "2026-12-19T09:32:55.276Z",
   "releases": [
+    {
+      "version": "2026.12.19",
+      "date": "19 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Remove the Star Trek delta crest logo from the Star Trek Academy theme"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.18",
       "date": "18 December 2026",

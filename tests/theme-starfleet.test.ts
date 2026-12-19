@@ -1,8 +1,8 @@
 /**
  * Star Trek Academy is a 32nd-century Starfleet console: bright fleet-blue hull
  * panes over a blue nebula and starfield, Starfleet division ribbons in command
- * gold, science azure and operations red, LCARS-style pill navigation, a delta
- * crest and Bahnschrift type. These checks keep the palette legible, clearly
+ * gold, science azure and operations red, LCARS-style pill navigation and
+ * Bahnschrift type. These checks keep the palette legible, clearly
  * separate from Glass and Dark, free of external artwork, and wired
  * through the picker, boot script and iPhone bridge.
  */
@@ -130,20 +130,21 @@ test('cards, panels and the topbar carry the Starfleet division ribbon', () => {
   assert.match(topbarRibbon, /#ffcb57 0 20%, #5bc8ff 20% 78%, #ff7a7a 78% 100%/, 'the topbar has a tricolour underline');
 });
 
-test('the hero and sign-in artwork carry an original delta crest watermark', () => {
+test('the hero and sign-in artwork keep their surfaces without a crest watermark', () => {
   const hero = ruleFor(":root[data-theme='starfleet'] .hero");
   assert.match(hero, /border-radius: 28px 28px 28px 10px/, 'the hero has a swept console corner');
   assert.match(hero, /rgba\(91, 200, 255, 0\.38\)/, 'the hero catches bright science-blue light');
   assert.doesNotMatch(hero, /border-left: 3px solid/, 'the hero has no rail card border');
 
-  const crest = ruleFor(":root[data-theme='starfleet'] .hero::before");
-  assert.match(crest, /clip-path: polygon\(50% 0%, 100% 100%, 50% 78%, 0% 100%\)/, 'the hero has an arrowhead crest watermark');
-  assert.match(crest, /rgba\(255, 203, 87, 0\.85\)/, 'the crest fades from command gold');
-  assert.match(ruleFor(":root[data-theme='starfleet'] .hero::after"), /display: none;/, 'the shared corner reticle is hidden');
-  assert.match(ruleFor(":root[data-theme='starfleet'] .hero > *"), /z-index: 1;/, 'hero content stays above the crest');
+  assert.equal(ruleFor(":root[data-theme='starfleet'] .hero::before"), '', 'the hero has no crest watermark');
+  assert.match(ruleFor(":root[data-theme='starfleet'] .hero::after"), /display: none;/, 'the shared corner reticle stays hidden');
+  assert.match(ruleFor(":root[data-theme='starfleet'] .hero > *"), /z-index: 1;/, 'hero content stays above the background');
 
   assert.match(ruleFor(":root[data-theme='starfleet'] .auth-art"), /rgba\(64, 140, 255, 0\.42\)/, 'the sign-in artwork has a blue nebula');
-  assert.match(ruleFor(":root[data-theme='starfleet'] .auth-art::after"), /clip-path: polygon\(50% 0%/, 'the sign-in artwork repeats the crest');
+  assert.equal(ruleFor(":root[data-theme='starfleet'] .auth-art::after"), '', 'the sign-in artwork has no crest watermark');
+  const starfleetRules = [...css.matchAll(/:root\[data-theme='starfleet'\][^{]*\{([^}]*)\}/g)].map((match) => match[1]).join('\n');
+  assert.ok(starfleetRules.length > 0, 'the Starfleet rules are present');
+  assert.doesNotMatch(starfleetRules, /clip-path:\s*polygon\(/, 'the Starfleet theme has no arrowhead logo shape');
 });
 
 test('sidebar and controls use LCARS-style pill rows, gold pills and Bahnschrift', () => {

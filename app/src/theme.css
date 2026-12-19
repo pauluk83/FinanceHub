@@ -302,8 +302,8 @@
 /* Star Trek Academy: a 32nd-century Starfleet console. Royal-blue hull panes
    float over a vivid blue nebula and starfield. Command gold, science azure and
    operations red form a tricolour ribbon on cards, panels and the topbar; the
-   sidebar uses LCARS-style pill rows, and a delta crest marks the readout.
-   All artwork is CSS, so the theme loads no extra images. */
+   sidebar uses LCARS-style pill rows. All artwork is CSS, so the theme loads
+   no extra images. */
 :root[data-theme='starfleet'] body {
   font-family: 'Bahnschrift', 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
   background:
@@ -334,20 +334,6 @@
     radial-gradient(430px 300px at 0% 108%, rgba(255, 203, 87, 0.20), transparent 62%),
     linear-gradient(135deg, #0d2a63 0%, #091d46 54%, #06122f 100%);
   box-shadow: 0 24px 60px rgba(0, 6, 28, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
-/* The delta crest is an original CSS arrowhead watermark, not a copied logo. */
-:root[data-theme='starfleet'] .hero::before {
-  content: '';
-  position: absolute;
-  right: 26px;
-  top: 50%;
-  width: 150px;
-  height: 150px;
-  transform: translateY(-50%);
-  clip-path: polygon(50% 0%, 100% 100%, 50% 78%, 0% 100%);
-  background: linear-gradient(180deg, rgba(255, 203, 87, 0.85), rgba(91, 200, 255, 0.55));
-  opacity: 0.22;
-  pointer-events: none;
 }
 :root[data-theme='starfleet'] .hero::after { display: none; }
 :root[data-theme='starfleet'] .hero > * { position: relative; z-index: 1; }
@@ -575,18 +561,6 @@
   box-shadow:
     0 0 0 64px rgba(91, 200, 255, 0.09),
     0 0 0 128px rgba(255, 203, 87, 0.05);
-}
-:root[data-theme='starfleet'] .auth-art::after {
-  content: '';
-  position: absolute;
-  right: 10%;
-  top: 16%;
-  width: 150px;
-  height: 150px;
-  clip-path: polygon(50% 0%, 100% 100%, 50% 78%, 0% 100%);
-  background: linear-gradient(180deg, rgba(255, 203, 87, 0.65), rgba(91, 200, 255, 0.45));
-  opacity: 0.16;
-  pointer-events: none;
 }
 :root[data-theme='starfleet'] .auth-card {
   border-radius: 24px 24px 24px 8px;
