@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Dataset } from '../../../../core/engine';
+import { primaryAccountName, type Dataset } from '../../../../core/engine';
 import type { ViewProps } from '../../types';
 import { Badge, Field, Section } from '../../components';
 import { dateUk, gbp, todayIso } from '../../format';
@@ -20,6 +20,7 @@ type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
   staged: StageRow[];
   stageCandidates: (candidates: StageCandidate[], source: string, mode?: 'replace' | 'merge', refreshStarling?: boolean) => void;
   clearImportError: () => void;
+  onFeedAccountChange: (next: string) => void;
   onSaveRules: (rules: ImportRule[], removeIds: string[]) => void;
   onRemoveRules: (ruleIds: string[]) => void;
 };
@@ -30,7 +31,7 @@ type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
  * import grid; it never writes to the budget itself.
  */
 export function StarlingFeedSection({
-  ds, notify, staged, stageCandidates, clearImportError, onSaveRules, onRemoveRules,
+  ds, notify, staged, stageCandidates, clearImportError, onFeedAccountChange, onSaveRules, onRemoveRules,
 }: StarlingFeedProps) {
   const starlingBridge = useMemo(() => currentStarlingBridge() ?? undefined, []);
   const [bankToken, setBankToken] = useState('');
@@ -45,7 +46,8 @@ export function StarlingFeedSection({
   // Where the reviewed rows land. Petrol and Other are cash ledgers, not bank
   // accounts, so they are offered here as well as the bank and people accounts.
   const [feedInto, setFeedInto] = useState(
-    ds.settings.primaryAccount || ds.accounts[0]?.name || '',
+    ds.accounts.find((entry) => entry.name === primaryAccountName(ds))?.name
+      ?? ds.accounts[0]?.name ?? '',
   );
   const intoNames = [
     ...ds.accounts.map((entry) => entry.name),
@@ -378,7 +380,10 @@ export function StarlingFeedSection({
                   className="select"
                   aria-label="Add Starling rows into"
                   value={feedInto}
-                  onChange={(event) => setFeedInto(event.target.value)}
+                  onChange={(event) => {
+                    setFeedInto(event.target.value);
+                    onFeedAccountChange(event.target.value);
+                  }}
                   disabled={bankBusy}
                 >
                   {!intoNames.includes(feedInto) && <option value={feedInto}>{feedInto || 'Choose an account'}</option>}

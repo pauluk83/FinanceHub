@@ -4,11 +4,23 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; builtAtTime: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.19",
-  "buildId": "1a48e6da54aa",
-  "builtAt": "2026-12-19",
-  "builtAtTime": "2026-12-19T10:04:27.461Z",
+  "version": "2026.12.20",
+  "buildId": "8327bff7487b",
+  "builtAt": "2026-12-20",
+  "builtAtTime": "2026-12-20T02:52:33.191Z",
   "releases": [
+    {
+      "version": "2026.12.20",
+      "date": "20 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Default Starling imports into Petrol to Transport with the petrol tag, and start scheduled bills and PIP/UC income unticked in the review grid"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.19",
       "date": "19 December 2026",

@@ -12,7 +12,16 @@ export interface AccountDirectory {
   cards: readonly { name: string }[];
 }
 
-export const PSEUDO_ACCOUNTS = ['Petrol', 'Other'] as const;
+export const PETROL_ACCOUNT = 'Petrol';
+export const PETROL_CATEGORY = 'Transport';
+export const PETROL_TAG = 'petrol';
+
+/** True when a name is the Petrol cash ledger, whose rows default to fuel. */
+export function isPetrolAccount(name: unknown): boolean {
+  return String(name ?? '').trim() === PETROL_ACCOUNT;
+}
+
+export const PSEUDO_ACCOUNTS = [PETROL_ACCOUNT, 'Other'] as const;
 
 export function accountClassifier(directory: AccountDirectory): (name: string) => AccountKind {
   const banks = new Set(directory.accounts.map((account) => account.name));

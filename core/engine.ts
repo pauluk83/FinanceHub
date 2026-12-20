@@ -280,6 +280,14 @@ export interface EngineOptions {
   today?: string;
 }
 
+/**
+ * The account every cash figure is drawn from. New budgets name it in
+ * Settings; legacy imports fall back to the busiest active account.
+ */
+export function primaryAccountName(ds: Dataset): string {
+  return String(ds.settings.primaryAccount ?? '').trim() || mostActiveAccount(ds) || 'Current account';
+}
+
 export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
   const years = [2026, 2027, 2028] as const;
   const calendarToday = /^\d{4}-\d{2}-\d{2}$/.test(options.today ?? '') ? options.today as string : '';
@@ -302,7 +310,7 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
    * Settings; imports that predate that setting fall back to the account with
    * the most activity, never to a hardcoded bank name.
    */
-  const primaryAccount = ds.settings.primaryAccount || mostActiveAccount(ds) || 'Current account';
+  const primaryAccount = primaryAccountName(ds);
   const bankNames = new Set(ds.accounts.map((a) => a.name));
   /** Primary-account rows that mirror another own bank account: an internal movement. */
   const internalTransferRows = findInternalTransferRows(ds.transactions, bankNames, primaryAccount);

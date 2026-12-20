@@ -3,11 +3,11 @@ import type { ViewProps } from '../../types';
 import { Badge, Empty, Field, Section, Table } from '../../components';
 import { dateTimeUk, dateUk, gbp, todayIso } from '../../format';
 import { detectDuplicates } from '../../../../core/importDedupe';
-import { isScheduledBenefitRow } from '../../../../core/importFlags';
+import { scheduleChecker } from '../../../../core/importFlags';
 import {
   countCsvRows, csvFileProblem, csvRowProblem, importOutOfWindow, importWindowEnd,
 } from '../../../../core/importLimits';
-import { advanceAsOfToLatestTransaction } from '../../../../core/engine';
+import { advanceAsOfToLatestTransaction, primaryAccountName } from '../../../../core/engine';
 import {
   CSV_DELIMITERS, CSV_PROFILE_LIMIT, builtInCsvRows, detectCsvProfile, guessDelimiter, mapCsvRows,
   normaliseProfile, parseDelimited, type CsvDelimiter, type CsvProfile,
@@ -16,7 +16,10 @@ import { batchLockedMonths, commitImportBatch, undoImportBatch } from '../../../
 import { classifyAccount, importAccountTarget, PSEUDO_ACCOUNTS } from '../../../../core/accounts';
 import { categoryOptions, normaliseCategory, normaliseTags } from '../../../../core/categories';
 import { ruleFieldText, suggestForTransaction, type ImportRule } from '../../../../core/importRules';
-import { isReadyToAdd, mergeStagedRows, reviewGroups, type StageCandidate, type StageRow } from './staging';
+import {
+  applyStagingDefaults, isReadyToAdd, mergeStagedRows, reviewGroups, withScheduleFlags,
+  type StageCandidate, type StageRow,
+} from './staging';
 import { StarlingFeedSection } from './starlingFeed';
 import { onIncomingImport, takeIncomingImport } from '../../incomingImport';
 import { extractPdfText } from '../../../../core/pdfText';
@@ -50,7 +53,7 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
   const [profileDraft, setProfileDraft] = useState<CsvProfile | null>(null);
   const [profileName, setProfileName] = useState('');
   const [account, setAccount] = useState(
-    ds.accounts.find((a) => a.name === (ds.settings.primaryAccount || ds.accounts[0]?.name))?.name ?? ds.accounts[0]?.name ?? '',
+    ds.accounts.find((a) => a.name === primaryAccountName(ds))?.name ?? ds.accounts[0]?.name ?? '',
   );
   // Imports run to today even when the As-of date has not caught up yet; adding a
   // row dated after it moves the As-of date forward (never past today).
@@ -76,15 +79,13 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
   const stageCandidates = (candidates: StageCandidate[], source: string, mode: 'replace' | 'merge' = 'replace', refreshStarling = false) => {
     const existing = ds.transactions.filter((t) => t.autoBill !== true);
     const flags = detectDuplicates(existing, candidates);
+    const checker = scheduleChecker(ds);
     const prepared = candidates.map((candidate, index) => {
       const suggestion = suggestForTransaction(ds.importRules ?? [], {
         description: candidate.description,
         account,
         amountPence: candidate.amountPence,
       });
-      // A PIP or UC credit is unticked only when the Income page already carries
-      // that payment; one the schedule does not have stays ticked.
-      const benefit = isScheduledBenefitRow(ds, candidate);
       // A rule that names an account wins; otherwise the account chosen beside
       // the bank feed (or in the grid) stays on the row.
       const ruleTarget = allowedRuleTarget(candidate.id, suggestion.targetAccount);
@@ -95,24 +96,37 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
       const keepRule = Boolean(target) || Boolean(suggestion.category) || suggestion.tags.length > 0 || Boolean(suggestion.name);
       // The rules sheet is the only naming authority: the merchant dictionary
       // seeds those rules, so a name amended or removed there takes effect here.
-      return {
+      const preparedRow: StageRow = {
         ...candidate,
         duplicateWith: flags[index],
-        // Pending bank rows are ticked like settled ones: a fetch adds them. Untick
-        // any you expect to change before they settle.
-        add: flags[index] === null && !candidate.outOfWindow && !benefit,
-        benefit,
+        add: false,
         comment: suggestion.name || candidate.description,
         category: suggestion.category || undefined,
         tags: suggestion.tags.length > 0 ? suggestion.tags : undefined,
         targetAccount: target,
+        accountSource: ruleTarget ? 'rule' : undefined,
         // The account chosen beside the feed is a default, not the owner's edit
         // in this grid, so a rule that names someone still moves the row.
         ruleId: keepRule ? suggestion.rule?.id : undefined,
         ruleLabel: keepRule && suggestion.rule ? (suggestion.rule.label || ruleFieldText(suggestion.rule)) : undefined,
       };
+      const flagged = applyStagingDefaults(checker, preparedRow, account);
+      // Bills and benefits already in the plan start unticked. Pending bank rows
+      // are ticked like settled ones; untick any you expect to change first.
+      return {
+        ...flagged,
+        add: flags[index] === null && !candidate.outOfWindow && !flagged.benefit && !flagged.scheduledBill,
+      };
     });
-    setStaging((current) => (mode === 'merge' ? mergeStagedRows(current, prepared, { refreshStarling }) : prepared));
+    const recalculateRow = (row: StageRow): StageRow => {
+      const updated = withScheduleFlags(checker, row, account);
+      return (updated.benefit || updated.scheduledBill) && !(row.benefit || row.scheduledBill)
+        ? { ...updated, add: false }
+        : updated;
+    };
+    setStaging((current) => (mode === 'merge'
+      ? mergeStagedRows(current, prepared, { refreshStarling, recalculateRow })
+      : prepared));
     setFileName((current) => (mode === 'merge' && current ? current : source));
   };
 
@@ -124,6 +138,7 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
    * category or person does not linger on a row already in the grid.
    */
   const applyRulesToStaging = (rules: readonly ImportRule[], removedRules: readonly ImportRule[] = []) => {
+    const checker = scheduleChecker(ds);
     setStaging((rows) => rows.map((row) => {
       const manual = row.accountSource === 'manual';
       const removedRule = row.ruleId ? removedRules.find((rule) => rule.id === row.ruleId) : undefined;
@@ -153,20 +168,23 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
       });
       // A rule wins; otherwise the row keeps the account it already carries —
       // the feed's default, or the account the owner chose in this grid.
-      const target = manual
-        ? base.targetAccount
-        : allowedRuleTarget(base.id, suggestion.targetAccount) ?? base.targetAccount;
+      const ruleTarget = allowedRuleTarget(base.id, suggestion.targetAccount);
+      const target = manual ? base.targetAccount : ruleTarget ?? base.targetAccount;
       const keepRule = Boolean(target) || Boolean(suggestion.category) || suggestion.tags.length > 0 || Boolean(suggestion.name);
-      return {
+      const nextRow: StageRow = {
         ...base,
         comment: suggestion.name || base.comment || base.description,
         category: suggestion.category || base.category,
         tags: suggestion.tags.length > 0 ? suggestion.tags : base.tags,
         targetAccount: target,
-        accountSource: manual ? 'manual' : target ? 'rule' : undefined,
+        accountSource: manual ? 'manual' : ruleTarget ? 'rule' : base.accountSource,
         ruleId: keepRule ? suggestion.rule?.id : undefined,
         ruleLabel: keepRule && suggestion.rule ? (suggestion.rule.label || ruleFieldText(suggestion.rule)) : undefined,
       };
+      const flagged = applyStagingDefaults(checker, nextRow, account);
+      return (flagged.benefit || flagged.scheduledBill) && !(row.benefit || row.scheduledBill)
+        ? { ...flagged, add: false }
+        : flagged;
     }));
   };
 
@@ -434,6 +452,36 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
   // moved to one, so every account list that can move a row offers them.
   const rowAccountNames = [...ds.accounts.map((entry) => entry.name), ...personAccountNames, ...PSEUDO_ACCOUNTS];
 
+  /** The toolbar account is the default for CSV rows that no rule targets. */
+  const changeImportAccount = (next: string) => {
+    const checker = scheduleChecker(ds);
+    setAccount(next);
+    setStaging((rows) => rows.map((row) => {
+      if (row.targetAccount || row.accountSource) return row;
+      const updated = applyStagingDefaults(checker, row, next);
+      return updated.scheduledBill && !row.scheduledBill ? { ...updated, add: false } : updated;
+    }));
+  };
+
+  /** Starling rows that still follow the feed default move with its account list. */
+  const changeFeedAccount = (next: string) => {
+    const checker = scheduleChecker(ds);
+    setStaging((rows) => rows.map((row) => {
+      if (!row.id.startsWith('starling_') || row.accountSource) return row;
+      const updated = applyStagingDefaults(checker, { ...row, targetAccount: next }, next);
+      return updated.scheduledBill && !row.scheduledBill ? { ...updated, add: false } : updated;
+    }));
+  };
+
+  const changeRowAccount = (row: StageRow, next: string) => {
+    const checker = scheduleChecker(ds);
+    setStaging((rows) => rows.map((entry) => {
+      if (entry.id !== row.id) return entry;
+      const updated = applyStagingDefaults(checker, { ...entry, targetAccount: next, accountSource: 'manual' }, account);
+      return updated.scheduledBill && !entry.scheduledBill ? { ...updated, add: false } : updated;
+    }));
+  };
+
   const commit = () => {
     if (ready.length === 0) return;
     if (ready.some((row) => classifyAccount(targetFor(row), ds) === 'unknown')) {
@@ -500,9 +548,7 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
           value={targetFor(r)}
           aria-label={`Account for ${r.description}`}
           title={r.accountSource === 'manual' ? 'Chosen here' : r.ruleLabel ? 'Chosen by a rule' : 'Default account'}
-          onChange={(event) => setStaging((rows) => rows.map((row) => row.id === r.id
-            ? { ...row, targetAccount: event.target.value, accountSource: 'manual' }
-            : row))}
+          onChange={(event) => changeRowAccount(r, event.target.value)}
         >
           {!rowAccountNames.includes(targetFor(r)) && <option value={targetFor(r)}>{targetFor(r)}</option>}
           <optgroup label="Bank accounts">
@@ -548,7 +594,8 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
           : r.duplicateWith === 'existing' ? <Badge tone="amber">In log</Badge>
             : r.outOfWindow ? <Badge tone="red">Out of window</Badge>
               : r.benefit ? <Badge tone="amber">PIP/UC scheduled</Badge>
-                : <Badge tone="green">Ready</Badge>}
+                : r.scheduledBill ? <Badge tone="amber">Scheduled bill</Badge>
+                  : <Badge tone="green">Ready</Badge>}
       </td>
     </tr>
   );
@@ -561,7 +608,7 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
         sub="Bank CSV export or PDF statement → flagged review → ready to add. Rows are never posted automatically."
       >
         <div className="toolbar">
-          <select className="select" aria-label="Import into account" value={account} onChange={(e) => setAccount(e.target.value)}>
+          <select className="select" aria-label="Import into account" value={account} onChange={(e) => changeImportAccount(e.target.value)}>
             {ds.accounts.length === 0 && <option value={account}>{account}</option>}
             <optgroup label="Bank accounts">
               {ds.accounts.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
@@ -581,6 +628,13 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
           <div className="metric"><span>Duplicates (±1 day)</span><strong>{duplicateCount}</strong></div>
           <div className="metric"><span>Out of window</span><strong>{outsideCount}</strong></div>
         </div>
+        {(staging.some((row) => row.benefit) || staging.some((row) => row.scheduledBill)) && (
+          <div style={{ padding: '0 14px 12px' }}>
+            <div className="notice info">
+              Scheduled bills and PIP/Universal Credit credits start unticked because FinanceHub already counts them. Tick a row only if it is not already in the plan.
+            </div>
+          </div>
+        )}
         {pdfNote && <div className="muted small" style={{ padding: '0 14px 12px' }}>{pdfNote}</div>}
         {picture && staging.length > 0 && (
           <div className="muted small" style={{ padding: '0 14px 12px', display: 'grid', gap: 4 }}>
@@ -793,6 +847,7 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
         staged={staging}
         stageCandidates={stageCandidates}
         clearImportError={() => setError('')}
+        onFeedAccountChange={changeFeedAccount}
         onSaveRules={savePersonRules}
         onRemoveRules={removePersonRules}
       />

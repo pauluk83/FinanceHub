@@ -129,6 +129,7 @@ test('the guess fills only empty fields and counts the rows it changed', () => {
   assert.equal(result.rows[1].category, 'Family');
   assert.deepEqual(result.rows[1].tags, ['groceries']);
   assert.equal(result.rows[2].category, 'Transport');
+  assert.deepEqual(result.rows[2].tags, ['petrol'], 'a Petrol account row defaults to the petrol tag');
   assert.equal(result.rows[2].targetAccount, 'Petrol');
   assert.equal(result.rows[2].accountSource, 'manual');
   assert.equal(result.rows[3].category, undefined);

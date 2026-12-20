@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.20] — 20 December 2026
+
+### Changed
+- Default Starling imports into Petrol to Transport with the petrol tag, and start scheduled bills and PIP/UC income unticked in the review grid
+
 ## [2026.12.19] — 19 December 2026
 
 ### Changed

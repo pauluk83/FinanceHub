@@ -14,7 +14,7 @@
  */
 import { AI_DEFAULT_MODEL, AI_ENDPOINT, type AiSettings } from './ai.ts';
 import { normaliseCategory, normaliseTags, categoryOptions } from '../../core/categories.ts';
-import type { StageRow } from './views/tools/staging.ts';
+import { withPetrolDefaults, type StageRow } from './views/tools/staging.ts';
 
 /** How many different merchants one request may name. */
 export const MAX_MERCHANTS = 120;
@@ -197,7 +197,9 @@ export function applyGuess(rows: readonly StageRow[], guess: Guess): { rows: Sta
     }
     if (Object.keys(fields).length === 0) return row;
     filled += 1;
-    return { ...row, ...fields };
+    const merged = { ...row, ...fields };
+    // Choosing Petrol as the account always defaults the row to fuel labels.
+    return fields.targetAccount ? withPetrolDefaults(merged, fields.targetAccount) : merged;
   });
   return { rows: next, filled };
 }
