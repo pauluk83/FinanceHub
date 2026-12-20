@@ -282,6 +282,7 @@ final class LocalWebServer {
             ("/api/ai/status", "GET"),
             ("/api/ai/chat", "POST"),
             ("/api/ai/guess", "POST"),
+            ("/api/ai/brief", "POST"),
             ("/api/ai/reset", "POST"),
         ]
         guard let route = routes.first(where: { $0.path == path }) else {

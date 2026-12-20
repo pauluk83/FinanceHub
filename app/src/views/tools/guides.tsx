@@ -57,7 +57,7 @@ const APP_NEW_YEAR_GUIDE = [
   '7 — Provider ledgers keep each year in its own block. Choose a future year in the top bar to add, amend or remove that year’s rows and balance anchors without touching the live year. Editing any year carries its new closing balance into the next block and recalculates the rest of the chain; use Recalculate later years on a provider to rebuild every saved block from the live close on demand. Carry over balances rotates a future block into the live ledger and keeps the old year read-only. A provider-linked bill reads the block for the selected year.',
   '8 — Add new-year transactions through Import or Transactions. Imports never post until you confirm them, and locked months reject new rows.',
   'PATH B — START A CLEAN NEW-YEAR BUDGET',
-  '1 — Open Settings → Onboarding & reset → Open Guided setup.',
+  '1 — Open Settings → Onboarding & reset → Open Setup.',
   '2 — In Budget basics, set the new Budget year, As-of date and Balance anchor date. If the opening balances are the 31 December close, use 31 December as the anchor.',
   '3 — In Start from a clean slate, enter the main account and its opening balance, then choose Start blank budget. A JSON backup downloads before accounts, people, cards, bills, transactions, holidays and provider ledgers are cleared.',
   '4 — Add the remaining accounts, people and cards. Use the confirmed 31 December closing balances as the new opening balances. Do not import last year’s transactions into the new budget.',

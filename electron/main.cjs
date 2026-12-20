@@ -414,6 +414,7 @@ function registerAiBridge() {
   ipcMain.handle('ai:status', (event, live, token) => reply(event, () => request(`/api/ai/status${live ? '?live=1' : ''}`, { token })));
   ipcMain.handle('ai:chat', (event, payload, token) => reply(event, () => request('/api/ai/chat', { method: 'POST', body: payload, token })));
   ipcMain.handle('ai:guess', (event, payload, token) => reply(event, () => request('/api/ai/guess', { method: 'POST', body: payload, token })));
+  ipcMain.handle('ai:brief', (event, payload, token) => reply(event, () => request('/api/ai/brief', { method: 'POST', body: payload, token })));
   ipcMain.handle('ai:reset', (event, payload, token) => reply(event, () => request('/api/ai/reset', { method: 'POST', body: payload, token })));
 }
 

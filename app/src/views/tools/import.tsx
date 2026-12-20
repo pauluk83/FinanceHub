@@ -28,6 +28,7 @@ import {
   applyGuess, buildGuessRequest, monthlyPicture, type MonthlyPicture,
 } from '../../aiImport';
 import { aiWorkspace, askGuess } from '../../aiClient';
+import { readStarterDraft, writeStarterDraft } from '../../starterSetup';
 
 /** One parser for the built-in path and the column-mapping wizard. */
 const parseCsv = (text: string, delimiter: CsvDelimiter = ',') => parseDelimited(text, delimiter);
@@ -520,6 +521,13 @@ export function ImportView({ ds, update, go, notify, userId, workspace: workspac
     </Field>
   );
 
+  const starterImport = readStarterDraft(userId)?.importing === true;
+  const returnToSetup = () => {
+    const current = readStarterDraft(userId);
+    if (current) writeStarterDraft(userId, { ...current, importing: false });
+    go('setup');
+  };
+
   const reviewHead = ['Add?', 'Date', 'Comment', 'Account', 'Type', 'Amount', 'Category', 'Tags', 'Rule', 'Flag'];
   const reviewRow = (r: StageRow) => (
     <tr key={r.id} className={r.duplicateWith || r.outOfWindow ? 'locked' : ''}>
@@ -598,6 +606,14 @@ export function ImportView({ ds, update, go, notify, userId, workspace: workspac
 
   return (
     <>
+      {starterImport && (
+        <div className="notice info starter-import-banner" role="status">
+          <span>
+            <strong>Starter setup in progress.</strong> Import your statement, then return to finish your top bills and safe-to-spend figure.
+          </span>
+          <button className="btn primary sm" type="button" onClick={returnToSetup}>Return to setup</button>
+        </div>
+      )}
       <Section
         className="import-csv"
         title="Bank CSV import"

@@ -8,7 +8,7 @@
  */
 import type { Dataset } from './engine.ts';
 
-export type TemplateId = 'ukHousehold' | 'single' | 'benefits';
+export type TemplateId = 'ukHousehold' | 'single' | 'benefits' | 'mortgage';
 
 export interface TemplateBill {
   name: string;
@@ -107,6 +107,30 @@ export const BUDGET_TEMPLATES: BudgetTemplate[] = [
     debts: [],
     categories: ['Bills', 'Housing', 'Food', 'Transport', 'Health', 'Family', 'Income', 'Other'],
   },
+  {
+    id: 'mortgage',
+    name: 'Mortgage household',
+    description: 'A homeowner with a mortgage, the usual household bills and a small monthly saving.',
+    bestFor: 'A homeowner starting from scratch.',
+    accounts: [{ name: 'Current account', targetPence: 100_000 }],
+    people: [],
+    cards: [],
+    bills: [
+      { name: 'Mortgage', amountPence: 85_000, dueDay: 1, paymentMethod: DIRECT_DEBIT },
+      { name: 'Council Tax', amountPence: 15_500, dueDay: 5, paymentMethod: DIRECT_DEBIT },
+      { name: 'Water', amountPence: 4_200, dueDay: 8, paymentMethod: DIRECT_DEBIT },
+      { name: 'Energy', amountPence: 12_000, dueDay: 12, paymentMethod: DIRECT_DEBIT },
+      { name: 'Broadband', amountPence: 3_200, dueDay: 15, paymentMethod: DIRECT_DEBIT },
+      { name: 'Mobile phones', amountPence: 3_600, dueDay: 20, paymentMethod: DIRECT_DEBIT },
+      { name: 'TV Licence', amountPence: 1_325, dueDay: 25, paymentMethod: DIRECT_DEBIT },
+      { name: 'Buildings & contents insurance', amountPence: 2_200, dueDay: 28, paymentMethod: DIRECT_DEBIT },
+    ],
+    savings: [
+      { name: 'Emergency fund', type: 'Easy access savings', targetPence: 300_000, monthlyContributionPence: 10_000 },
+    ],
+    debts: [],
+    categories: ['Bills', 'Housing', 'Food', 'Transport', 'Shopping', 'Family', 'Savings', 'Entertainment', 'Income', 'Other', 'Repairs'],
+  },
 ];
 
 export function findTemplate(id: string): BudgetTemplate | undefined {
@@ -135,6 +159,126 @@ export interface TemplateOptions {
   asOf: string;
   anchor: string;
   currency?: string;
+}
+
+export type StarterHousing = 'rent' | 'mortgage' | 'own';
+
+export interface StarterAnswers {
+  housing: StarterHousing;
+  benefits: boolean;
+}
+
+export interface StarterBudgetOptions extends TemplateOptions {
+  /** The main account added in the setup wizard; null leaves accounts empty until the account step. */
+  account?: { name: string; openingPence: number } | null;
+}
+
+const hasRows = (value: unknown): boolean => Array.isArray(value) && value.length > 0;
+const hasKeys = (value: unknown): boolean => Boolean(
+  value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value as Record<string, unknown>).length > 0,
+);
+
+/**
+ * True when the budget holds anything a template rebuild must not overwrite:
+ * real accounts, transactions, cards, people, provider ledgers, locks, holidays
+ * or other recorded data. Template bills and savings examples are not included,
+ * so changing the two starter answers before an account is added stays safe.
+ */
+export function starterBuildBlocked(ds: Dataset): boolean {
+  return ds.accounts.length > 0 || ds.transactions.length > 0 || ds.people.length > 0 || ds.cards.length > 0
+    || hasRows(ds.billChanges) || hasRows(ds.importBatches) || hasRows(ds.importRules) || hasRows(ds.csvProfiles)
+    || hasRows(ds.debts) || hasRows(ds.assets) || hasRows(ds.spendingCaps) || hasRows(ds.recurringDismissed)
+    || hasRows(ds.incomeSchedules?.pip) || hasRows(ds.incomeSchedules?.uc)
+    || hasKeys(ds.providers) || hasKeys(ds.monthLocks) || hasKeys(ds.holidays)
+    || hasRows(ds.changelog) || hasRows(ds.audit) || (ds.reference !== undefined && ds.reference !== null);
+}
+
+/** True only for a blank budget, so first-run never opens over existing records. */
+export function isPristineBudget(ds: Dataset): boolean {
+  return !starterBuildBlocked(ds) && !hasRows(ds.bills) && !hasRows(ds.savings) && !hasRows(ds.categories)
+    && !hasKeys(ds.categoryTargets) && !hasRows(ds.expiries) && !hasRows(ds.settings.billSheets)
+    && !hasRows(ds.guides?.monthEnd) && !hasRows(ds.guides?.newYear);
+}
+
+/**
+ * A new starter budget is dated today: the balance the owner enters is their
+ * balance now, not the stale date of the blank seed or a previous session.
+ */
+export function starterBudgetOptions(current: Dataset, today: string, currency?: string): TemplateOptions {
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(today)
+    && new Date(`${today}T00:00:00Z`).toISOString().slice(0, 10) === today;
+  const date = valid ? today : current.settings.asOfDate;
+  return {
+    year: Number(date.slice(0, 4)) || current.settings.targetYear,
+    asOf: date,
+    anchor: date,
+    currency: currency || current.settings.currency || '£',
+  };
+}
+
+/** Bill amounts used for a benefits household, including a mortgaged home. */
+const BENEFITS_BILL_AMOUNTS: Record<string, number> = {
+  Mortgage: 65_000,
+  'Council Tax': 6_000,
+  Water: 3_200,
+  Energy: 9_500,
+  Broadband: 2_500,
+  'Mobile phone': 1_500,
+  'Mobile phones': 1_500,
+  'TV Licence': 1_325,
+  'Buildings & contents insurance': 1_200,
+};
+
+/** Which starter template matches the two first-run answers. */
+export function starterTemplateId(answers: StarterAnswers): TemplateId {
+  if (answers.housing === 'rent') return answers.benefits ? 'benefits' : 'ukHousehold';
+  return 'mortgage';
+}
+
+/**
+ * Build the first-run budget from the rent/own and benefits answers. The result
+ * stays structure only: one main account at most, editable top bills and no
+ * transactions or provider ledgers. A benefits household gets the lower bill
+ * examples, no assumed card, debt or savings, and the wider categories.
+ */
+export function buildStarterBudget(current: Dataset, answers: StarterAnswers, options: StarterBudgetOptions): Dataset | null {
+  const built = applyTemplate(current, starterTemplateId(answers), options);
+  if (!built) return null;
+
+  let bills = built.bills;
+  if (answers.housing === 'own') bills = bills.filter((bill) => bill.name !== 'Mortgage');
+  if (answers.benefits) {
+    bills = bills.map((bill) => {
+      const amountPence = BENEFITS_BILL_AMOUNTS[bill.name] ?? bill.amountPence;
+      return { ...bill, amountPence, baseAmountPence: amountPence };
+    });
+  }
+
+  const mainName = options.account?.name?.trim() || built.settings.primaryAccount || built.accounts[0]?.name || 'Current account';
+  const openingPence = Number.isFinite(options.account?.openingPence)
+    ? Math.round(options.account?.openingPence ?? 0)
+    : 0;
+  const benefitsCategories = findTemplate('benefits')?.categories ?? [];
+
+  return {
+    ...built,
+    settings: { ...built.settings, primaryAccount: mainName },
+    accounts: options.account
+      ? [{ name: mainName, targetPence: 0, openingPence, sortOrder: 1, active: true }]
+      : [],
+    cards: [],
+    debts: [],
+    bills: bills.map((bill, index) => ({
+      ...bill,
+      sortOrder: index + 1,
+      linkedSheet: '',
+      account: '',
+    })),
+    savings: answers.benefits ? [] : (built.savings ?? []),
+    categories: answers.benefits
+      ? [...new Set([...(built.categories ?? []), ...benefitsCategories])]
+      : built.categories,
+  };
 }
 
 /** Build the template's dataset over the current one, keeping guides and preferences. */

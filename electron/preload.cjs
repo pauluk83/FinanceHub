@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('financeHubDesktop', {
     status: (live, token) => ipcRenderer.invoke('ai:status', Boolean(live), token ?? ''),
     chat: (payload, token) => ipcRenderer.invoke('ai:chat', payload, token ?? ''),
     guess: (payload, token) => ipcRenderer.invoke('ai:guess', payload, token ?? ''),
+    brief: (payload, token) => ipcRenderer.invoke('ai:brief', payload, token ?? ''),
     reset: (payload, token) => ipcRenderer.invoke('ai:reset', payload, token ?? ''),
   },
   // Open Banking through Enable Banking. The application ID and private key

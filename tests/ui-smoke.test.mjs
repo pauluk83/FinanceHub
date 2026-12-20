@@ -774,6 +774,17 @@ test('the AI assistant opens on the hosted camelRun agent without a local key', 
   assert.doesNotMatch(html, /vault is locked/i);
 });
 
+test('the site routes the brief endpoint and the Windows and iPhone bridges allow it', () => {
+  const routes = JSON.parse(fs.readFileSync(path.join(ROOT, 'app', 'public', '_routes.json'), 'utf8'));
+  assert.ok(routes.include.includes('/api/ai/*'));
+  const main = fs.readFileSync(path.join(ROOT, 'electron', 'main.cjs'), 'utf8');
+  const preload = fs.readFileSync(path.join(ROOT, 'electron', 'preload.cjs'), 'utf8');
+  const ios = fs.readFileSync(path.join(ROOT, 'ios', 'FinanceHub', 'Sources', 'FinanceHub', 'LocalWebServer.swift'), 'utf8');
+  assert.match(main, /ipcMain\.handle\('ai:brief'.*\/api\/ai\/brief/);
+  assert.match(preload, /brief: \(payload, token\) => ipcRenderer\.invoke\('ai:brief'/);
+  assert.match(ios, /\("\/api\/ai\/brief", "POST"\)/);
+});
+
 test('the AI settings pane describes the camelRun agent and asks for no key', async () => {
   const { AiSettings } = await server.ssrLoadModule('/src/views/aiSettings.tsx');
   const html = render(AiSettings, props(dataset(), { vault: null, vaultSession: null }));
@@ -949,4 +960,141 @@ test('the Virgin page keeps only the contract and ledger', async () => {
   assert.match(waterPage, /Account details/);
   assert.match(waterPage, /Account access/);
   assert.doesNotMatch(waterPage, /Payment date/, 'no payment date card on the provider sheet');
+});
+
+async function withMockLocalStorage(initial, run) {
+  const store = new Map(initial);
+  const previous = globalThis.window.localStorage;
+  globalThis.window.localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)); },
+    removeItem: (key) => { store.delete(key); },
+  };
+  try {
+    return await run(store);
+  } finally {
+    if (previous === undefined) delete globalThis.window.localStorage;
+    else globalThis.window.localStorage = previous;
+  }
+}
+
+test('first-run setup asks the two starter questions and offers the full guided setup', async () => {
+  const { OnboardingView } = await server.ssrLoadModule('/src/views/onboarding.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const empty = dataset({
+    dataset: { accounts: [], bills: [], transactions: [], cards: [], savings: [], debts: [], incomeSchedules: { pip: [], uc: [] } },
+  });
+  const html = render(OnboardingView, props(empty, { engine: buildEngine(empty), workspace: 'local' }));
+
+  assert.match(html, /Set up your budget/);
+  assert.match(html, /About 5 minutes/);
+  assert.match(html, /Do you rent or own your home\?/);
+  assert.match(html, /Do you get benefits such as PIP or Universal Credit\?/);
+  assert.match(html, /Mortgage/);
+  assert.match(html, /Own outright/);
+  assert.match(html, /Create my starter budget/);
+  assert.match(html, /Use full guided setup/);
+});
+
+test('an existing budget keeps the full guided setup with four templates including mortgage', async () => {
+  const { OnboardingView } = await server.ssrLoadModule('/src/views/onboarding.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const ds = dataset();
+  const html = render(OnboardingView, props(ds, { engine: buildEngine(ds) }));
+
+  assert.match(html, /Guided setup/);
+  assert.match(html, /Start from a template/);
+  assert.match(html, /Mortgage household/);
+  assert.match(html, /4 templates/);
+});
+
+test('a starter setup draft resumes on safe to spend with the optional benefit payment', async () => {
+  const { OnboardingView } = await server.ssrLoadModule('/src/views/onboarding.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const ds = dataset({ openingPence: 50_000 });
+  await withMockLocalStorage([
+    ['financehub.starter-setup.v1:ui-smoke-user', JSON.stringify({ step: 'result', housing: 'rent', benefits: true })],
+  ], async () => {
+    const html = render(OnboardingView, props(ds, { engine: buildEngine(ds), workspace: 'local' }));
+    assert.match(html, /Safe to spend/);
+    assert.match(html, /starter-figure/);
+    assert.match(html, /What matters now/);
+    assert.match(html, /Next benefit payment \(optional\)/);
+    assert.match(html, /Open dashboard/);
+    assert.match(html, /Back to bills/);
+  });
+});
+
+test('the Dashboard shows the proactive money brief before the assistant is opened', async () => {
+  const { Dashboard } = await server.ssrLoadModule('/src/views/overview.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const ds = dataset();
+  const html = render(Dashboard, props(ds, { engine: buildEngine(ds) }));
+
+  assert.match(html, /Money brief/);
+  assert.match(html, /What matters now, before you ask/);
+  assert.match(html, /Ask the assistant/);
+  assert.match(html, /brief-list/);
+});
+
+test('the shared money brief list renders each point and opens the owning page', async () => {
+  const { MoneyBriefList } = await server.ssrLoadModule('/src/moneyBriefView.tsx');
+  const html = render(MoneyBriefList, {
+    items: [{
+      id: 'safe-to-spend',
+      tone: 'good',
+      title: '£750.00 safe to spend before PIP on 20/11/2026',
+      detail: 'Cash £1,000.00 minus £200.00 of bills.',
+      view: 'calendar',
+    }],
+    onOpen: () => {},
+  });
+
+  assert.match(html, /£750\.00 safe to spend before PIP on 20\/11\/2026/);
+  assert.match(html, /Open Calendar: £750\.00 safe to spend/);
+});
+
+test('the starter account step lets the user correct the name and opening balance in place', async () => {
+  const { OnboardingView } = await server.ssrLoadModule('/src/views/onboarding.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const ds = dataset({ openingPence: 50_000 });
+  await withMockLocalStorage([
+    ['financehub.starter-setup.v1:ui-smoke-user', JSON.stringify({ step: 'account', housing: 'rent', benefits: false })],
+  ], async () => {
+    const html = render(OnboardingView, props(ds, { engine: buildEngine(ds), workspace: 'local' }));
+    assert.match(html, /Your main account/);
+    assert.match(html, /value="Current"/);
+    assert.match(html, /value="500\.00"/);
+    assert.match(html, /Save account/);
+    assert.match(html, /Remove account/);
+    assert.doesNotMatch(html, />Back</, 'the starter answers are fixed once an account is added');
+  });
+});
+
+test('starter setup draft storage keeps valid drafts, tracks import mode and clears on finish', async () => {
+  const { readStarterDraft, writeStarterDraft, clearStarterDraft, starterSetupActive, subscribeStarterDraft } = await server.ssrLoadModule('/src/starterSetup.ts');
+  await withMockLocalStorage([], async (store) => {
+    let changes = 0;
+    const off = subscribeStarterDraft(() => { changes += 1; });
+    assert.equal(readStarterDraft('user-a'), null);
+    writeStarterDraft('user-a', { step: 'account', housing: 'mortgage', benefits: true });
+    assert.deepEqual(readStarterDraft('user-a'), { step: 'account', housing: 'mortgage', benefits: true });
+    assert.equal(starterSetupActive('user-a'), true);
+    assert.equal(changes, 1, 'writing a draft tells the shell Setup is active');
+    assert.equal(readStarterDraft('user-b'), null);
+
+    store.set('financehub.starter-setup.v1:user-c', '{"step":"nonsense","housing":"rent","benefits":false}');
+    assert.equal(readStarterDraft('user-c'), null);
+
+    writeStarterDraft('user-a', { step: 'account', housing: 'rent', benefits: false, importing: true });
+    assert.equal(readStarterDraft('user-a').importing, true);
+    writeStarterDraft('user-a', { step: 'account', housing: 'rent', benefits: false, importing: false });
+    assert.equal('importing' in readStarterDraft('user-a'), false);
+
+    clearStarterDraft('user-a');
+    assert.equal(readStarterDraft('user-a'), null);
+    assert.equal(starterSetupActive('user-a'), false);
+    assert.ok(changes >= 3, 'clearing a draft tells the shell to hide Setup');
+    off();
+  });
 });

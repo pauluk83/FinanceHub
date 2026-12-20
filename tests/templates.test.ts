@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   builtInCsvRows, detectCsvProfile, guessDelimiter, mapCsvRows, parseAmountPence, parseCsvDate,
   parseDelimited,
 } from '../core/csvMapping.ts';
-import { BUDGET_TEMPLATES, applyTemplate, templateProblem } from '../core/templates.ts';
+import {
+  BUDGET_TEMPLATES, applyTemplate, buildStarterBudget, isPristineBudget, starterBudgetOptions,
+  starterBuildBlocked, starterTemplateId, templateProblem,
+} from '../core/templates.ts';
 import { categoryOptions } from '../core/categories.ts';
-import type { Dataset, Tx } from '../core/engine.ts';
+import { buildEngine, type Dataset, type Tx } from '../core/engine.ts';
+import { safeToSpend } from '../core/calendar.ts';
 
 test('impossible CSV dates and overflowing amounts are refused at the parser', () => {
   assert.equal(parseCsvDate('29/02/2024', 'uk'), '2024-02-29', 'a real leap day is kept');
@@ -87,12 +92,126 @@ test('an unrecognisable file returns nothing rather than guessed rows', () => {
 });
 
 test('the template library is structure only', () => {
-  assert.equal(BUDGET_TEMPLATES.length, 3);
+  assert.equal(BUDGET_TEMPLATES.length, 4);
   for (const template of BUDGET_TEMPLATES) {
     assert.ok(template.accounts.length > 0, `${template.id} needs an account`);
     assert.ok(template.bills.length >= 4, `${template.id} needs bills`);
     assert.ok(template.categories.includes('Housing'), `${template.id} needs categories`);
   }
+});
+
+test('the mortgage template assumes a mortgage and home costs', () => {
+  const mortgage = BUDGET_TEMPLATES.find((template) => template.id === 'mortgage');
+  assert.ok(mortgage);
+  assert.ok(mortgage.bills.some((bill) => bill.name === 'Mortgage'));
+  assert.ok(mortgage.bills.some((bill) => bill.name === 'Council Tax'));
+  assert.ok(mortgage.bills.some((bill) => bill.name === 'Buildings & contents insurance'));
+  assert.ok(mortgage.savings.some((account) => account.name === 'Emergency fund'));
+});
+
+test('the two starter answers pick the rent, benefits or mortgage path', () => {
+  assert.equal(starterTemplateId({ housing: 'rent', benefits: false }), 'ukHousehold');
+  assert.equal(starterTemplateId({ housing: 'rent', benefits: true }), 'benefits');
+  assert.equal(starterTemplateId({ housing: 'mortgage', benefits: false }), 'mortgage');
+  assert.equal(starterTemplateId({ housing: 'mortgage', benefits: true }), 'mortgage');
+  assert.equal(starterTemplateId({ housing: 'own', benefits: false }), 'mortgage');
+  assert.equal(starterTemplateId({ housing: 'own', benefits: true }), 'mortgage');
+});
+
+test('the starter budget stays empty until the account step and keeps one editable account', () => {
+  const options = { year: 2026, asOf: '2026-11-18', anchor: '2026-11-01' };
+  const first = buildStarterBudget(dataset(), { housing: 'mortgage', benefits: false }, { ...options, account: null });
+  assert.ok(first);
+  assert.equal(first.accounts.length, 0, 'first run stays on setup until an account is added');
+  assert.equal(first.transactions.length, 0);
+  assert.ok(first.bills.some((bill) => bill.name === 'Mortgage'));
+  assert.ok(first.bills.every((bill) => bill.linkedSheet === '' && bill.amountPence > 0));
+  assert.ok((first.categories ?? []).includes('Housing'));
+
+  const withAccount = buildStarterBudget(dataset(), { housing: 'mortgage', benefits: false }, {
+    ...options,
+    account: { name: 'Main account', openingPence: 125_000 },
+  });
+  assert.ok(withAccount);
+  assert.equal(withAccount.accounts.length, 1);
+  assert.equal(withAccount.accounts[0].name, 'Main account');
+  assert.equal(withAccount.accounts[0].openingPence, 125_000);
+  assert.equal(withAccount.settings.primaryAccount, 'Main account');
+  assert.equal(withAccount.transactions.length, 0);
+  assert.deepEqual(withAccount.providers, {});
+});
+
+test('owning outright removes the mortgage bill and benefits lowers the starter bills', () => {
+  const options = { year: 2026, asOf: '2026-11-18', anchor: '2026-11-01' };
+  const own = buildStarterBudget(dataset(), { housing: 'own', benefits: false }, { ...options, account: null });
+  assert.ok(own);
+  assert.equal(own.bills.some((bill) => /mortgage/i.test(bill.name)), false);
+  assert.ok(own.bills.some((bill) => bill.name === 'Council Tax'));
+
+  const benefits = buildStarterBudget(dataset(), { housing: 'rent', benefits: true }, {
+    ...options,
+    account: { name: 'Current account', openingPence: 0 },
+  });
+  assert.ok(benefits);
+  assert.equal(benefits.cards.length, 0);
+  assert.equal((benefits.debts ?? []).length, 0);
+  assert.equal((benefits.savings ?? []).length, 0);
+  const rent = benefits.bills.find((bill) => bill.name === 'Rent');
+  assert.equal(rent?.amountPence, 52_000);
+  assert.equal(rent?.baseAmountPence, 52_000);
+
+  const mortgageBenefits = buildStarterBudget(dataset(), { housing: 'mortgage', benefits: true }, { ...options, account: null });
+  assert.ok(mortgageBenefits);
+  const mortgage = mortgageBenefits.bills.find((bill) => bill.name === 'Mortgage');
+  assert.equal(mortgage?.amountPence, 65_000);
+  assert.equal(mortgage?.baseAmountPence, 65_000);
+  assert.equal((mortgageBenefits.savings ?? []).length, 0);
+  assert.ok((mortgageBenefits.categories ?? []).includes('Health'));
+});
+
+test('a starter budget built from the shipped seed is dated today and safe to spend uses the entered balance', () => {
+  const seed = JSON.parse(readFileSync(new URL('../data/web-seed.json', import.meta.url), 'utf8')) as Dataset;
+  assert.equal(isPristineBudget(seed), true, 'the shipped blank seed opens the starter wizard');
+  assert.equal(seed.settings.asOfDate, '2026-11-07');
+
+  const options = starterBudgetOptions(seed, '2026-12-20');
+  assert.deepEqual(options, { year: 2026, asOf: '2026-12-20', anchor: '2026-12-20', currency: '£' });
+  const built = buildStarterBudget(seed, { housing: 'rent', benefits: false }, {
+    ...options,
+    account: { name: 'Current account', openingPence: 100_000 },
+  });
+  assert.ok(built);
+  assert.equal(built.settings.asOfDate, '2026-12-20');
+  assert.equal(built.settings.anchorDate, '2026-12-20');
+  assert.equal(built.settings.lockCutoff, '2026-12-01');
+  assert.equal(built.settings.targetYear, 2026);
+
+  const engine = buildEngine(built, { today: '2026-12-20' });
+  const safe = safeToSpend(built, engine, '2026-12-20');
+  assert.equal(safe.cashPence, 100_000, 'bills before today are not deducted from the balance entered today');
+  assert.ok(safe.availablePence > 0);
+  assert.equal(safe.availablePence, safe.cashPence - safe.billsPence - safe.savingsPence);
+});
+
+test('starter rebuild is safe before an account is added and blocked once real records exist', () => {
+  const options = { year: 2026, asOf: '2026-12-20', anchor: '2026-12-20' };
+  const templateOnly = buildStarterBudget(dataset(), { housing: 'rent', benefits: false }, { ...options, account: null });
+  assert.ok(templateOnly);
+  assert.equal(starterBuildBlocked(templateOnly), false, 'template bills and savings alone may be rebuilt');
+  assert.equal(isPristineBudget(templateOnly), false, 'but they are not a blank budget');
+
+  const withAccount = buildStarterBudget(dataset(), { housing: 'rent', benefits: false }, {
+    ...options,
+    account: { name: 'Current', openingPence: 0 },
+  });
+  assert.ok(withAccount);
+  assert.equal(starterBuildBlocked(withAccount), true);
+  assert.equal(isPristineBudget(withAccount), false);
+
+  const cardsOnly = { ...dataset(), cards: [{ name: 'Card', limitPence: 100_000, openingPence: 0, sortOrder: 1, active: true }] } as Dataset;
+  assert.equal(isPristineBudget(cardsOnly), false, 'a budget with only a card is not blank');
+  const providersOnly = { ...dataset(), providers: { rent: { enabled: true } } } as Dataset;
+  assert.equal(isPristineBudget(providersOnly), false, 'a budget with only provider data is not blank');
 });
 
 test('a template is refused once the budget has money in it', () => {

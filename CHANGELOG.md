@@ -11,6 +11,7 @@ and the build time.
 - Default Starling imports into Petrol to Transport with the petrol tag, and start scheduled bills and PIP/UC income unticked in the review grid
 - Compact phone cards for transactions, people, monthly summaries and dashboard amounts
 - Add FinanceHub's own AI agent hosted on camelRun and replace the OpenRouter key section
+- First-run starter setup with rent, own and benefits answers, mortgage template, and a proactive money brief in the assistant
 
 ## [2026.12.19] — 19 December 2026
 

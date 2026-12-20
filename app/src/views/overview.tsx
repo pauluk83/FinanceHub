@@ -15,6 +15,8 @@ import { buildStatementChecks, reconciliationGate, reconciliationKey, reconcilia
 import { applyIncomeRateChange, incomeRateTargets } from '../incomeSchedule';
 import { explainMonth, type ExplainWhich } from '../../../core/explain';
 import { ExplainPanel } from '../explainFigure';
+import { buildMoneyBrief } from '../../../core/moneyBrief';
+import { MoneyBriefList } from '../moneyBriefView';
 
 /** A headline figure stays a figure; the only clue is a quiet dotted underline. */
 const FIGURE_BUTTON = {
@@ -148,6 +150,10 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
   const debtsMonthly = debts.reduce((sum, debt) => sum + (debt.monthlyPaymentPence || 0), 0);
   const feedbackWho = latestFeedback?.person === userEmail ? 'you' : latestFeedback?.person ?? 'someone';
   const verdict = monthVerdict(d.current.locked, d.current.netPence, spentShare, incomeTotal, expenseTotal, MONTH_LONG[month - 1]);
+  // The money brief is computed from the same engine as the tiles, so the
+  // proactive points never disagree with the Dashboard. The Assistant expands
+  // the same brief, adds suggested questions and asks the agent for prose.
+  const moneyBrief = buildMoneyBrief(ds, engine, today);
   // The rail answers "what needs me next": unpaid bills first, soonest due
   // date first. The full schedule stays in the Bills due table below.
   const dueNext = [...d.bills]
@@ -255,6 +261,14 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
 
       <div className="deck-grid">
         <div className="deck-main">
+      <Section
+        className="money-brief-panel"
+        title="Money brief"
+        sub="What matters now, before you ask"
+        actions={<button className="btn ghost sm" type="button" onClick={() => go('assistant')}>Ask the assistant</button>}
+      >
+        <MoneyBriefList items={moneyBrief.items} limit={3} onOpen={(nextView) => go(nextView)} />
+      </Section>
       <div className="kpi-cluster">
         <div className="kpi-cluster-head"><span>Cash on hand</span></div>
         <div className="kpi-grid">

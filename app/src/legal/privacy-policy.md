@@ -2,7 +2,7 @@
 
 FinanceHub is a personal budgeting application. This policy explains what personal data it handles, why, where it is stored and how you can access or erase it.
 
-Last updated: 20 December 2026 · Version 1.3
+Last updated: 20 December 2026 · Version 1.4
 
 ## 1. Who is responsible
 
@@ -13,9 +13,9 @@ FinanceHub is designed, built and operated by Zane Stanton, an individual based 
 - Account data: email address, display name if provided by Google, user ID, sign-in timestamps and session tokens handled by Supabase Auth. Passwords are hashed by Supabase and are never seen by FinanceHub.
 - Budget data you enter: transactions, account and card details, balances, bills, income schedules, people and amounts owed, holiday notes, provider account names and numbers, changelog entries and month-end snapshots.
 - Provider credentials: usernames and passwords you choose to save in the credential vault. They are encrypted in your browser with AES-256-GCM using a key derived from your passphrase (PBKDF2-SHA-256). The passphrase is not stored or transmitted.
-- AI assistant (optional): your questions, a compact summary of the current budget (accounts, balances, bills, income, people and savings-plan figures), merchant names, amounts and the account list when you use Guess with AI, and the conversation history. The agent runs on camelRun and is reached through a function on the FinanceHub site. A signed-in account proves its Supabase session to that function; local and demo workspaces use a random device id that is not linked to your account. The camelRun tenant key is held only on the server and is never stored in the app, the budget, backups or sync.
+- AI assistant (optional): your questions, a compact summary of the current budget (accounts, balances, bills, income, safe-to-spend figures, 12-month forecast, spending caps, people and savings-plan figures), merchant names, amounts and the account list when you use Guess with AI, the local money brief sent for a written summary, and the conversation history. The agent runs on camelRun and is reached through a function on the FinanceHub site. A signed-in account proves its Supabase session to that function; local and demo workspaces use a random device id that is not linked to your account. The camelRun tenant key is held only on the server and is never stored in the app, the budget, backups or sync.
 - People sign-ins: a username, a PBKDF2-SHA-256 password hash and a statement snapshot, stored only in the browser or device where you create them.
-- Local workspace data: stored in this browser's local storage and never uploaded unless you choose account sync.
+- Local workspace data: stored in this browser's local storage and never uploaded unless you choose account sync. Unfinished first-run setup answers and the last automatic AI money brief are kept in this browser's local storage on this device; finishing setup removes its draft, and the brief is replaced when the budget brief changes or after 12 hours.
 - Starling personal feed (Windows only, optional): if you create a Starling personal access token, FinanceHub processes the token, the selected Starling account identifiers and the account/transaction data returned by Starling. The token is stored in the Windows encrypted local store, not in your budget, backups or cloud sync. Pending and reversed transactions are not offered; reviewed rows enter your budget only when you confirm them.
 
 FinanceHub is not itself an account-information service provider and does not process card numbers or receive payment card data. The optional bank feed uses Starling's own personal API and runs on Windows and iPhone.
@@ -27,7 +27,7 @@ FinanceHub is not itself an account-information service provider and does not pr
 - To send sign-in, confirmation and password-reset emails: contract and, where required, consent.
 - Optional provider credentials and People sign-ins: consent, given by choosing to create them.
 - Optional Starling personal feed: consent, given by choosing to save a Starling token and fetch transactions. You can withdraw it by forgetting the token and revoking it in Starling.
-- Optional AI assistant and import guesses: performance of a contract for signed-in users who choose to use the feature, and legitimate interests in keeping it available and abuse-limited for local and demo workspaces. You can delete the workspace's saved conversation at any time in Settings → AI.
+- Optional AI assistant, automatic money brief and import guesses: performance of a contract for signed-in users who choose to use the feature, and legitimate interests in keeping it available and abuse-limited for local and demo workspaces. You can delete the workspace's saved conversation at any time in Settings → AI, and the cached brief is removed when site data is cleared.
 
 FinanceHub does not sell personal data, does not use it for advertising and does not build profiles for marketing.
 
@@ -39,7 +39,7 @@ Budget data is sensitive in practice even where it is not a special category. It
 
 - Supabase hosts authentication and the cloud database. Budget documents are stored per user and protected by row-level security.
 - Cloudflare Pages serves the web build and runs the FinanceHub function that forwards AI requests to camelRun.
-- camelRun hosts the optional AI agent. It receives the question, compact budget summary, merchant names, amounts and account list for import guesses, and the workspace's conversation history, and returns the assistant's reply. The conversation is kept in a separate agent per workspace until you choose Settings → AI → Clear conversation, which deletes that agent.
+- camelRun hosts the optional AI agent. It receives the question, compact budget summary, merchant names, amounts and account list for import guesses, and the workspace's conversation history, and returns the assistant's reply. It also receives the budget snapshot and local money brief for the automatic summary when you open the assistant; that call is a one-off run and is not saved as a conversation. The conversation is kept in a separate agent per workspace until you choose Settings → AI → Clear conversation, which deletes that agent.
 - Google may process sign-in if you choose "Continue with Google".
 - Desktop data is stored in the app's local storage on your computer; local mode never leaves the device except when you choose to use the AI assistant or Guess with AI, which send only the data described above to camelRun.
 - Starling processes the personal access token and returns account/transaction data when you use the optional desktop feed. FinanceHub stores the token only in the Windows encrypted local store; it is not sent to Supabase or the hosted web app.
@@ -60,7 +60,7 @@ No system is completely secure. Report a suspected compromise immediately.
 
 ## 7. Retention
 
-Budget data is kept until you delete the workspace or ask for erasure. Month-end snapshots and changelog history are part of the budget. Sign-in sessions expire under Supabase policy. Provider vault data remains until you delete the vault or the workspace. Local-only data remains until you clear it or your browser storage is removed. The Starling token remains until you forget it in FinanceHub or remove the app data; revoke it separately in Starling. AI assistant conversation history remains on camelRun in the workspace's agent until you clear the conversation in Settings → AI (which deletes the agent) or the camelRun tenant is deleted; import guesses are one-off and are not kept as a conversation. Server logs are retained by the providers under their own policies.
+Budget data is kept until you delete the workspace or ask for erasure. Month-end snapshots and changelog history are part of the budget. Sign-in sessions expire under Supabase policy. Provider vault data remains until you delete the vault or the workspace. Local-only data remains until you clear it or your browser storage is removed. The Starling token remains until you forget it in FinanceHub or remove the app data; revoke it separately in Starling. AI assistant conversation history remains on camelRun in the workspace's agent until you clear the conversation in Settings → AI (which deletes the agent) or the camelRun tenant is deleted; import guesses and automatic money briefs are one-off and are not kept as a conversation. An unfinished first-run setup draft stays on this device until setup is finished or site data is cleared; a cached automatic brief stays on this device until the brief changes, 12 hours pass or site data is cleared. Server logs are retained by the providers under their own policies.
 
 ## 8. Your rights and how to use them
 
@@ -80,7 +80,7 @@ FinanceHub is not intended for anyone under 18. Do not create an account for a c
 
 ## 10. Cookies and local storage
 
-FinanceHub uses local storage for the session, workspace choice and budget cache. It does not use advertising cookies or third-party trackers. Clearing site data removes local workspace data.
+FinanceHub uses local storage for the session, workspace choice, budget cache, unfinished first-run setup answers and the cached automatic money brief. It does not use advertising cookies or third-party trackers. Clearing site data removes local workspace data and both device-local setup and brief records.
 
 ## 11. Changes
 

@@ -1,15 +1,25 @@
 import { useState } from 'react';
 import type { ViewProps } from '../types';
 import { Badge, Empty, Field, Section, Table } from '../components';
-import { dateUk, download, gbp, parseMoney } from '../format';
+import { dateUk, download, gbp, parseMoney, todayIso } from '../format';
 import { blankDataset } from '../store';
 import { billSheetsFor } from '../billSheets';
 import { ProviderSetupSection } from './providerSetup';
-import { BUDGET_TEMPLATES, applyTemplate, templateProblem } from '../../../core/templates';
+import {
+  BUDGET_TEMPLATES, applyTemplate, buildStarterBudget, isPristineBudget, starterBudgetOptions,
+  starterBuildBlocked, starterTemplateId, templateProblem,
+  type StarterAnswers, type StarterHousing,
+} from '../../../core/templates';
+import { addIncomePayment } from '../../../core/incomePlan';
+import { buildMoneyBrief } from '../../../core/moneyBrief';
+import { MoneyBriefList } from '../moneyBriefView';
+import {
+  clearStarterDraft, readStarterDraft, writeStarterDraft, type StarterDraft, type StarterStep,
+} from '../starterSetup';
 
 const METHODS = ['Direct Debit', 'Standing Order', 'Continuous Card Authority', 'Manual'];
 
-export function OnboardingView({ ds, engine, update, notify, go, setMonth, workspace, chooseWorkspace, onOpenDemo }: ViewProps) {
+function GuidedSetupView({ ds, engine, update, notify, go, setMonth, workspace, chooseWorkspace, onOpenDemo }: ViewProps) {
   const [basics, setBasics] = useState({
     year: ds.settings.targetYear,
     asOf: ds.settings.asOfDate,
@@ -475,5 +485,552 @@ export function OnboardingView({ ds, engine, update, notify, go, setMonth, works
         </div>
       </Section>
     </>
+  );
+}
+
+const STARTER_STEPS: { id: StarterStep; label: string }[] = [
+  { id: 'questions', label: 'Rent or own' },
+  { id: 'account', label: 'Account' },
+  { id: 'bills', label: 'Top bills' },
+  { id: 'result', label: 'Safe to spend' },
+];
+
+const HOUSING_OPTIONS: { id: StarterHousing; label: string; hint: string }[] = [
+  { id: 'rent', label: 'Rent', hint: 'I pay rent each month' },
+  { id: 'mortgage', label: 'Mortgage', hint: 'I own my home with a mortgage' },
+  { id: 'own', label: 'Own outright', hint: 'I own my home with no mortgage or rent' },
+];
+
+const DEFAULT_STARTER_DRAFT: StarterDraft = { step: 'questions', housing: 'rent', benefits: false };
+
+function starterPreview(answers: StarterAnswers): string {
+  const template = BUDGET_TEMPLATES.find((entry) => entry.id === starterTemplateId(answers));
+  const name = template?.name ?? 'starter';
+  const parts = [`We will start from the ${name} template with example bills you can edit.`];
+  if (answers.housing === 'own') {
+    parts.push('There is no rent or mortgage bill; council tax, utilities and an emergency fund example are included.');
+  } else if (!answers.benefits) {
+    parts.push(answers.housing === 'mortgage'
+      ? 'Mortgage, council tax, utilities and an emergency fund example are included.'
+      : 'Rent, council tax, utilities and an emergency fund example are included.');
+  }
+  if (answers.benefits) parts.push('Bill examples are lower, and no cards, debts or savings are assumed.');
+  return parts.join(' ');
+}
+
+function StarterWizard({
+  ds, engine, update, notify, go, setMonth, userId, year, month, draft, onDraft, onFinish, onUseFullSetup, onOpenDemo,
+}: ViewProps & {
+  draft: StarterDraft;
+  onDraft: (next: StarterDraft) => void;
+  onFinish: () => void;
+  onUseFullSetup: () => void;
+}) {
+  const [answers, setAnswers] = useState<StarterAnswers>({ housing: draft.housing, benefits: draft.benefits });
+  const initialAccount = ds.accounts.find((account) => account.name === (ds.settings.primaryAccount || '')) ?? ds.accounts[0];
+  const [accountForm, setAccountForm] = useState({
+    name: initialAccount?.name ?? ds.settings.primaryAccount ?? 'Current account',
+    opening: initialAccount ? (initialAccount.openingPence / 100).toFixed(2) : '0',
+  });
+  const [billDraft, setBillDraft] = useState({ name: '', amount: '', due: '15' });
+  const [incomeDraft, setIncomeDraft] = useState<{ scheme: 'pip' | 'uc'; date: string; amount: string }>({
+    scheme: 'pip', date: '', amount: '',
+  });
+  const [incomeAdded, setIncomeAdded] = useState(false);
+
+  const step = draft.step;
+  void userId;
+  void year;
+  const today = todayIso();
+  const hasAccount = ds.accounts.some((account) => account.active !== false);
+  const template = BUDGET_TEMPLATES.find((entry) => entry.id === starterTemplateId(answers));
+  const templateName = template?.name ?? 'starter';
+  const totalBills = ds.bills.reduce((sum, entry) => sum + (Number(entry.amountPence) || 0), 0);
+  const brief = buildMoneyBrief(ds, engine, today);
+  const currentIndex = STARTER_STEPS.findIndex((entry) => entry.id === step);
+
+  const buildBudget = () => {
+    if (starterBuildBlocked(ds)) {
+      notify('This budget already has an account or records. Finish setup or use the full guided setup to change these answers.');
+      return;
+    }
+    const options = starterBudgetOptions(ds, today);
+    const built = buildStarterBudget(ds, answers, { ...options, account: null });
+    if (!built) {
+      notify('The starter budget could not be built from those answers.');
+      return;
+    }
+    update((dataset) => { Object.assign(dataset, built); });
+    setMonth(Number(built.settings.asOfDate.slice(5, 7)) || month);
+    onDraft({ step: 'account', housing: answers.housing, benefits: answers.benefits });
+    notify('Starter budget ready — add or import one account.');
+  };
+
+  const saveStarterAccount = () => {
+    const name = accountForm.name.trim();
+    if (!name) {
+      notify('Give the account a name.');
+      return;
+    }
+    const existing = ds.accounts.find((account) => account.name === (ds.settings.primaryAccount || '')) ?? ds.accounts[0];
+    if (ds.accounts.some((account) => account.name !== existing?.name && account.name === name)
+      || ds.people.some((person) => person.shortName === name)
+      || ds.cards.some((card) => card.name === name)) {
+      notify('That name is already in use.');
+      return;
+    }
+    const openingPence = parseMoney(accountForm.opening);
+    if (!Number.isFinite(openingPence)) {
+      notify('Enter a valid opening balance.');
+      return;
+    }
+    if (!existing) {
+      update((dataset) => {
+        dataset.accounts.push({ name, targetPence: 0, openingPence, sortOrder: dataset.accounts.length + 1, active: true });
+        dataset.settings.primaryAccount = name;
+      });
+      setAccountForm({ name, opening: (openingPence / 100).toFixed(2) });
+      notify(`${name} added.`);
+      return;
+    }
+    update((dataset) => {
+      const account = dataset.accounts.find((entry) => entry.name === existing.name) ?? dataset.accounts[0];
+      if (!account) return;
+      const oldName = account.name;
+      account.name = name;
+      account.openingPence = openingPence;
+      dataset.settings.primaryAccount = name;
+      if (oldName !== name) {
+        dataset.transactions.forEach((transaction) => { if (transaction.account === oldName) transaction.account = name; });
+        dataset.bills.forEach((bill) => { if (bill.account === oldName) bill.account = name; });
+      }
+    });
+    setAccountForm({ name, opening: (openingPence / 100).toFixed(2) });
+    notify(`${name} saved.`);
+  };
+
+  const removeStarterAccount = () => {
+    const existing = ds.accounts.find((account) => account.name === (ds.settings.primaryAccount || '')) ?? ds.accounts[0];
+    if (!existing) return;
+    if (ds.transactions.length > 0) {
+      notify('Imported transactions use this account. Keep it, or edit accounts later on the Accounts page.');
+      return;
+    }
+    if (!confirm(`Remove “${existing.name}” from this starter budget?`)) return;
+    update((dataset) => {
+      dataset.accounts = dataset.accounts.filter((account) => account.name !== existing.name);
+      dataset.settings.primaryAccount = dataset.accounts[0]?.name ?? '';
+    });
+    setAccountForm({ name: 'Current account', opening: '0' });
+    notify(`${existing.name} removed.`);
+  };
+
+  const startStarterImport = () => {
+    const existing = ds.accounts.find((account) => account.name === (ds.settings.primaryAccount || '')) ?? ds.accounts[0];
+    const target = existing?.name || accountForm.name.trim() || ds.settings.primaryAccount || 'Current account';
+    update((dataset) => {
+      if (dataset.accounts.length === 0) {
+        dataset.accounts.push({ name: target, targetPence: 0, openingPence: 0, sortOrder: 1, active: true });
+        dataset.settings.primaryAccount = target;
+      }
+    });
+    onDraft({ step: 'account', housing: draft.housing, benefits: draft.benefits, importing: true });
+    go('import');
+  };
+
+  const updateStarterBill = (index: number, patch: { name?: string; amountPence?: number; dueDay?: number }) => {
+    update((dataset) => {
+      const entry = dataset.bills[index];
+      if (!entry) return;
+      if (patch.name !== undefined) entry.name = patch.name;
+      if (patch.amountPence !== undefined) {
+        const amount = Math.max(0, Math.round(patch.amountPence));
+        entry.amountPence = amount;
+        entry.baseAmountPence = amount;
+      }
+      if (patch.dueDay !== undefined) {
+        const day = Math.min(31, Math.max(1, Math.round(patch.dueDay) || 1));
+        entry.dueDay = day;
+        entry.baseDueDay = day;
+      }
+    });
+  };
+
+  const renameStarterBill = (index: number, value: string) => {
+    const name = value.trim();
+    const current = ds.bills[index];
+    if (!current || !name || name === current.name) return;
+    if (ds.bills.some((entry, position) => position !== index && entry.name.toLowerCase() === name.toLowerCase())) {
+      notify('A bill with that name already exists.');
+      return;
+    }
+    updateStarterBill(index, { name });
+  };
+
+  const editStarterBillAmount = (index: number, value: string) => {
+    const current = ds.bills[index];
+    const amountPence = parseMoney(value);
+    if (!current) return;
+    if (!Number.isFinite(amountPence) || amountPence <= 0) {
+      notify('Enter a monthly bill amount above £0.');
+      return;
+    }
+    if (amountPence === current.amountPence) return;
+    updateStarterBill(index, { amountPence });
+  };
+
+  const removeStarterBill = (index: number) => {
+    const name = ds.bills[index]?.name ?? 'Bill';
+    update((dataset) => {
+      dataset.bills.splice(index, 1);
+      dataset.bills.forEach((entry, position) => { entry.sortOrder = position + 1; });
+    });
+    notify(`${name} removed.`);
+  };
+
+  const addStarterBill = () => {
+    const name = billDraft.name.trim();
+    if (!name) {
+      notify('Give the bill a name.');
+      return;
+    }
+    if (ds.bills.some((entry) => entry.name.toLowerCase() === name.toLowerCase())) {
+      notify('That bill already exists.');
+      return;
+    }
+    const amountPence = parseMoney(billDraft.amount);
+    if (!Number.isFinite(amountPence) || amountPence <= 0) {
+      notify('Enter a monthly bill amount above £0.');
+      return;
+    }
+    const dueDay = Math.min(31, Math.max(1, Math.round(Number(billDraft.due) || 15)));
+    update((dataset) => {
+      dataset.bills.push({
+        name, amountPence, dueDay, linkedSheet: '', frequency: 'Monthly',
+        latestBalancePence: 0, latestPaymentPence: 0, sortOrder: dataset.bills.length + 1, active: true,
+        effectiveFrom: '', paymentMethod: 'Direct Debit', baseAmountPence: amountPence, baseDueDay: dueDay,
+      });
+    });
+    setBillDraft({ name: '', amount: '', due: '15' });
+    notify(`${name} added.`);
+  };
+
+  const addStarterIncome = () => {
+    const pence = parseMoney(incomeDraft.amount);
+    if (!Number.isFinite(pence) || pence <= 0) {
+      notify('Enter a benefit payment amount above £0.');
+      return;
+    }
+    const probe = {
+      ...ds,
+      incomeSchedules: { pip: [...(ds.incomeSchedules?.pip ?? [])], uc: [...(ds.incomeSchedules?.uc ?? [])] },
+    };
+    if (!addIncomePayment(probe, incomeDraft.scheme, incomeDraft.date, pence)) {
+      notify('Choose a date in 2026, 2027 or 2028 for the payment.');
+      return;
+    }
+    update((dataset) => { addIncomePayment(dataset, incomeDraft.scheme, incomeDraft.date, pence); });
+    setIncomeDraft({ scheme: incomeDraft.scheme, date: '', amount: '' });
+    setIncomeAdded(true);
+    notify('Benefit payment added — the forecast and safe to spend now use it.');
+  };
+
+  const available = brief.safe.availablePence;
+  const horizon = brief.safe.nextIncomeDate
+    ? `before ${brief.safe.nextIncomeKind ?? 'income'} on ${dateUk(brief.safe.horizonDate)}`
+    : `before month end on ${dateUk(brief.safe.horizonDate)}`;
+
+  return (
+    <Section
+      title="Set up your budget"
+      sub="Four quick steps: your home and benefits, one account, top bills, then safe to spend."
+      actions={(
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Badge tone="blue">About 5 minutes</Badge>
+          <button className="btn ghost sm" type="button" onClick={onUseFullSetup}>Use full guided setup</button>
+        </div>
+      )}
+    >
+      <div className="starter-steps" aria-label="Setup progress">
+        {STARTER_STEPS.map((entry, index) => (
+          <span
+            key={entry.id}
+            className={`starter-step ${index < currentIndex ? 'done' : index === currentIndex ? 'current' : ''}`}
+            aria-current={index === currentIndex ? 'step' : undefined}
+          >
+            <b>{index < currentIndex ? '✓' : index + 1}</b>
+            {entry.label}
+          </span>
+        ))}
+      </div>
+
+      {step === 'questions' && (
+        <div className="starter-body">
+          <div className="starter-question">
+            <h3>Do you rent or own your home?</h3>
+            <div className="starter-choice-grid" role="group" aria-label="Housing">
+              {HOUSING_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={`starter-choice ${answers.housing === option.id ? 'selected' : ''}`}
+                  aria-pressed={answers.housing === option.id}
+                  onClick={() => setAnswers({ ...answers, housing: option.id })}
+                >
+                  <strong>{option.label}</strong>
+                  <span>{option.hint}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="starter-question">
+            <h3>Do you get benefits such as PIP or Universal Credit?</h3>
+            <div className="starter-choice-grid two" role="group" aria-label="Benefits">
+              <button
+                type="button"
+                className={`starter-choice ${answers.benefits ? 'selected' : ''}`}
+                aria-pressed={answers.benefits}
+                onClick={() => setAnswers({ ...answers, benefits: true })}
+              >
+                <strong>Yes</strong>
+                <span>PIP, Universal Credit or both</span>
+              </button>
+              <button
+                type="button"
+                className={`starter-choice ${!answers.benefits ? 'selected' : ''}`}
+                aria-pressed={!answers.benefits}
+                onClick={() => setAnswers({ ...answers, benefits: false })}
+              >
+                <strong>No</strong>
+                <span>No benefit income</span>
+              </button>
+            </div>
+          </div>
+          <div className="notice info">{starterPreview(answers)}</div>
+          <div className="starter-actions">
+            <button className="btn primary" type="button" onClick={buildBudget}>Create my starter budget</button>
+            {onOpenDemo && (
+              <button className="btn" type="button" onClick={() => onOpenDemo()}>Try the demo first</button>
+            )}
+            <span className="muted small">Next: add or import one account, check your top bills, then see safe to spend.</span>
+          </div>
+        </div>
+      )}
+
+      {step === 'account' && (
+        <div className="starter-body">
+          <div className="starter-question">
+            <h3>{hasAccount ? 'Your main account' : 'Add or import one account'}</h3>
+            <p className="muted small">One main current account is enough for safe to spend. Use the cleared balance on {dateUk(today)}. You can add more accounts later.</p>
+          </div>
+          {ds.accounts.length > 0 && (
+            <Table head={['Account', 'Opening balance', '']}>
+              {ds.accounts.map((account) => (
+                <tr key={account.name}>
+                  <td><strong>{account.name}</strong>{account.name === ds.settings.primaryAccount && <> <Badge tone="green">Main</Badge></>}</td>
+                  <td className="num">{gbp(account.openingPence)}</td>
+                  <td className="muted small">{account.name === ds.settings.primaryAccount ? 'Used for safe to spend' : ''}</td>
+                </tr>
+              ))}
+            </Table>
+          )}
+          <div className="inline-form" style={{ borderTop: ds.accounts.length > 0 ? undefined : 0, background: ds.accounts.length > 0 ? undefined : 'transparent' }}>
+            <Field label="Account name">
+              <input className="input" placeholder="e.g. Current account" value={accountForm.name} onChange={(event) => setAccountForm({ ...accountForm, name: event.target.value })} />
+            </Field>
+            <Field label="Opening balance £" hint={`Cleared balance on ${dateUk(today)}`}>
+              <input className="input" inputMode="decimal" value={accountForm.opening} onChange={(event) => setAccountForm({ ...accountForm, opening: event.target.value })} />
+            </Field>
+            {hasAccount ? (
+              <>
+                <button className="btn primary" type="button" onClick={saveStarterAccount}>Save account</button>
+                <button className="btn ghost" type="button" onClick={removeStarterAccount} disabled={ds.transactions.length > 0}>Remove account</button>
+              </>
+            ) : (
+              <button className="btn primary" type="button" onClick={saveStarterAccount}>Add account</button>
+            )}
+          </div>
+          {ds.transactions.length > 0 && (
+            <div className="notice info">
+              {ds.transactions.length} imported transaction{ds.transactions.length === 1 ? '' : 's'} will be included in your budget.
+            </div>
+          )}
+          <div className="starter-actions">
+            {!hasAccount && ds.transactions.length === 0 && !starterBuildBlocked(ds) && (
+              <button className="btn ghost" type="button" onClick={() => onDraft({ step: 'questions', housing: answers.housing, benefits: answers.benefits })}>Back</button>
+            )}
+            <button className="btn" type="button" onClick={startStarterImport}>{hasAccount ? 'Import more transactions' : 'Import a bank statement instead'}</button>
+            <button className="btn primary" type="button" disabled={!hasAccount} onClick={() => onDraft({ step: 'bills', housing: draft.housing, benefits: draft.benefits })}>Next: top bills</button>
+            {!hasAccount && <span className="muted small">Add or import one account to continue.</span>}
+            {hasAccount && <span className="muted small">Starter answers are fixed once an account is added. Use the full guided setup to change them.</span>}
+          </div>
+        </div>
+      )}
+
+      {step === 'bills' && (
+        <div className="starter-body">
+          <div className="starter-question">
+            <h3>Check your top bills</h3>
+            <p className="muted small">These are example amounts from the {templateName}. Change them to match your bills, remove any you do not pay, or add one.</p>
+          </div>
+          {ds.bills.length > 0 ? (
+            <div className="starter-bill-list">
+              <div className="starter-bill-row starter-bill-head" aria-hidden="true">
+                <span>Bill</span><span>Monthly £</span><span>Due day</span><span />
+              </div>
+              {ds.bills.map((entry, index) => (
+                <div className="starter-bill-row" key={`${index}-${entry.name}`}>
+                  <input
+                    key={`name-${index}-${entry.name}`}
+                    className="input"
+                    defaultValue={entry.name}
+                    aria-label={`Bill name for ${entry.name}`}
+                    onBlur={(event) => renameStarterBill(index, event.target.value)}
+                  />
+                  <input
+                    key={`amount-${index}-${entry.amountPence}`}
+                    className="input"
+                    inputMode="decimal"
+                    defaultValue={(entry.amountPence / 100).toFixed(2)}
+                    aria-label={`Monthly amount for ${entry.name}`}
+                    onBlur={(event) => editStarterBillAmount(index, event.target.value)}
+                  />
+                  <input
+                    key={`due-${index}-${entry.dueDay}`}
+                    className="input"
+                    type="number"
+                    min={1}
+                    max={31}
+                    defaultValue={entry.dueDay}
+                    aria-label={`Due day for ${entry.name}`}
+                    onBlur={(event) => updateStarterBill(index, { dueDay: Number(event.target.value) })}
+                  />
+                  <button className="btn ghost sm" type="button" onClick={() => removeStarterBill(index)} aria-label={`Remove ${entry.name}`}>Remove</button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Empty>No bills yet. Add your rent or mortgage, council tax, energy and other regular bills below.</Empty>
+          )}
+          <div className="inline-form starter-add-bill">
+            <Field label="Add another bill"><input className="input" placeholder="e.g. Insurance" value={billDraft.name} onChange={(event) => setBillDraft({ ...billDraft, name: event.target.value })} /></Field>
+            <Field label="Monthly £"><input className="input" inputMode="decimal" value={billDraft.amount} onChange={(event) => setBillDraft({ ...billDraft, amount: event.target.value })} /></Field>
+            <Field label="Due day"><input className="input" type="number" min={1} max={31} value={billDraft.due} onChange={(event) => setBillDraft({ ...billDraft, due: event.target.value })} /></Field>
+            <button className="btn" type="button" onClick={addStarterBill}>Add bill</button>
+          </div>
+          <div className="muted small starter-hint">These amounts are examples to edit — nothing is paid or posted. Total bills: <strong>{gbp(totalBills)}</strong> a month.</div>
+          <div className="starter-actions">
+            <button className="btn ghost" type="button" onClick={() => onDraft({ step: 'account', housing: draft.housing, benefits: draft.benefits })}>Back</button>
+            <button className="btn primary" type="button" onClick={() => onDraft({ step: 'result', housing: draft.housing, benefits: draft.benefits })}>Next: safe to spend</button>
+          </div>
+        </div>
+      )}
+
+      {step === 'result' && (
+        <div className="starter-body">
+          <div className="starter-result">
+            <div className="starter-result-main">
+              <span className="eyebrow">Safe to spend</span>
+              {hasAccount ? (
+                <>
+                  <strong className={`starter-figure ${available < 0 ? 'neg' : 'pos'}`}>{gbp(available)}</strong>
+                  <p className="muted" style={{ margin: 0 }}>{horizon}.</p>
+                  <p className="small" style={{ margin: '4px 0 0' }}>
+                    Cash {gbp(brief.safe.cashPence)} − bills {gbp(brief.safe.billsPence)}{brief.safe.savingsPence > 0 ? ` − savings ${gbp(brief.safe.savingsPence)}` : ''}.
+                  </p>
+                </>
+              ) : (
+                <div className="notice warn">Add an account in the previous step to see your safe-to-spend figure.</div>
+              )}
+            </div>
+            <div className="starter-result-side muted small">
+              <div><strong>{ds.bills.length}</strong> top bill{ds.bills.length === 1 ? '' : 's'}</div>
+              <div><strong>{gbp(totalBills)}</strong> a month</div>
+              <div><strong>{ds.accounts.length}</strong> account{ds.accounts.length === 1 ? '' : 's'}</div>
+            </div>
+          </div>
+
+          <div className="starter-question">
+            <h3>What matters now</h3>
+            <MoneyBriefList items={brief.items} onOpen={(nextView) => go(nextView)} />
+          </div>
+
+          {draft.benefits && (
+            <div className="starter-income">
+              <h3>Next benefit payment (optional)</h3>
+              <p className="muted small">Add one PIP or Universal Credit date so the forecast and safe to spend know when money arrives.</p>
+              <div className="inline-form" style={{ borderTop: 0, background: 'transparent', padding: 0 }}>
+                <Field label="Payment">
+                  <select className="select" value={incomeDraft.scheme} onChange={(event) => setIncomeDraft({ ...incomeDraft, scheme: event.target.value === 'uc' ? 'uc' : 'pip' })}>
+                    <option value="pip">PIP</option>
+                    <option value="uc">Universal Credit</option>
+                  </select>
+                </Field>
+                <Field label="Date">
+                  <input className="input" type="date" min="2026-01-01" max="2028-12-31" value={incomeDraft.date} onChange={(event) => setIncomeDraft({ ...incomeDraft, date: event.target.value })} />
+                </Field>
+                <Field label="Amount £">
+                  <input className="input" inputMode="decimal" value={incomeDraft.amount} onChange={(event) => setIncomeDraft({ ...incomeDraft, amount: event.target.value })} />
+                </Field>
+                <button className="btn" type="button" onClick={addStarterIncome}>Add payment</button>
+              </div>
+              {incomeAdded && <div className="notice info" style={{ marginTop: 10 }}>Payment added — the safe-to-spend window and forecast now use it.</div>}
+              <p className="muted small" style={{ margin: '8px 0 0' }}>Benefit payment dates can be changed later on the Income page.</p>
+            </div>
+          )}
+
+          <div className="starter-actions">
+            <button className="btn" type="button" onClick={() => onDraft({ step: 'bills', housing: draft.housing, benefits: draft.benefits })}>Back to bills</button>
+            <button
+              className="btn primary"
+              type="button"
+              disabled={!hasAccount}
+              onClick={() => { onFinish(); go('dashboard'); notify('Setup complete — your budget is ready'); }}
+            >
+              Open dashboard
+            </button>
+            <button className="btn ghost" type="button" onClick={() => go('assistant')}>Ask about my money</button>
+          </div>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/**
+ * First-run setup opens the starter wizard. Existing budgets, the demo and the
+ * full guided setup choice keep the original onboarding screen.
+ */
+export function OnboardingView(props: ViewProps) {
+  const { ds, userId, workspace } = props;
+  const [draft, setDraft] = useState<StarterDraft | null>(() => readStarterDraft(userId));
+  const [skipStarter, setSkipStarter] = useState(false);
+  const emptyFirstRun = isPristineBudget(ds);
+  const wizardActive = !skipStarter && workspace !== 'demo' && (draft !== null || emptyFirstRun);
+
+  if (!wizardActive) return <GuidedSetupView {...props} />;
+
+  const saveDraft = (next: StarterDraft) => {
+    writeStarterDraft(userId, next);
+    setDraft(next);
+  };
+  const finishStarter = () => {
+    clearStarterDraft(userId);
+    setDraft(null);
+  };
+  const useFullSetup = () => {
+    clearStarterDraft(userId);
+    setDraft(null);
+    setSkipStarter(true);
+  };
+
+  return (
+    <StarterWizard
+      {...props}
+      draft={draft ?? DEFAULT_STARTER_DRAFT}
+      onDraft={saveDraft}
+      onFinish={finishStarter}
+      onUseFullSetup={useFullSetup}
+    />
   );
 }

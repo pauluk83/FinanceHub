@@ -174,6 +174,44 @@ export function plannedPayments(ds: Dataset, scheme: IncomeScheme, from: string,
   return payments.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+const SCHEDULE_YEAR_KEYS = { 2026: 'year2026', 2027: 'year2027', 2028: 'year2028' } as const;
+
+/**
+ * Add one dated PIP or Universal Credit payment to the stored 2026–2028
+ * schedule. Safe-to-spend, the forecast and the Income page all read these
+ * rows, so a first-run payment entered during setup gets the same treatment
+ * as one edited later. Returns false when the date or amount cannot be stored.
+ */
+export function addIncomePayment(ds: Dataset, scheme: IncomeScheme, date: string, amountPence: number): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return false;
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  if ((year !== 2026 && year !== 2027 && year !== 2028) || month < 1 || month > 12) return false;
+  if (!Number.isFinite(amountPence) || amountPence < 0) return false;
+
+  const key = SCHEDULE_YEAR_KEYS[year];
+  const label = MONTH_LABELS[month - 1];
+  if (!ds.incomeSchedules) ds.incomeSchedules = { pip: [], uc: [] };
+  const rows = ds.incomeSchedules[scheme] ?? (ds.incomeSchedules[scheme] = []);
+  let row = rows.find((entry) => entry?.month === label && entry[key] && !entry[key].date && !entry[key].amountPence);
+  if (!row) {
+    row = {
+      month: label,
+      year2026: { date: '', amountPence: 0 },
+      year2027: { date: '', amountPence: 0 },
+      year2028: { date: '', amountPence: 0 },
+    };
+    rows.push(row);
+  }
+  row[key] = { date, amountPence: Math.round(amountPence) };
+  rows.sort((left, right) =>
+    MONTH_LABELS.indexOf(left.month as (typeof MONTH_LABELS)[number])
+    - MONTH_LABELS.indexOf(right.month as (typeof MONTH_LABELS)[number]));
+  return true;
+}
+
 /** The PIP and UC money for one month, used by the monthly totals. */
 export function incomeFor(ds: Dataset, year: number, month: number): { pip: number; uc: number } {
   const start = isoDate(year, month, 1);

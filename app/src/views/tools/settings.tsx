@@ -361,9 +361,9 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
         )}
       </Section>
 
-      <Section title="Onboarding & reset" sub="Open Guided setup for a new budget or a clean start. Once your budget has data, its sidebar entry is hidden.">
+      <Section title="Onboarding & reset" sub="Open Setup for a new budget, starter setup or a clean start. Once your budget has data, its sidebar entry is hidden.">
         <div className="toolbar" style={{ borderBottom: 0 }}>
-          <button className="btn" onClick={() => go('setup')}>Open Guided setup</button>
+          <button className="btn" onClick={() => go('setup')}>Open Setup</button>
           <span className="muted small">Ongoing settings remain on this page.</span>
         </div>
       </Section>

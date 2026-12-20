@@ -109,12 +109,13 @@ import { queueIncomingImport } from './incomingImport';
 import { queueQuickAdd, type QuickAddDraft } from './quickAdd';
 import { onPrintFailure } from './print';
 import { retireLegacyAiKey } from './aiClient';
+import { starterSetupActive, subscribeStarterDraft } from './starterSetup';
 import { PhoneMore } from './phoneMore';
 import { BridgeShell } from './bridge/BridgeShell';
 import { BRIDGE_PREFERENCE_KEY, readBridgeChoice, writeBridgeChoice } from './bridge/bridgeMode';
 
 const SUBTITLES: Record<string, string> = {
-  setup: 'Onboarding and clean-start help — ongoing changes live in Settings',
+  setup: 'First-run setup, templates and clean-start help — ongoing changes live in Settings',
   dashboard: 'Year-to-date position, balances and model checks',
   monthly: 'One month at a time — locked months are read-only',
   income: 'PIP and Universal Credit dates, amounts and target-year totals',
@@ -505,7 +506,22 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
       ? loaded.message ?? 'The saved budget could not be read. FinanceHub recovered the last known-good copy.'
       : null,
   );
-  const [view, setView] = useState(() => (state.dataset.accounts.length === 0 && state.dataset.transactions.length === 0 ? 'setup' : 'dashboard'));
+  const [view, setView] = useState(() => (
+    (!demo && starterSetupActive(user.id)) || (state.dataset.accounts.length === 0 && state.dataset.transactions.length === 0)
+      ? 'setup'
+      : 'dashboard'
+  ));
+  // The starter wizard owns its draft; this flag mirrors the draft so the
+  // sidebar keeps Setup reachable while setup is unfinished and hides it when
+  // the wizard finishes or the user switches to the full guided setup.
+  const [starterActive, setStarterActive] = useState(() => !demo && starterSetupActive(user.id));
+  useEffect(() => {
+    const refresh = () => setStarterActive(!demo && starterSetupActive(user.id));
+    refresh();
+    const off = subscribeStarterDraft(refresh);
+    window.addEventListener('storage', refresh);
+    return () => { off(); window.removeEventListener('storage', refresh); };
+  }, [user.id, demo]);
   const viewRef = useRef(view);
   const [viewHistory, setViewHistory] = useState<string[]>([]);
   useEffect(() => { viewRef.current = view; }, [view]);
@@ -757,7 +773,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
       // A fresh browser opens on the blank hosted seed. Once the first cloud pull
       // arrives, move an untouched setup screen to the real budget.
       setView((current) =>
-        current === 'setup' && (next.dataset.accounts.length > 0 || next.dataset.transactions.length > 0)
+        current === 'setup' && !starterSetupActive(user.id) && (next.dataset.accounts.length > 0 || next.dataset.transactions.length > 0)
           ? 'dashboard'
           : current,
       );
@@ -1153,7 +1169,10 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     setBridgeMode,
   };
 
-  const setupHidden = state.dataset.accounts.length > 0 || state.dataset.transactions.length > 0;
+  // Keep Setup in the menu while the starter wizard is unfinished, even after
+  // the main account has been added, so the user can return to finish it.
+  const setupHidden = !starterActive
+    && (state.dataset.accounts.length > 0 || state.dataset.transactions.length > 0);
   const visibleNav = buildNav(state.dataset, { hideSetup: setupHidden });
   // The bar's sections and their order come from the budget's menu layout, so a
   // phone can put the pages it uses on the bar and the rest stay in More.
@@ -1287,7 +1306,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
       {demo && (
         <div className="notice info demo-banner" role="status">
           <span><strong>Demo workspace.</strong> Sample data only — nothing is saved to your account.</span>
-          <button className="btn ghost sm" onClick={() => navigate('setup')}>Open guided setup</button>
+          <button className="btn ghost sm" onClick={() => navigate('setup')}>Open setup</button>
         </div>
       )}
       {recoveryNotice && (

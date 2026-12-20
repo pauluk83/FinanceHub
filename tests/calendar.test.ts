@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildEngine, type Dataset } from '../core/engine.ts';
 import { calendarIcs, monthCalendar, safeToSpend } from '../core/calendar.ts';
+import { addIncomePayment } from '../core/incomePlan.ts';
 
 function dataset(): Dataset {
   return {
@@ -102,6 +103,26 @@ test('without a scheduled income the window runs to month end', () => {
   assert.equal(safe.horizonDate, '2026-11-30');
   assert.equal(safe.billsPence, 20_000);
   assert.equal(safe.availablePence, 75_000);
+});
+
+test('a benefit payment added during setup moves the safe-to-spend horizon', () => {
+  const ds = dataset();
+  ds.incomeSchedules = { pip: [], uc: [] };
+  assert.equal(safeToSpend(ds, buildEngine(ds), '2026-11-10').nextIncomeDate, '');
+
+  assert.equal(addIncomePayment(ds, 'uc', '2026-11-20', 42_000), true);
+  const safe = safeToSpend(ds, buildEngine(ds), '2026-11-10');
+  assert.equal(safe.nextIncomeDate, '2026-11-20');
+  assert.equal(safe.nextIncomeKind, 'Universal Credit');
+  assert.equal(safe.horizonDate, '2026-11-20');
+  assert.equal(safe.availablePence, 75_000);
+
+  assert.equal(addIncomePayment(ds, 'pip', '2026-11-20', 10_000), true, 'a second scheme reuses the November row');
+  assert.equal(ds.incomeSchedules.uc.length, 1);
+  assert.equal(ds.incomeSchedules.pip[0].month, 'Nov');
+  assert.equal(addIncomePayment(ds, 'uc', '2026-02-30', 100), false);
+  assert.equal(addIncomePayment(ds, 'uc', '2029-01-01', 100), false);
+  assert.equal(addIncomePayment(ds, 'uc', '2026-12-01', -1), false);
 });
 
 test('an excluded account leaves safe-to-spend cash', () => {

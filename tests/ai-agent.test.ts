@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { onRequestPost as chatHandler } from '../functions/api/ai/chat.ts';
 import { onRequestPost as guessHandler } from '../functions/api/ai/guess.ts';
+import { onRequestPost as briefHandler } from '../functions/api/ai/brief.ts';
 import { onRequestPost as resetHandler } from '../functions/api/ai/reset.ts';
 import { onRequestGet as statusHandler } from '../functions/api/ai/status.ts';
 import {
   AGENT_DEFINITION_SLUG,
   AGENT_INSTRUCTIONS,
+  BRIEF_INSTRUCTIONS,
   AGENT_SPEND_LIMIT_USD,
   RUN_SPEND_LIMIT_USD,
   agentKeyFor,
@@ -76,6 +78,14 @@ before(async () => {
         return;
       }
       if (url.pathname === '/v2/runs') {
+        if (body?.instructions === BRIEF_INSTRUCTIONS) {
+          send(200, {
+            id: 'run_brief',
+            status: 'completed',
+            text: 'You have £750.00 safe to spend before PIP on 20/11/2026. The £200.00 rent bill is due on 15/11/2026.',
+          });
+          return;
+        }
         send(200, {
           id: 'run_guess',
           status: 'completed',
@@ -375,6 +385,54 @@ test('missing key, foreign origin and upstream failures get safe errors', async 
   assert.equal(failed.status, 429);
   assert.match((await failed.json() as { error: string }).error, /credit|busy/i);
   mockMode = 'ok';
+});
+
+test('the brief endpoint makes one stateless money-brief run with no conversation or actions', async () => {
+  seen.length = 0;
+  const response = await briefHandler({
+    request: post('/api/ai/brief', {
+      workspace: 'user:test-user',
+      snapshot: { accounts: [{ name: 'Current' }], safeToSpend: { availablePence: 75_000 }, bills: [{ name: 'Rent', amountPence: 20_000 }] },
+      localBrief: { items: [{ id: 'safe-to-spend', title: '£750.00 safe to spend' }] },
+    }),
+    env: env(),
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json() as { text: string };
+  assert.match(payload.text, /safe to spend/i);
+
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].method, 'POST');
+  assert.equal(seen[0].path, '/v2/runs');
+  assert.equal(seen[0].auth, 'Bearer cr_live_test.secret');
+  const body = seen[0].body as Record<string, unknown>;
+  assert.equal(body.instructions, BRIEF_INSTRUCTIONS);
+  assert.equal(body.maxSteps, 1);
+  assert.equal(body.spendLimitUsd, RUN_SPEND_LIMIT_USD, 'the automatic brief has the same per-run cap as chat');
+  assert.equal('prompt' in body, false, 'the brief is never added to a saved conversation');
+  assert.match(String(body.input), /75000/);
+  assert.match(String(body.input), /Local money brief already shown to the owner/);
+});
+
+test('a local workspace can ask for a brief and an invalid brief request still fails cleanly', async () => {
+  seen.length = 0;
+  const local = await briefHandler({
+    request: post('/api/ai/brief', {
+      workspace: LOCAL_WORKSPACE,
+      snapshot: { accounts: [], safeToSpend: { availablePence: 0 } },
+    }, {}),
+    env: env({ CAMELRUN_AGENT_MODEL: 'azure/gpt-6-luna' }),
+  });
+  assert.equal(local.status, 200);
+  assert.equal((seen[0].body as Record<string, unknown>).model, 'azure/gpt-6-luna');
+
+  seen.length = 0;
+  const missing = await briefHandler({
+    request: post('/api/ai/brief', { workspace: 'user:test-user' }),
+    env: env(),
+  });
+  assert.equal(missing.status, 400);
+  assert.equal(seen.length, 0);
 });
 
 test('invalid AI requests are refused before calling camelRun', async () => {

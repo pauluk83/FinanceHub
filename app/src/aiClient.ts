@@ -114,7 +114,7 @@ async function accessToken(): Promise<string | null> {
 }
 
 async function requestAi<T>(
-  path: 'status' | 'chat' | 'guess' | 'reset',
+  path: 'status' | 'chat' | 'guess' | 'brief' | 'reset',
   options: { body?: unknown; live?: boolean; workspace?: string } = {},
 ): Promise<T> {
   const bodyRecord = options.body && typeof options.body === 'object' ? options.body as Record<string, unknown> : null;
@@ -129,6 +129,7 @@ async function requestAi<T>(
     if (path === 'status') return callDesktop<AiServiceStatus>((bridge) => bridge.status(Boolean(options.live), token ?? undefined)) as unknown as T;
     if (path === 'chat') return callDesktop<{ text: string }>((bridge) => bridge.chat(options.body, token ?? undefined)) as unknown as T;
     if (path === 'guess') return callDesktop<{ text: string }>((bridge) => bridge.guess(options.body, token ?? undefined)) as unknown as T;
+    if (path === 'brief') return callDesktop<{ text: string }>((bridge) => bridge.brief(options.body, token ?? undefined)) as unknown as T;
     return callDesktop<{ ok: boolean }>((bridge) => bridge.reset(options.body, token ?? undefined)) as unknown as T;
   }
 
@@ -213,6 +214,41 @@ export async function askFinanceHubAgent(options: {
   const text = typeof result?.text === 'string' ? result.text : '';
   if (!text.trim()) throw new Error('The FinanceHub agent returned no message.');
   return parseAssistantReply(text);
+}
+
+/**
+ * Ask the hosted agent for a short written money brief. This is one stateless
+ * pass (no conversation, no actions). Callers keep the local brief visible and
+ * use this text only when it arrives.
+ */
+export async function askFinanceHubBrief(options: {
+  workspace: string;
+  snapshot: unknown;
+  localBrief?: unknown;
+}): Promise<string> {
+  const result = await requestAi<{ text?: unknown }>('brief', {
+    workspace: options.workspace,
+    body: {
+      workspace: options.workspace,
+      snapshot: options.snapshot,
+      ...(options.localBrief === undefined ? {} : { localBrief: options.localBrief }),
+    },
+  });
+  let text = typeof result?.text === 'string' ? result.text.trim() : '';
+  if (text.startsWith('{') || text.startsWith('```')) {
+    try {
+      const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1];
+      const candidate = fenced ?? text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
+      const parsed = JSON.parse(candidate) as { brief?: unknown; reply?: unknown };
+      if (typeof parsed.brief === 'string') text = parsed.brief.trim();
+      else if (typeof parsed.reply === 'string') text = parsed.reply.trim();
+    } catch {
+      // Plain text is expected; keep it as it came.
+    }
+  }
+  text = text.replace(/\s+/g, ' ').trim().slice(0, 2000);
+  if (!text) throw new Error('The FinanceHub agent returned no brief.');
+  return text;
 }
 
 export async function askGuess(workspace: string, request: GuessRequest): Promise<Guess> {

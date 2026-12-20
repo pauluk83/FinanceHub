@@ -33,13 +33,16 @@ Data flows:
 5. Google OAuth and Supabase process authentication data. Cloudflare Pages serves the static
    web assets and the same-origin `/api/ai/*` function. There is no analytics, advertising or
    third-party crash reporter.
-6. When the owner uses the optional AI assistant or Guess with AI, the app sends the
-   question, a compact budget summary and (for import guesses) merchant rows through the
-   Cloudflare Pages function to camelRun, which hosts the agent. Conversation history is
-   kept in a per-workspace camelRun agent until Settings → AI → Clear conversation deletes
-   it. The camelRun tenant key stays in the encrypted Pages secret and never enters a
-   bundle or the budget; import guesses are stateless. This adds camelRun as processor P8
-   in the processor register.
+6. When the owner opens the optional AI assistant or uses Guess with AI, the app sends a
+   question, the compact budget summary and, for the automatic brief, the local money
+   brief, and (for import guesses) merchant rows through the Cloudflare Pages function to
+   camelRun, which hosts the agent. Conversation history is kept in a per-workspace
+   camelRun agent until Settings → AI → Clear conversation deletes it. The camelRun tenant
+   key stays in the encrypted Pages secret and never enters a bundle or the budget; import
+   guesses and automatic brief runs are stateless and are not kept as a conversation. The
+   automatic brief text is cached in the app's device store until the brief changes or 12
+   hours pass. The local brief is computed on the device and is shown even when the hosted
+   agent is off. This adds camelRun as processor P8 in the processor register.
 
 ## 2. Necessity and proportionality
 
@@ -193,7 +196,7 @@ before the production conditions in A.7 are closed.
 | R13 | Named people are not told their data is in the budget | Medium / Medium | Owner-facing notice and rights procedure to draft | Medium | Owner + privacy adviser |
 | R14 | Children use the service despite the 18+ term | Low / Medium | Terms and notice; no age verification | Low | Owner |
 | R15 | Update check or hosting logs reveal usage metadata | Low / Low | HTTPS; no budget data sent; processor terms | Low | Owner |
-| R16 | AI assistant sends budget data to a hosted agent | Medium / Medium | User-invoked only; compact snapshot, pseudonymous workspace key, per-workspace agent, Clear conversation deletes it, tenant key server-side, spend limit and rate limit | Medium until camelRun DPA, retention and transfer terms are recorded and the privacy notice is reviewed | Owner + engineering |
+| R16 | AI assistant sends budget data to a hosted agent | Medium / Medium | Local brief works without AI; hosted brief is one stateless run when the assistant opens (no conversation, no actions, per-run spend cap, rate limit, brief cached on device until changed or 12 hours); chat is user-invoked with compact snapshot, pseudonymous workspace key, per-workspace agent, Clear conversation deletes it, tenant key server-side, spend limit and rate limit | Medium until camelRun DPA, retention and transfer terms are recorded and the privacy notice is reviewed | Owner + engineering |
 
 ## A.6 Data-subject rights and third-party data
 

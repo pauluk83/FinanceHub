@@ -1,5 +1,8 @@
 import type { Dataset, Engine } from '../../core/engine';
 import { savingsPlan } from '../../core/savingsPlan.ts';
+import { safeToSpend } from '../../core/calendar.ts';
+import { buildForecast } from '../../core/forecast.ts';
+import { savedCaps } from '../../core/caps.ts';
 
 /**
  * The shared half of FinanceHub's AI assistant.
@@ -32,6 +35,57 @@ export function budgetSnapshot(ds: Dataset, engine: Engine, year: number, month:
       linkedSheet: bill.linkedSheet,
       active: bill.active,
     })),
+    savings: (ds.savings ?? []).map((account) => ({
+      name: account.name,
+      type: account.type,
+      balancePence: account.balancePence,
+      targetPence: account.targetPence,
+      monthlyContributionPence: account.monthlyContributionPence,
+      active: account.active,
+    })),
+    debts: (ds.debts ?? []).map((debt) => ({
+      name: debt.name,
+      creditor: debt.creditor ?? '',
+      balancePence: debt.balancePence,
+      monthlyPaymentPence: debt.monthlyPaymentPence,
+      dueDay: debt.dueDay,
+      active: debt.active,
+    })),
+    incomeSchedules: {
+      pipPayments: (ds.incomeSchedules?.pip ?? []).length,
+      ucPayments: (ds.incomeSchedules?.uc ?? []).length,
+    },
+    spendingCaps: savedCaps(ds),
+    safeToSpend: safeToSpend(ds, engine, ds.settings.asOfDate),
+    forecast: (() => {
+      try {
+        const forecast = buildForecast(ds, engine);
+        return {
+          through: forecast.through,
+          startPence: forecast.startPence,
+          endPence: forecast.endPence,
+          endSavingsPence: forecast.endSavingsPence,
+          endPositionPence: forecast.endPositionPence,
+          lowestPence: forecast.lowestPence,
+          lowestKey: forecast.lowestKey,
+          monthsNegative: forecast.monthsNegative,
+          totalIncomePence: forecast.totalIncomePence,
+          totalOutgoPence: forecast.totalOutgoPence,
+          months: forecast.months.map((entry) => ({
+            key: entry.key,
+            incomePence: entry.incomePence,
+            billsPence: entry.billsPence,
+            debtPence: entry.debtPence,
+            savingsPence: entry.savingsPence,
+            closingPence: entry.closingPence,
+            positionPence: entry.positionPence,
+          })),
+          notes: forecast.notes,
+        };
+      } catch {
+        return null;
+      }
+    })(),
     providers: Object.keys(ds.providers ?? {}),
     monthLocks: Object.keys(ds.monthLocks ?? {}),
     view: engine.dashboard(year, month),

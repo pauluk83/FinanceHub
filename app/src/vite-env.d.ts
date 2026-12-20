@@ -101,6 +101,7 @@ interface Window {
       status(live?: boolean, token?: string): Promise<DesktopAiResult<import('./aiClient').AiServiceStatus>>;
       chat(payload: unknown, token?: string): Promise<DesktopAiResult<{ text: string }>>;
       guess(payload: unknown, token?: string): Promise<DesktopAiResult<{ text: string }>>;
+      brief(payload: unknown, token?: string): Promise<DesktopAiResult<{ text: string }>>;
       reset(payload: unknown, token?: string): Promise<DesktopAiResult<{ ok: boolean }>>;
     };
   };

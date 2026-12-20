@@ -256,8 +256,10 @@ the repository, a build, a chat message or the app.
    `npx wrangler pages secret put CAMELRUN_API_KEY --project-name financehub-uk` (wrangler
    prompts for the value on stdin). Redeploy the site after adding or changing the secret.
 5. Confirm in **Settings → AI → Check connection** (live check calls camelRun `/v2/me`),
-   then ask one question in **Tools → AI assistant** and run **Guess with AI** on a staged
-   import. **Clear conversation** deletes the workspace agent on camelRun.
+   open **Tools → AI assistant** and confirm the local money brief appears and the agent
+   writes its short summary through `/api/ai/brief`, then ask one question and run
+   **Guess with AI** on a staged import. **Clear conversation** deletes the workspace agent
+   on camelRun; the brief call is stateless and leaves no conversation.
 6. Record camelRun's DPA/terms, region, sub-processors, transfer basis and retention in
    `docs/compliance/PROCESSOR_REGISTER.md` (P8) before C1 can close.
 

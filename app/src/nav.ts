@@ -81,7 +81,7 @@ const FIXED: NavItemDef[] = [
   { id: 'debts', label: 'Debts', icon: '⚖', group: 'Ledger', tip: 'Loans, credit and agreements: what is owed, the monthly payment and the due date.' },
   { id: 'savings', label: 'Savings', icon: '🏦', group: 'Ledger', tip: 'Savings and ISA accounts: balances, targets, account details and regular contributions.' },
   { id: 'holidays', label: 'Holidays', icon: '✈', group: 'Ledger', tip: 'Trips, dates, payments and booking details.' },
-  { id: 'setup', label: 'Guided setup', icon: '✦', group: 'Tools', tip: 'Onboarding: budget location, accounts, people, bills, providers and your first transactions.' },
+  { id: 'setup', label: 'Setup', icon: '✦', group: 'Tools', tip: 'First-run setup in four steps, templates and the full guided setup for a new or existing budget.' },
   { id: 'statements', label: 'Statements', icon: '▤', group: 'Tools', tip: 'A filtered statement for one account with opening, movement and running balances.' },
   { id: 'evidence', label: 'Evidence packs', icon: '⎙', group: 'Tools', tip: 'Printable and Excel packs for a provider dispute, a month close or benefits evidence.' },
   { id: 'import', label: 'Import', icon: '⇪', group: 'Tools', tip: 'Import a bank CSV, review every row, then append — nothing posts automatically.' },
@@ -91,7 +91,7 @@ const FIXED: NavItemDef[] = [
   { id: 'settings', label: 'Settings', icon: '⚙', group: 'Tools', tip: 'Budget dates and year rollover, security, the provider vault, sync, backups and the sidebar menu layout.' },
   { id: 'appChangelog', label: 'Application changelog', icon: '⤴', group: 'Tools', tip: 'Release history for each build: version, build id, dates and the Windows installer download.' },
   { id: 'changelog', label: 'Budget changelog', icon: '🕘', group: 'Tools', tip: 'Your own history: bills, balances, people and month-end figures, kept with the budget and backups.' },
-  { id: 'assistant', label: 'AI assistant', icon: '🤖', group: 'Tools', tip: 'Chat about this budget with the FinanceHub agent hosted on camelRun; a proposed bill or transaction waits for Apply.' },
+  { id: 'assistant', label: 'AI assistant', icon: '🤖', group: 'Tools', tip: 'A proactive money brief, suggested questions and chat with the FinanceHub agent hosted on camelRun; a proposed change waits for Apply.' },
   { id: 'guides', label: 'Guides', icon: '?', group: 'Tools', tip: 'One help page: the full user guide for every section, then the month-end and new-year workflows.' },
 ];
 

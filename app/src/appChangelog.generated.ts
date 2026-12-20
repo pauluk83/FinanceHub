@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.20",
-  "buildId": "45bd8a1f0604",
+  "buildId": "666217090f4a",
   "builtAt": "2026-12-20",
-  "builtAtTime": "2026-12-20T21:14:26.274Z",
+  "builtAtTime": "2026-12-20T22:57:43.240Z",
   "releases": [
     {
       "version": "2026.12.20",
@@ -18,7 +18,8 @@ export const APP_CHANGELOG: AppChangelog = {
           "items": [
             "Default Starling imports into Petrol to Transport with the petrol tag, and start scheduled bills and PIP/UC income unticked in the review grid",
             "Compact phone cards for transactions, people, monthly summaries and dashboard amounts",
-            "Add FinanceHub's own AI agent hosted on camelRun and replace the OpenRouter key section"
+            "Add FinanceHub's own AI agent hosted on camelRun and replace the OpenRouter key section",
+            "First-run starter setup with rent, own and benefits answers, mortgage template, and a proactive money brief in the assistant"
           ]
         }
       ]

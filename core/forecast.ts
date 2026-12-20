@@ -133,9 +133,13 @@ function hasUndated(rows: readonly DatedAmount[]): boolean {
 export function buildForecast(
   ds: Dataset,
   engine: Engine,
-  options: { months?: number; override?: ForecastOverride } = {},
+  options: { months?: number; override?: ForecastOverride; through?: string } = {},
 ): ForecastResult {
-  const through = ds.settings.asOfDate;
+  const requestedThrough = options.through && /^\d{4}-\d{2}-\d{2}$/.test(options.through)
+    && new Date(`${options.through}T00:00:00Z`).toISOString().slice(0, 10) === options.through
+    ? options.through
+    : '';
+  const through = requestedThrough || ds.settings.asOfDate;
   const horizon = Math.max(1, Math.min(36, Math.trunc(options.months ?? 12)));
   const override = options.override ?? {};
 

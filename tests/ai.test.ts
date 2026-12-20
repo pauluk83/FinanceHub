@@ -96,5 +96,13 @@ test('the budget snapshot carries figures but never the vault or a key', () => {
 
   assert.ok(snapshot.bills.length > 0);
   assert.ok(snapshot.view.accounts.length > 0);
+  assert.equal(typeof snapshot.safeToSpend.availablePence, 'number');
+  assert.ok(snapshot.safeToSpend.horizonDate, 'safe-to-spend horizon reaches the model');
+  assert.ok(snapshot.forecast);
+  assert.ok(Array.isArray(snapshot.forecast.months));
+  assert.equal(typeof snapshot.forecast.lowestPence, 'number');
+  assert.ok(Array.isArray(snapshot.savings));
+  assert.ok(Array.isArray(snapshot.spendingCaps));
+  assert.ok(text.length < 500_000, 'the snapshot stays inside the AI request limit');
   assert.doesNotMatch(text, /sk-or|apiKey|password|cr_live_/i);
 });
