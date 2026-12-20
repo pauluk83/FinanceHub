@@ -1289,6 +1289,8 @@ export function Income({ ds, engine, year, month, update, notify }: ViewProps) {
   const planned = !(SCHEDULE_YEARS as readonly number[]).includes(year);
   const [draft, setDraft] = useState<ScheduleDraft>(() => ({ scheme: 'pip', month: MONTHS[month - 1], date: '', amount: '' }));
   const [rate, setRate] = useState<{ scheme: ScheduleScheme; month: string; amount: string }>(() => ({ scheme: 'pip', month: MONTHS[month - 1], amount: '' }));
+  const [regular, setRegular] = useState({ name: 'Take-home pay', amount: '', day: '1' });
+  const [editingIncomeId, setEditingIncomeId] = useState<string | null>(null);
 
   useEffect(() => setDraft((current) => ({ ...current, month: MONTHS[month - 1] })), [month]);
   useEffect(() => setRate((current) => ({ ...current, month: MONTHS[month - 1] })), [month]);
@@ -1401,6 +1403,56 @@ export function Income({ ds, engine, year, month, update, notify }: ViewProps) {
     notify(`${draft.scheme === 'pip' ? 'PIP' : 'Universal Credit'} payment added for ${draft.month} ${year}`);
   };
 
+  const saveRegularIncome = () => {
+    const amountPence = parseMoney(regular.amount);
+    if (!Number.isFinite(amountPence) || amountPence <= 0) {
+      notify('Enter a monthly income above zero');
+      return;
+    }
+    const name = regular.name.trim() || 'Regular income';
+    const payDay = Math.min(31, Math.max(1, Math.trunc(Number(regular.day) || 1)));
+    const editing = editingIncomeId !== null;
+    update((dataset) => {
+      const sources = [...(dataset.incomeSources ?? [])];
+      if (editing && editingIncomeId) {
+        const index = sources.findIndex((source) => source.id === editingIncomeId);
+        if (index >= 0) sources[index] = { ...sources[index], name, amountPence, payDay };
+        dataset.incomeSources = sources;
+      } else {
+        dataset.incomeSources = [...sources, {
+          id: `income_${Date.now().toString(36)}`,
+          name,
+          amountPence,
+          payDay,
+          active: true,
+        }];
+      }
+    });
+    setEditingIncomeId(null);
+    setRegular({ name: 'Take-home pay', amount: '', day: '1' });
+    notify(editing
+      ? `${name} updated — the forecast and safe to spend now use it`
+      : `${name} added — the forecast and safe to spend now use it`);
+  };
+
+  const editRegularIncome = (id: string) => {
+    const source = (ds.incomeSources ?? []).find((entry) => entry.id === id);
+    if (!source) return;
+    setRegular({ name: source.name, amount: (source.amountPence / 100).toFixed(2), day: String(source.payDay || 1) });
+    setEditingIncomeId(id);
+  };
+
+  const removeRegularIncome = (id: string) => {
+    update((dataset) => {
+      dataset.incomeSources = (dataset.incomeSources ?? []).filter((source) => source.id !== id);
+    });
+    if (editingIncomeId === id) {
+      setEditingIncomeId(null);
+      setRegular({ name: 'Take-home pay', amount: '', day: '1' });
+    }
+    notify('Regular income removed');
+  };
+
   const renderScheme = (scheme: ScheduleScheme, title: string, rows: { row: any; index: number; cell: any }[], total: number) => {
     const setCount = countSet(rows);
     return (
@@ -1462,6 +1514,7 @@ export function Income({ ds, engine, year, month, update, notify }: ViewProps) {
         actions={<Badge tone="blue">{year} {planned ? 'plan' : 'schedule'}</Badge>}
       >
         <div className="kpi-grid" style={{ padding: '14px 14px 0' }}>
+          <Card title={`Regular income — ${MONTH_LONG[month - 1]}`} value={gbp(current.regularIncome)} sub="Monthly income sources" tone="pos" />
           <Card title={`PIP — ${MONTH_LONG[month - 1]}`} value={gbp(current.pip)} sub={`${year} ${planned ? 'plan' : 'schedule'}`} tone="pos" />
           <Card title={`Universal Credit — ${MONTH_LONG[month - 1]}`} value={gbp(current.uc)} sub={`${year} ${planned ? 'plan' : 'schedule'}`} tone="pos" />
           <Card title={`${year} ${planned ? 'planned' : 'scheduled'}`} value={gbp(selectedTotal)} sub={`${paymentsSet} payment${paymentsSet === 1 ? '' : 's'} ${planned ? 'in the plan' : 'set'}`} />
@@ -1476,6 +1529,50 @@ export function Income({ ds, engine, year, month, update, notify }: ViewProps) {
             <>
               <strong>Where this month’s income comes from:</strong> Dashboard and Monthly read these rows for the year in the app bar. PIP rows for the selected month are added together; UC uses one row per month. Locked months keep their saved month-end totals, so editing a past locked month does not rewrite its snapshot.
             </>
+          )}
+        </div>
+      </Section>
+
+      <Section
+        title="Regular income"
+        sub="Monthly take-home pay or a pension. The forecast and safe to spend use its pay day."
+      >
+        {(ds.incomeSources ?? []).filter((source) => source.active !== false).length > 0 ? (
+          <Table head={['Name', 'Monthly', 'Pay day', '']}>
+            {(ds.incomeSources ?? []).filter((source) => source.active !== false).map((source) => (
+              <tr key={source.id}>
+                <td><strong>{source.name}</strong></td>
+                <td className="num">{gbp(source.amountPence)}</td>
+                <td>Day {Math.min(31, Math.max(1, Number(source.payDay) || 1))}</td>
+                <td>
+                  <button className="btn ghost sm" type="button" onClick={() => editRegularIncome(source.id)}>Edit</button>{' '}
+                  <button className="btn ghost sm" type="button" onClick={() => removeRegularIncome(source.id)}>Remove</button>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        ) : (
+          <Empty>No regular income yet. Add take-home pay so the forecast knows what comes in.</Empty>
+        )}
+        <div className="inline-form">
+          <Field label="Name">
+            <input className="input" placeholder="e.g. Take-home pay" value={regular.name} onChange={(event) => setRegular({ ...regular, name: event.target.value })} />
+          </Field>
+          <Field label="Monthly £">
+            <input className="input" inputMode="decimal" placeholder="0.00" value={regular.amount} onChange={(event) => setRegular({ ...regular, amount: event.target.value })} />
+          </Field>
+          <Field label="Pay day">
+            <input className="input" type="number" min={1} max={31} value={regular.day} onChange={(event) => setRegular({ ...regular, day: event.target.value })} />
+          </Field>
+          <button className="btn primary" type="button" onClick={saveRegularIncome}>{editingIncomeId ? 'Save income' : 'Add income'}</button>
+          {editingIncomeId && (
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={() => { setEditingIncomeId(null); setRegular({ name: 'Take-home pay', amount: '', day: '1' }); }}
+            >
+              Cancel
+            </button>
           )}
         </div>
       </Section>

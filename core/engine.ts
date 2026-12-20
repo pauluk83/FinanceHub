@@ -129,6 +129,15 @@ export interface MonthLock {
 }
 export interface ScheduleRow { month: string; year2026: { date: string; amountPence: number }; year2027: { date: string; amountPence: number }; year2028: { date: string; amountPence: number } }
 
+/** A regular monthly income, such as take-home pay, with a pay day each month. */
+export interface IncomeSource {
+  id: string;
+  name: string;
+  amountPence: number;
+  payDay: number;
+  active?: boolean;
+}
+
 export interface Debt {
   id: string;
   name: string;
@@ -194,6 +203,8 @@ export interface Dataset {
   bills: Bill[];
   billChanges: BillChange[];
   incomeSchedules: { pip: ScheduleRow[]; uc: ScheduleRow[] };
+  /** Regular monthly income such as salary or a pension; optional for older documents. */
+  incomeSources?: IncomeSource[];
   transactions: Tx[];
   providers: Record<string, any>;
   debts?: Debt[];
@@ -285,7 +296,13 @@ export interface EngineOptions {
  * Settings; legacy imports fall back to the busiest active account.
  */
 export function primaryAccountName(ds: Dataset): string {
-  return String(ds.settings.primaryAccount ?? '').trim() || mostActiveAccount(ds) || 'Current account';
+  const configured = String(ds.settings.primaryAccount ?? '').trim();
+  if (configured && ds.accounts.some((account) => account.name === configured)) return configured;
+  // A renamed or removed account must never leave bills and balances pointing
+  // at a name that is not in the budget.
+  if (configured && ds.accounts.length === 0) return configured;
+  return mostActiveAccount(ds) || ds.accounts.find((account) => account.active !== false)?.name
+    || ds.accounts[0]?.name || configured || 'Current account';
 }
 
 export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
@@ -648,12 +665,18 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
     const starlingIncome = ds.transactions
       .filter((t) => t.account === primaryAccount && t.type === 'Income' && inMonth(t, year, month) && t.budgetTreatment !== 'Transfer' && t.autoBill !== true && counted(t))
       .reduce((s, t) => s + t.amountPence, 0);
+    // Recorded income on the main account counts toward the regular plan, so an
+    // imported salary replaces the planned amount instead of being added twice.
+    const plannedRegularIncome = (ds.incomeSources ?? [])
+      .filter((source) => source && source.active !== false && Number(source.amountPence) > 0)
+      .reduce((sum, source) => sum + Math.round(Number(source.amountPence)), 0);
+    const regularIncome = Math.max(0, plannedRegularIncome - starlingIncome);
 
     const peopleIncome = ds.transactions
       .filter((t) => accountKind(t.account) === 'person' && t.type === 'Income' && inMonth(t, year, month) && noHaircut(t) && t.budgetTreatment !== 'Transfer' && t.autoBill !== true && counted(t))
       .reduce((s, t) => s + t.amountPence, 0);
 
-    return { total: pip + uc + starlingIncome + peopleIncome, pip, uc, starlingIncome, peopleIncome };
+    return { total: pip + uc + regularIncome + starlingIncome + peopleIncome, pip, uc, regularIncome, starlingIncome, peopleIncome };
   }
 
   function monthlyExpenses(year: number, month: number, includeInternal = false) {

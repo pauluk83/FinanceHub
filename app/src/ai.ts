@@ -55,6 +55,9 @@ export function budgetSnapshot(ds: Dataset, engine: Engine, year: number, month:
       pipPayments: (ds.incomeSchedules?.pip ?? []).length,
       ucPayments: (ds.incomeSchedules?.uc ?? []).length,
     },
+    regularIncome: (ds.incomeSources ?? [])
+      .filter((source) => source.active !== false && Number(source.amountPence) > 0)
+      .map((source) => ({ name: source.name, amountPence: source.amountPence, payDay: source.payDay })),
     spendingCaps: savedCaps(ds),
     safeToSpend: safeToSpend(ds, engine, ds.settings.asOfDate),
     forecast: (() => {

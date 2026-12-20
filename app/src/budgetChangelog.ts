@@ -26,6 +26,7 @@ export const BUDGET_CHANGE_SECTIONS: [string, string][] = [
   ['billChanges', 'Bill changes'],
   ['transactions', 'Transactions'],
   ['incomeSchedules', 'Income schedules'],
+  ['incomeSources', 'Income sources'],
   ['providers', 'Provider ledgers'],
   ['holidays', 'Holidays'],
   ['monthLocks', 'Month locks'],

@@ -125,6 +125,57 @@ test('a benefit payment added during setup moves the safe-to-spend horizon', () 
   assert.equal(addIncomePayment(ds, 'uc', '2026-12-01', -1), false);
 });
 
+test('regular monthly income sets the next-payday horizon and counts in monthly income', () => {
+  const ds = dataset();
+  ds.incomeSchedules = { pip: [], uc: [] };
+  ds.incomeSources = [{ id: 'salary', name: 'Salary', amountPence: 250_000, payDay: 25, active: true }];
+  const engine = buildEngine(ds);
+  const safe = safeToSpend(ds, engine, '2026-11-10');
+
+  assert.equal(safe.nextIncomeDate, '2026-11-25');
+  assert.equal(safe.nextIncomeKind, 'Salary');
+  assert.equal(safe.horizonDate, '2026-11-25');
+  assert.equal(safe.billsPence, 20_000, 'the rent on the 15th is before payday');
+  assert.equal(safe.availablePence, 75_000);
+  assert.equal(engine.monthlyIncome(2026, 11).regularIncome, 250_000);
+  assert.equal(engine.monthlyIncome(2026, 11).total, 250_000);
+
+  const days = monthCalendar(ds, engine, 2026, 11, '2026-11-10');
+  assert.deepEqual(days.find((day) => day.date === '2026-11-25')?.income, [{ kind: 'Salary', amountPence: 250_000 }]);
+  const ics = calendarIcs(ds, engine, { from: '2026-11-10', months: 1, now: '2026-11-10T09:00:00Z' });
+  assert.match(ics, /SUMMARY:Income: Salary/);
+});
+
+test('imported pay replaces the regular income plan instead of being counted twice', () => {
+  const ds = dataset();
+  ds.incomeSchedules = { pip: [], uc: [] };
+  ds.incomeSources = [{ id: 'salary', name: 'Salary', amountPence: 250_000, payDay: 25, active: true }];
+  ds.transactions = [{
+    row: 1, date: '2026-11-25', account: 'Current', type: 'Income', amountPence: 250_000,
+    comments: 'Salary', status: '', budgetTreatment: '',
+  }];
+  const full = buildEngine(ds).monthlyIncome(2026, 11);
+  assert.equal(full.starlingIncome, 250_000);
+  assert.equal(full.regularIncome, 0, 'the recorded salary replaces the planned amount');
+  assert.equal(full.total, 250_000, 'income is not counted twice');
+
+  ds.transactions[0].amountPence = 100_000;
+  const partial = buildEngine(ds).monthlyIncome(2026, 11);
+  assert.equal(partial.regularIncome, 150_000, 'recorded income tops up the plan, never doubles it');
+  assert.equal(partial.total, 250_000);
+});
+
+test('a regular payday on the 31st clamps to the last day of a short month', () => {
+  const ds = dataset();
+  ds.incomeSchedules = { pip: [], uc: [] };
+  ds.incomeSources = [{ id: 'salary', name: 'Salary', amountPence: 100_000, payDay: 31, active: true }];
+  const engine = buildEngine(ds);
+  assert.equal(safeToSpend(ds, engine, '2026-11-10').nextIncomeDate, '2026-11-30');
+  const february = monthCalendar(ds, engine, 2027, 2, '2027-02-01');
+  assert.deepEqual(february.find((day) => day.date === '2027-02-28')?.income, [{ kind: 'Salary', amountPence: 100_000 }]);
+  assert.equal(february.some((day) => day.income.some((entry) => entry.kind === 'Salary') && day.date !== '2027-02-28'), false);
+});
+
 test('an excluded account leaves safe-to-spend cash', () => {
   const ds = dataset();
   ds.accounts[0].excludeFromSafeToSpend = true;

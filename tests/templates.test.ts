@@ -6,11 +6,12 @@ import {
   parseDelimited,
 } from '../core/csvMapping.ts';
 import {
-  BUDGET_TEMPLATES, applyTemplate, buildStarterBudget, isPristineBudget, starterBudgetOptions,
-  starterBuildBlocked, starterTemplateId, templateProblem,
+  BUDGET_TEMPLATES, STARTER_BILLS, applyStarterAccounts, applyTemplate, buildStarterBudget, isPristineBudget,
+  starterBillDefaults, starterBillName, starterBudgetOptions, starterBuildBlocked, starterHousingExample,
+  starterTemplateId, templateProblem,
 } from '../core/templates.ts';
 import { categoryOptions } from '../core/categories.ts';
-import { buildEngine, type Dataset, type Tx } from '../core/engine.ts';
+import { buildEngine, primaryAccountName, type Dataset, type Tx } from '../core/engine.ts';
 import { safeToSpend } from '../core/calendar.ts';
 
 test('impossible CSV dates and overflowing amounts are refused at the parser', () => {
@@ -191,6 +192,120 @@ test('a starter budget built from the shipped seed is dated today and safe to sp
   assert.equal(safe.cashPence, 100_000, 'bills before today are not deducted from the balance entered today');
   assert.ok(safe.availablePence > 0);
   assert.equal(safe.availablePence, safe.cashPence - safe.billsPence - safe.savingsPence);
+});
+
+test('starter bills use the chosen counts and monthly amounts, with one row per item', () => {
+  const options = { year: 2026, asOf: '2026-12-20', anchor: '2026-12-20' };
+  const built = buildStarterBudget(dataset(), {
+    housing: 'mortgage',
+    benefits: false,
+    housingCostPence: 120_000,
+    incomePence: 320_000,
+    incomePayDay: 25,
+    bills: {
+      councilTax: { count: 1, amountPence: 18_000 },
+      gas: { count: 1, amountPence: 7_000 },
+      electric: { count: 1, amountPence: 8_000 },
+      water: { count: 1 },
+      broadband: { count: 1, amountPence: 2_500 },
+      mobile: { count: 2, amountPence: 1_500 },
+      tvLicence: { count: 0 },
+      homeInsurance: { count: 1, amountPence: 2_400 },
+      carInsurance: { count: 1, amountPence: 3_000 },
+      petInsurance: { count: 0 },
+    },
+  }, { ...options, account: { name: 'Current account', openingPence: 50_000 } });
+  assert.ok(built);
+
+  const named = (name: string) => built.bills.find((bill) => bill.name === name);
+  assert.equal(named('Mortgage')?.amountPence, 120_000, 'the entered mortgage payment is used');
+  assert.equal(named('Council Tax')?.amountPence, 18_000);
+  assert.equal(named('Gas')?.amountPence, 7_000);
+  assert.equal(named('Electricity')?.amountPence, 8_000);
+  assert.equal(named('Water')?.amountPence, 4_200, 'a missing amount uses the example');
+  assert.equal(named('Broadband')?.amountPence, 2_500);
+  assert.equal(named('Buildings & contents insurance')?.amountPence, 2_400);
+  assert.equal(named('Car insurance')?.amountPence, 3_000);
+  assert.equal(built.bills.filter((bill) => /^Mobile phone/.test(bill.name)).length, 2, 'two phones make two bills');
+  assert.equal(built.bills.filter((bill) => /^Mobile phone/.test(bill.name)).reduce((sum, bill) => sum + bill.amountPence, 0), 3_000);
+  assert.equal(named('TV Licence'), undefined, 'a bill with count zero is left out');
+  assert.equal(named('Pet insurance'), undefined);
+  assert.equal(built.bills[0].name, 'Mortgage', 'the housing bill comes first');
+
+  assert.equal(built.incomeSources?.length, 1);
+  assert.equal(built.incomeSources?.[0].name, 'Take-home pay');
+  assert.equal(built.incomeSources?.[0].amountPence, 320_000);
+  assert.equal(built.incomeSources?.[0].payDay, 25);
+  assert.equal(built.accounts[0].name, 'Current account');
+  assert.equal(built.accounts[0].openingPence, 50_000);
+});
+
+test('a renamed first starter account becomes the primary account', () => {
+  const options = { year: 2026, asOf: '2026-12-20', anchor: '2026-12-20' };
+  const built = buildStarterBudget(dataset(), {
+    housing: 'rent', benefits: false, bills: { councilTax: { count: 1 } },
+  }, { ...options, account: null });
+  assert.ok(built);
+  assert.equal(built.settings.primaryAccount, '', 'no account name is assumed before an account is added');
+
+  applyStarterAccounts(built, [{ name: 'Main account', openingPence: 50_000 }]);
+  assert.equal(built.accounts[0].name, 'Main account');
+  assert.equal(built.settings.primaryAccount, 'Main account');
+  assert.equal(primaryAccountName(built), 'Main account');
+
+  built.settings.primaryAccount = 'Current account';
+  assert.equal(primaryAccountName(built), 'Main account', 'a stale primary name falls back to the real account');
+});
+
+test('the starter bill catalogue covers common household bills and adapts to housing and benefits', () => {
+  const ids = STARTER_BILLS.map((option) => option.id);
+  for (const id of ['councilTax', 'gas', 'electric', 'water', 'broadband', 'mobile', 'tvLicence', 'homeInsurance', 'carInsurance'] as const) {
+    assert.ok(ids.includes(id), `${id} is offered before the budget is built`);
+  }
+  const rent = starterBillDefaults({ housing: 'rent', benefits: false });
+  assert.equal(rent.councilTax.included, true);
+  assert.equal(rent.mobile.included, true);
+  assert.equal(rent.tvLicence.included, true);
+  assert.equal(rent.homeInsurance.included, true);
+  assert.equal(rent.carInsurance.included, false);
+  assert.equal(starterBillName(STARTER_BILLS.find((option) => option.id === 'homeInsurance')!, 'rent'), 'Contents insurance');
+  assert.equal(starterBillName(STARTER_BILLS.find((option) => option.id === 'homeInsurance')!, 'mortgage'), 'Buildings & contents insurance');
+
+  const benefits = starterBillDefaults({ housing: 'rent', benefits: true });
+  assert.equal(benefits.councilTax.amountPence, 6_000, 'benefit examples are lower');
+  assert.equal(benefits.tvLicence.included, false, 'TV Licence starts unticked for a benefits household');
+  assert.equal(benefits.homeInsurance.included, false);
+  assert.equal(starterHousingExample({ housing: 'rent', benefits: false }), 95_000);
+  assert.equal(starterHousingExample({ housing: 'mortgage', benefits: false }), 85_000);
+  assert.equal(starterHousingExample({ housing: 'rent', benefits: true }), 52_000);
+
+  const options = { year: 2026, asOf: '2026-12-20', anchor: '2026-12-20' };
+  const own = buildStarterBudget(dataset(), {
+    housing: 'own', benefits: false, incomePence: 0,
+    bills: {
+      councilTax: { count: 1 },
+      homeInsurance: { count: 1 },
+      tvLicence: { count: 1, amountPence: 1_325 },
+      carInsurance: { count: 1, amountPence: 2_800 },
+    },
+  }, { ...options, account: null });
+  assert.ok(own);
+  assert.equal(own.bills.some((bill) => /^(Rent|Mortgage)$/.test(bill.name)), false, 'owning outright adds no housing bill');
+  assert.ok(own.bills.some((bill) => bill.name === 'Buildings & contents insurance' && bill.amountPence === 2_200));
+  assert.ok(own.bills.some((bill) => bill.name === 'TV Licence'), 'a selected bill is kept');
+  assert.ok(own.bills.some((bill) => bill.name === 'Car insurance' && bill.amountPence === 2_800));
+  assert.equal((own.incomeSources ?? []).length, 0);
+
+  const lowIncome = buildStarterBudget(dataset(), {
+    housing: 'rent', benefits: true,
+    bills: { councilTax: { count: 1 }, mobile: { count: 2 }, tvLicence: { count: 1 } },
+  }, { ...options, account: null });
+  assert.ok(lowIncome);
+  assert.equal(lowIncome.bills.find((bill) => bill.name === 'Council Tax')?.amountPence, 6_000);
+  assert.equal(lowIncome.bills.filter((bill) => /^Mobile phone/.test(bill.name)).length, 2);
+  assert.equal(lowIncome.bills.filter((bill) => /^Mobile phone/.test(bill.name)).every((bill) => bill.amountPence === 1_500), true);
+  assert.ok(lowIncome.bills.some((bill) => bill.name === 'TV Licence'), 'ticking TV Licence includes it even for a benefits household');
+  assert.equal((lowIncome.savings ?? []).length, 0);
 });
 
 test('starter rebuild is safe before an account is added and blocked once real records exist', () => {

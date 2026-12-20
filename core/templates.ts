@@ -162,10 +162,84 @@ export interface TemplateOptions {
 }
 
 export type StarterHousing = 'rent' | 'mortgage' | 'own';
+export type StarterBenefitType = 'pip' | 'uc';
+
+export type StarterBillId =
+  | 'councilTax' | 'gas' | 'electric' | 'water' | 'broadband' | 'mobile' | 'landline'
+  | 'tvLicence' | 'streaming' | 'homeInsurance' | 'carInsurance' | 'petInsurance'
+  | 'lifeInsurance' | 'boilerCover';
+
+export interface StarterBillOption {
+  id: StarterBillId;
+  name: string;
+  /** Name used for a mortgaged or owned home instead of `name`. */
+  ownerName?: string;
+  hint: string;
+  dueDay: number;
+  standardPence: number;
+  benefitsPence: number;
+  ownerStandardPence?: number;
+  maxCount?: number;
+  defaultIncluded: boolean;
+}
+
+/** Common UK household monthly bills offered in first-run setup. */
+export const STARTER_BILLS: StarterBillOption[] = [
+  { id: 'councilTax', name: 'Council Tax', hint: 'Your council tax band payment', dueDay: 5, standardPence: 14_500, benefitsPence: 6_000, defaultIncluded: true },
+  { id: 'gas', name: 'Gas', hint: 'Gas or combined energy', dueDay: 12, standardPence: 6_000, benefitsPence: 4_750, defaultIncluded: true },
+  { id: 'electric', name: 'Electricity', hint: 'Electricity or combined energy', dueDay: 12, standardPence: 6_000, benefitsPence: 4_750, defaultIncluded: true },
+  { id: 'water', name: 'Water', hint: 'Water and sewerage', dueDay: 8, standardPence: 4_200, benefitsPence: 3_200, defaultIncluded: true },
+  { id: 'broadband', name: 'Broadband', hint: 'Home internet', dueDay: 15, standardPence: 3_200, benefitsPence: 2_500, defaultIncluded: true },
+  { id: 'mobile', name: 'Mobile phone', hint: 'Each phone contract or SIM', dueDay: 20, standardPence: 1_800, benefitsPence: 1_500, defaultIncluded: true, maxCount: 8 },
+  { id: 'landline', name: 'Landline', hint: 'Home phone', dueDay: 20, standardPence: 1_500, benefitsPence: 1_500, defaultIncluded: false },
+  { id: 'tvLicence', name: 'TV Licence', hint: 'One per household', dueDay: 25, standardPence: 1_325, benefitsPence: 1_325, defaultIncluded: true, maxCount: 1 },
+  { id: 'streaming', name: 'TV streaming', hint: 'Netflix, Prime or similar', dueDay: 20, standardPence: 1_500, benefitsPence: 1_200, defaultIncluded: false },
+  { id: 'homeInsurance', name: 'Contents insurance', ownerName: 'Buildings & contents insurance', hint: 'Home insurance', dueDay: 28, standardPence: 1_200, benefitsPence: 1_200, ownerStandardPence: 2_200, defaultIncluded: true },
+  { id: 'carInsurance', name: 'Car insurance', hint: 'Each car', dueDay: 28, standardPence: 3_500, benefitsPence: 3_500, defaultIncluded: false, maxCount: 6 },
+  { id: 'petInsurance', name: 'Pet insurance', hint: 'Each pet', dueDay: 28, standardPence: 2_000, benefitsPence: 2_000, defaultIncluded: false, maxCount: 6 },
+  { id: 'lifeInsurance', name: 'Life insurance', hint: 'Life or income protection', dueDay: 28, standardPence: 2_500, benefitsPence: 2_500, defaultIncluded: false },
+  { id: 'boilerCover', name: 'Boiler & home emergency cover', hint: 'Boiler, heating or drainage cover', dueDay: 28, standardPence: 2_500, benefitsPence: 2_500, defaultIncluded: false },
+];
+
+export interface StarterBillAnswer {
+  /** 0 means the user does not pay this bill. */
+  count: number;
+  /** Monthly amount for each item in pence; missing uses the example amount. */
+  amountPence?: number;
+}
+
+/**
+ * Add the starter bank accounts and make sure the primary account always names
+ * a real account, even when the user renames the default first one.
+ */
+export function applyStarterAccounts(ds: Dataset, rows: { name: string; openingPence: number }[]): void {
+  for (const row of rows) {
+    ds.accounts.push({
+      name: row.name,
+      targetPence: 0,
+      openingPence: row.openingPence,
+      sortOrder: ds.accounts.length + 1,
+      active: true,
+    });
+  }
+  if (!ds.accounts.some((account) => account.name === ds.settings.primaryAccount)) {
+    ds.settings.primaryAccount = rows[0]?.name ?? ds.accounts[0]?.name ?? '';
+  }
+}
 
 export interface StarterAnswers {
   housing: StarterHousing;
   benefits: boolean;
+  benefitTypes?: StarterBenefitType[];
+  /** Monthly rent or mortgage in pence; missing uses the example amount. */
+  housingCostPence?: number;
+  /** Regular monthly take-home pay in pence. */
+  incomePence?: number;
+  incomePayDay?: number;
+  /** How many bank accounts to show on the account step. */
+  accountCount?: number;
+  /** Selected common bills with counts and monthly amounts. Missing keeps the template bill list. */
+  bills?: Partial<Record<StarterBillId, StarterBillAnswer>>;
 }
 
 export interface StarterBudgetOptions extends TemplateOptions {
@@ -235,24 +309,133 @@ export function starterTemplateId(answers: StarterAnswers): TemplateId {
   return 'mortgage';
 }
 
+/** Example monthly rent or mortgage for the chosen home answer. */
+export function starterHousingExample(answers: Pick<StarterAnswers, 'housing' | 'benefits'>): number {
+  if (answers.housing === 'mortgage') return answers.benefits ? 65_000 : 85_000;
+  return answers.benefits ? 52_000 : 95_000;
+}
+
+/** Bill name for the chosen home answer (home insurance differs for renters and owners). */
+export function starterBillName(option: StarterBillOption, housing: StarterHousing): string {
+  return housing !== 'rent' && option.ownerName ? option.ownerName : option.name;
+}
+
+/** Example monthly amount for one item of a common bill. */
+export function starterBillAmount(option: StarterBillOption, answers: Pick<StarterAnswers, 'housing' | 'benefits'>): number {
+  if (answers.benefits) return option.benefitsPence;
+  if (answers.housing !== 'rent' && option.ownerStandardPence !== undefined) return option.ownerStandardPence;
+  return option.standardPence;
+}
+
+/** Default tick and count for a common bill. Benefits households start without TV Licence and home insurance. */
+export function starterBillDefaults(
+  answers: Pick<StarterAnswers, 'housing' | 'benefits'>,
+): Record<StarterBillId, { included: boolean; count: number; amountPence: number }> {
+  const out = {} as Record<StarterBillId, { included: boolean; count: number; amountPence: number }>;
+  for (const option of STARTER_BILLS) {
+    const offForBenefits = answers.benefits && (option.id === 'tvLicence' || option.id === 'homeInsurance');
+    out[option.id] = {
+      included: option.defaultIncluded && !offForBenefits,
+      count: 1,
+      amountPence: starterBillAmount(option, answers),
+    };
+  }
+  return out;
+}
+
+/** Build the selected common bills, with one row per item when the count is above one. */
+function buildStarterBills(answers: StarterAnswers): TemplateBill[] {
+  const rows: TemplateBill[] = [];
+  if (answers.housing !== 'own') {
+    const cost = Number(answers.housingCostPence);
+    const amountPence = Number.isFinite(cost) && cost > 0 ? Math.round(cost) : starterHousingExample(answers);
+    rows.push({
+      name: answers.housing === 'rent' ? 'Rent' : 'Mortgage',
+      amountPence,
+      dueDay: 1,
+      paymentMethod: answers.housing === 'rent' ? STANDING_ORDER : DIRECT_DEBIT,
+    });
+  }
+  for (const option of STARTER_BILLS) {
+    const choice = answers.bills?.[option.id];
+    if (!choice) continue;
+    const max = Math.max(1, option.maxCount ?? 10);
+    const count = Math.max(0, Math.min(max, Math.trunc(Number(choice.count) || 0)));
+    if (count <= 0) continue;
+    const entered = Number(choice.amountPence);
+    const each = Number.isFinite(entered) && entered > 0 ? Math.round(entered) : starterBillAmount(option, answers);
+    const base = starterBillName(option, answers.housing);
+    for (let index = 1; index <= count; index += 1) {
+      rows.push({
+        name: count === 1 ? base : `${base} ${index}`,
+        amountPence: each,
+        dueDay: option.dueDay,
+        paymentMethod: DIRECT_DEBIT,
+      });
+    }
+  }
+  return rows;
+}
+
+function fullBillRows(rows: TemplateBill[]): Dataset['bills'] {
+  return rows.map((bill, index) => ({
+    name: bill.name,
+    amountPence: bill.amountPence,
+    dueDay: bill.dueDay,
+    linkedSheet: '',
+    frequency: 'Monthly',
+    latestBalancePence: 0,
+    latestPaymentPence: 0,
+    sortOrder: index + 1,
+    active: true,
+    effectiveFrom: '',
+    paymentMethod: bill.paymentMethod,
+    baseAmountPence: bill.amountPence,
+    baseDueDay: bill.dueDay,
+  }));
+}
+
 /**
- * Build the first-run budget from the rent/own and benefits answers. The result
- * stays structure only: one main account at most, editable top bills and no
- * transactions or provider ledgers. A benefits household gets the lower bill
- * examples, no assumed card, debt or savings, and the wider categories.
+ * Build the first-run budget from the answers: home, income, benefits, common
+ * bills with counts and amounts, plus the template structure. The result stays
+ * structure only: no transactions or provider ledgers. A benefits household
+ * gets the lower bill examples, no assumed card, debt or savings, and the wider
+ * categories.
  */
 export function buildStarterBudget(current: Dataset, answers: StarterAnswers, options: StarterBudgetOptions): Dataset | null {
   const built = applyTemplate(current, starterTemplateId(answers), options);
   if (!built) return null;
 
   let bills = built.bills;
-  if (answers.housing === 'own') bills = bills.filter((bill) => bill.name !== 'Mortgage');
-  if (answers.benefits) {
-    bills = bills.map((bill) => {
-      const amountPence = BENEFITS_BILL_AMOUNTS[bill.name] ?? bill.amountPence;
-      return { ...bill, amountPence, baseAmountPence: amountPence };
-    });
+  if (answers.bills !== undefined) {
+    bills = fullBillRows(buildStarterBills(answers));
+  } else {
+    if (answers.housing === 'own') bills = bills.filter((bill) => bill.name !== 'Mortgage');
+    const cost = Number(answers.housingCostPence);
+    if (answers.housing !== 'own' && Number.isFinite(cost) && cost > 0) {
+      const housingName = answers.housing === 'rent' ? 'Rent' : 'Mortgage';
+      bills = bills.map((bill) => (
+        bill.name === housingName ? { ...bill, amountPence: Math.round(cost), baseAmountPence: Math.round(cost) } : bill
+      ));
+    }
+    if (answers.benefits) {
+      bills = bills.map((bill) => {
+        const amountPence = BENEFITS_BILL_AMOUNTS[bill.name] ?? bill.amountPence;
+        return { ...bill, amountPence, baseAmountPence: amountPence };
+      });
+    }
   }
+
+  const incomePence = Number(answers.incomePence);
+  const incomeSources = Number.isFinite(incomePence) && incomePence > 0
+    ? [{
+      id: 'income_starter_1',
+      name: 'Take-home pay',
+      amountPence: Math.round(incomePence),
+      payDay: Math.min(31, Math.max(1, Math.trunc(Number(answers.incomePayDay) || 1))),
+      active: true,
+    }]
+    : [];
 
   const mainName = options.account?.name?.trim() || built.settings.primaryAccount || built.accounts[0]?.name || 'Current account';
   const openingPence = Number.isFinite(options.account?.openingPence)
@@ -262,7 +445,9 @@ export function buildStarterBudget(current: Dataset, answers: StarterAnswers, op
 
   return {
     ...built,
-    settings: { ...built.settings, primaryAccount: mainName },
+    // With no account yet, leave the main account blank so the first account
+    // the user adds (even with a different name) becomes primary.
+    settings: { ...built.settings, primaryAccount: options.account ? mainName : '' },
     accounts: options.account
       ? [{ name: mainName, targetPence: 0, openingPence, sortOrder: 1, active: true }]
       : [],
@@ -274,6 +459,7 @@ export function buildStarterBudget(current: Dataset, answers: StarterAnswers, op
       linkedSheet: '',
       account: '',
     })),
+    incomeSources,
     savings: answers.benefits ? [] : (built.savings ?? []),
     categories: answers.benefits
       ? [...new Set([...(built.categories ?? []), ...benefitsCategories])]
@@ -342,6 +528,7 @@ export function applyTemplate(current: Dataset, id: string, options: TemplateOpt
     })),
     billChanges: [],
     incomeSchedules: { pip: [], uc: [] },
+    incomeSources: [],
     transactions: [],
     providers: {},
     savings: template.savings.map((account, index) => ({

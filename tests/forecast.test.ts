@@ -145,3 +145,28 @@ test('with no scheduled income the forecast says so', () => {
   assert.equal(forecast.months[1].incomePence, 0);
   assert.ok(forecast.notes.some((note) => note.includes('projected income is zero')));
 });
+
+test('regular monthly income is included on its pay day', () => {
+  const ds = dataset();
+  ds.incomeSchedules = { pip: [], uc: [] };
+  ds.incomeSources = [{ id: 'salary', name: 'Salary', amountPence: 200_000, payDay: 25, active: true }];
+  const engine = buildEngine(ds);
+  const forecast = buildForecast(ds, engine);
+
+  assert.equal(forecast.months[0].incomePence, 200_000, 'pay day 25 is still to come after 18 November');
+  assert.equal(forecast.months[1].incomePence, 200_000);
+  assert.equal(forecast.totalIncomePence, 200_000 * 12);
+  assert.equal(forecast.notes.some((note) => note.includes('projected income is zero')), false);
+  assert.equal(engine.monthlyIncome(2026, 11).regularIncome, 200_000);
+});
+
+test('a pay day already passed in the As-of month is not counted again', () => {
+  const ds = dataset();
+  ds.incomeSchedules = { pip: [], uc: [] };
+  ds.incomeSources = [{ id: 'salary', name: 'Salary', amountPence: 200_000, payDay: 10, active: true }];
+  const engine = buildEngine(ds);
+  const forecast = buildForecast(ds, engine);
+
+  assert.equal(forecast.months[0].incomePence, 0, 'the 10th is before the 18 November As-of date');
+  assert.equal(forecast.months[1].incomePence, 200_000, 'December is a full month');
+});

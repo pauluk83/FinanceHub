@@ -5,7 +5,7 @@
  * `scheduledBills` rows the Dashboard uses, so the totals cannot drift.
  */
 import type { Dataset, Engine } from './engine.ts';
-import { plannedPayments } from './incomePlan.ts';
+import { plannedPayments, regularIncomeDates } from './incomePlan.ts';
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -59,7 +59,10 @@ function incomeDates(ds: Dataset, from: string, to: string, kinds?: string[]): S
       hits.push({ date: hit.date, amountPence: hit.amountPence, kind });
     }
   }
-  return hits.sort((left, right) => left.date.localeCompare(right.date));
+  for (const hit of regularIncomeDates(ds, from, to)) {
+    if (!kinds || kinds.includes(hit.name)) hits.push({ date: hit.date, amountPence: hit.amountPence, kind: hit.name });
+  }
+  return hits.sort((left, right) => left.date.localeCompare(right.date) || left.kind.localeCompare(right.kind));
 }
 
 function clampDay(year: number, month: number, day: number): number {

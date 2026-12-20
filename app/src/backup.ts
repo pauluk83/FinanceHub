@@ -136,6 +136,7 @@ export function decodeBackupDataset(value: unknown): Dataset | null {
     const list = parsed[key];
     if (list !== undefined && (!Array.isArray(list) || !list.every((entry) => typeof entry === 'string'))) return null;
   }
+  if (parsed.incomeSources !== undefined && (!Array.isArray(parsed.incomeSources) || !parsed.incomeSources.every(record))) return null;
   if (parsed.monthLocks !== undefined) {
     for (const lock of Object.values(parsed.monthLocks)) {
       if (!record(lock) || typeof lock.lockedAt !== 'string') return null;

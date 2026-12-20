@@ -31,7 +31,7 @@ release also attaches `SHA256SUMS.txt` for verification.
   behind Windows Hello, and on the iPhone in the Keychain behind Face ID.
 - **Local app lock** for device-only workspaces: a 4–8 digit PIN or Windows Hello, idle
   auto-lock and throttled retries. This is a screen barrier, not database encryption.
-- **Starter setup**: answer rent or own and benefits, get a starter budget (including a mortgage template), add or import one account, check top bills, and see safe to spend in about five minutes.
+- **Starter setup**: answer rent, mortgage or own outright, monthly take-home pay and pay day, benefits, number of bank accounts, and common monthly bills with counts and amounts; get a starter budget (including a mortgage template), add or import accounts, check bills, and see safe to spend in about five minutes.
 - **AI assistant** hosted on camelRun: opens with a local money brief and suggested questions, adds a short written summary from the agent, then lets you ask about the budget or get bill or transaction
   changes for approval, and guess import labels. There is no API key to enter in the app;
   the camelRun tenant key stays in the Cloudflare Pages function. Signed-in account

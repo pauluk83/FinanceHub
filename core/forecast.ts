@@ -7,7 +7,7 @@
  * never writes to the budget, and a what-if override lives in memory only.
  */
 import { MONTHS, monthEnd, type Dataset, type Engine } from './engine.ts';
-import { plannedPayments } from './incomePlan.ts';
+import { plannedPayments, regularIncomeDates } from './incomePlan.ts';
 
 export interface ForecastOverride {
   /** Shift every future month's bills by this percentage, e.g. 10 for +10%. */
@@ -77,14 +77,15 @@ interface DatedAmount {
   amountPence: number;
 }
 
-/** PIP and Universal Credit only, with their real scheduled dates. */
+/** PIP, Universal Credit and regular income sources, with their scheduled dates. */
 function scheduledIncomeRows(ds: Dataset, year: number, month: number): DatedAmount[] {
   const from = `${year}-${String(month).padStart(2, '0')}-01`;
   const to = `${year}-${String(month).padStart(2, '0')}-${monthEnd(year, month).slice(8, 10)}`;
   return [
     ...plannedPayments(ds, 'pip', from, to).map((hit) => ({ name: 'PIP', ...hit })),
     ...plannedPayments(ds, 'uc', from, to).map((hit) => ({ name: 'Universal Credit', ...hit })),
-  ].sort((left, right) => left.date.localeCompare(right.date));
+    ...regularIncomeDates(ds, from, to).map((hit) => ({ name: hit.name, date: hit.date, amountPence: hit.amountPence })),
+  ].sort((left, right) => left.date.localeCompare(right.date) || left.name.localeCompare(right.name));
 }
 
 function monthLength(year: number, month: number): number {
@@ -231,11 +232,11 @@ export function buildForecast(
   );
 
   const notes = [
-    'Income uses scheduled PIP and Universal Credit only; recorded pay is not extrapolated.',
+    'Income uses scheduled PIP, Universal Credit and regular income sources only; recorded pay is not extrapolated.',
     'Cash is the active current accounts at the As-of date. A savings contribution leaves the current account but stays yours, so Position adds the savings balance back.',
     'Owed to you is shown on each row but never added to cash or position.',
   ];
-  if (monthRowsEmpty(ds)) notes.push('No PIP or Universal Credit is scheduled, so projected income is zero.');
+  if (monthRowsEmpty(ds)) notes.push('No income is scheduled, so projected income is zero.');
   if (undatedNotice) notes.push('A debt payment or savings contribution without a day of the month is assumed to fall inside that month.');
 
   const current = engine.monthlySummary(startYear, startMonth);
@@ -269,5 +270,6 @@ export function buildForecast(
 }
 
 function monthRowsEmpty(ds: Dataset): boolean {
-  return (ds.incomeSchedules.pip ?? []).length === 0 && (ds.incomeSchedules.uc ?? []).length === 0;
+  return (ds.incomeSchedules.pip ?? []).length === 0 && (ds.incomeSchedules.uc ?? []).length === 0
+    && (ds.incomeSources ?? []).every((source) => source.active === false || Number(source.amountPence) <= 0);
 }

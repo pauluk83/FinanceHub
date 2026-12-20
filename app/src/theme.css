@@ -2846,6 +2846,22 @@ body::before {
 .starter-question { display: grid; gap: 8px; }
 .starter-question h3, .starter-income h3 { margin: 0; font-size: 14px; }
 .starter-question p, .starter-income p { margin: 0; }
+.starter-field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 0.35fr); gap: 10px; align-items: start; }
+.starter-benefit-types { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.starter-account-list { display: grid; gap: 8px; }
+.starter-account-row { border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); align-items: end; }
+.starter-account-row .badge { align-self: center; }
+.starter-bill-picker { display: grid; gap: 6px; }
+.starter-bill-pick { display: grid; grid-template-columns: minmax(0, 1.7fr) 78px 112px 84px; gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid transparent; border-radius: 9px; }
+.starter-bill-pick.included { border-color: var(--line); background: var(--panel-2); }
+.starter-bill-pick .input { min-width: 0; }
+.starter-bill-pick .input:disabled { opacity: 0.5; }
+.starter-bill-pick-head { color: var(--faint); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; padding-top: 0; padding-bottom: 0; }
+.starter-bill-check { display: flex; gap: 9px; align-items: flex-start; cursor: pointer; min-width: 0; }
+.starter-bill-check input { margin-top: 3px; }
+.starter-bill-check span { display: grid; gap: 1px; min-width: 0; }
+.starter-bill-check strong { font-size: 12.5px; font-weight: 600; }
+.starter-bill-check small { color: var(--muted); font-size: 11px; line-height: 1.35; }
 .starter-choice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .starter-choice-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .starter-choice { display: grid; gap: 4px; padding: 13px; text-align: left; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--panel-2); color: var(--text); cursor: pointer; }
@@ -2895,9 +2911,12 @@ body::before {
 .brief-chip:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
 .brief-chip:disabled { opacity: 0.55; cursor: default; }
 @media (max-width: 720px) {
-  .starter-choice-grid, .starter-choice-grid.two { grid-template-columns: minmax(0, 1fr); }
+  .starter-choice-grid, .starter-choice-grid.two, .starter-field-row { grid-template-columns: minmax(0, 1fr); }
   .starter-bill-row { grid-template-columns: minmax(0, 1fr) minmax(80px, 0.7fr); }
-  .starter-bill-head { display: none; }
+  .starter-bill-head, .starter-bill-pick-head { display: none; }
+  .starter-bill-pick { grid-template-columns: minmax(0, 1fr) 78px; padding: 8px; }
+  .starter-bill-check { grid-column: 1 / -1; }
+  .starter-bill-pick .num { grid-column: 1 / -1; justify-self: end; }
   .starter-bill-row .btn { grid-column: 1 / -1; justify-self: start; }
   .starter-result-side { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; padding-top: 10px; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .starter-import-banner { margin: 10px 12px 0; }

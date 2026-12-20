@@ -15,6 +15,7 @@ export type SectionId =
   | 'billChanges'
   | 'transactions'
   | 'incomeSchedules'
+  | 'incomeSources'
   | 'providers'
   | 'debts'
   | 'savings'
@@ -38,6 +39,7 @@ export const BACKUP_SECTIONS: SectionDef[] = [
   { id: 'billChanges', label: 'Bill changes', key: 'id' },
   { id: 'transactions', label: 'Transactions', key: 'id' },
   { id: 'incomeSchedules', label: 'Income schedules' },
+  { id: 'incomeSources', label: 'Regular income', key: 'id' },
   { id: 'providers', label: 'Provider ledgers' },
   { id: 'debts', label: 'Debts', key: 'id' },
   { id: 'savings', label: 'Savings', key: 'id' },

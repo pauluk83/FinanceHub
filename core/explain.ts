@@ -171,7 +171,7 @@ export function explainMonth(
     notes.push(`Showing the first ${MAX_EXPLAIN_ROWS} of ${rows.length} rows.`);
   }
   if (difference !== 0) {
-    notes.push(`${money(difference)} of the total is not a ledger row — scheduled bills, PIP or Universal Credit schedule income, or a frozen month total.`);
+    notes.push(`${money(difference)} of the total is not a ledger row — scheduled bills, planned income, or a frozen month total.`);
   }
 
   return {

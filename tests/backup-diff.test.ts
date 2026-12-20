@@ -125,6 +125,35 @@ test('settings and month locks are compared but never restored on their own', { 
   assert.deepEqual(restored.settings, current.settings);
 });
 
+test('regular income is compared and restored as its own section', () => {
+  const current: Dataset = {
+    settings: {
+      targetYear: 2026, startMonth: 1, monthsInYear: 12, currency: '£',
+      asOfDate: '2026-12-20', lockCutoff: '2026-12-01', anchorDate: '2026-12-20',
+    },
+    accounts: [{ name: 'Main account', targetPence: 0, openingPence: 100_000, sortOrder: 1, active: true }],
+    people: [], cards: [], bills: [], billChanges: [], incomeSchedules: { pip: [], uc: [] },
+    incomeSources: [{ id: 'salary', name: 'Salary', amountPence: 250_000, payDay: 25, active: true }],
+    transactions: [], providers: {}, monthLocks: {},
+  };
+  const source = structuredClone(current);
+  source.incomeSources = [{ id: 'salary', name: 'Salary', amountPence: 260_000, payDay: 28, active: true }];
+  source.bills.push({
+    name: 'Rent', amountPence: 95_000, dueDay: 1, linkedSheet: '', frequency: 'Monthly',
+    latestBalancePence: 0, latestPaymentPence: 0, sortOrder: 1, active: true, effectiveFrom: '',
+    paymentMethod: 'Standing Order', baseAmountPence: 95_000, baseDueDay: 1,
+  });
+
+  const diff = diffDatasets(current, source);
+  assert.equal(byId(diff, 'incomeSources').changed, 1);
+  assert.equal(byId(diff, 'bills').added, 1);
+  const restored = restoreSections(current, source, ['incomeSources']);
+  assert.equal(restored.incomeSources?.[0].amountPence, 260_000);
+  assert.equal(restored.incomeSources?.[0].payDay, 28);
+  assert.deepEqual(restored.bills, current.bills, 'other sections are untouched');
+  assert.deepEqual(current.incomeSources, [{ id: 'salary', name: 'Salary', amountPence: 250_000, payDay: 25, active: true }]);
+});
+
 test('several sections can be restored in one go', { skip }, () => {
   const current = load();
   const source = structuredClone(current);

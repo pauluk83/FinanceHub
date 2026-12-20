@@ -174,6 +174,33 @@ export function plannedPayments(ds: Dataset, scheme: IncomeScheme, from: string,
   return payments.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Dates and amounts for regular monthly income sources, such as take-home pay. */
+export function regularIncomeDates(ds: Dataset, from: string, to: string): { name: string; date: string; amountPence: number }[] {
+  const hits: { name: string; date: string; amountPence: number }[] = [];
+  const fromYear = Number(from.slice(0, 4));
+  const fromMonth = Number(from.slice(5, 7));
+  const toYear = Number(to.slice(0, 4));
+  const toMonth = Number(to.slice(5, 7));
+  if (!fromYear || !toYear || !fromMonth || !toMonth) return hits;
+  for (const source of ds.incomeSources ?? []) {
+    if (!source || source.active === false) continue;
+    const amountPence = Math.round(Number(source.amountPence) || 0);
+    if (amountPence <= 0) continue;
+    const name = String(source.name || '').trim() || 'Income';
+    let year = fromYear;
+    let month = fromMonth;
+    while (year < toYear || (year === toYear && month <= toMonth)) {
+      const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const day = Math.min(Math.max(1, Math.trunc(Number(source.payDay) || 1)), lastDay);
+      const date = isoDate(year, month, day);
+      if (date >= from && date <= to) hits.push({ name, date, amountPence });
+      month += 1;
+      if (month > 12) { month = 1; year += 1; }
+    }
+  }
+  return hits.sort((left, right) => left.date.localeCompare(right.date) || left.name.localeCompare(right.name));
+}
+
 const SCHEDULE_YEAR_KEYS = { 2026: 'year2026', 2027: 'year2027', 2028: 'year2028' } as const;
 
 /**

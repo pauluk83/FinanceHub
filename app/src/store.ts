@@ -804,6 +804,7 @@ export function blankDataset(current: Dataset, opts: {
     bills: [],
     billChanges: [],
     incomeSchedules: { pip: [], uc: [] },
+    incomeSources: [],
     transactions: [],
     providers: {},
     debts: [],

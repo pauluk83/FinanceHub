@@ -978,7 +978,7 @@ async function withMockLocalStorage(initial, run) {
   }
 }
 
-test('first-run setup asks the two starter questions and offers the full guided setup', async () => {
+test('first-run setup asks home, income, benefits, bank accounts and common bills, then offers the full guided setup', async () => {
   const { OnboardingView } = await server.ssrLoadModule('/src/views/onboarding.tsx');
   const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
   const empty = dataset({
@@ -989,11 +989,43 @@ test('first-run setup asks the two starter questions and offers the full guided 
   assert.match(html, /Set up your budget/);
   assert.match(html, /About 5 minutes/);
   assert.match(html, /Do you rent or own your home\?/);
+  assert.match(html, /Monthly rent £/);
+  assert.match(html, /What is your monthly take-home income\?/);
+  assert.match(html, /Take-home pay each month £/);
+  assert.match(html, /Pay day/);
   assert.match(html, /Do you get benefits such as PIP or Universal Credit\?/);
+  assert.match(html, /How many bank accounts do you want to budget\?/);
+  assert.match(html, /Which bills do you pay each month\?/);
+  for (const bill of ['Gas', 'Electricity', 'Water', 'Broadband', 'Mobile phone', 'TV Licence', 'Contents insurance', 'Car insurance']) {
+    assert.match(html, new RegExp(bill.replace('&', '&amp;')));
+  }
+  assert.match(html, /How many Gas/);
+  assert.match(html, /Monthly each for Gas/);
   assert.match(html, /Mortgage/);
   assert.match(html, /Own outright/);
   assert.match(html, /Create my starter budget/);
   assert.match(html, /Use full guided setup/);
+});
+
+test('the starter account step shows the chosen number of bank accounts before they are added', async () => {
+  const { OnboardingView } = await server.ssrLoadModule('/src/views/onboarding.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const empty = dataset({
+    dataset: { accounts: [], bills: [], transactions: [], cards: [], savings: [], debts: [], incomeSchedules: { pip: [], uc: [] } },
+  });
+  await withMockLocalStorage([
+    ['financehub.starter-setup.v1:ui-smoke-user', JSON.stringify({
+      step: 'account', housing: 'rent', benefits: false, accountCount: 2, income: '2500', payDay: '25',
+    })],
+  ], async () => {
+    const html = render(OnboardingView, props(empty, { engine: buildEngine(empty), workspace: 'local' }));
+    assert.match(html, /Your bank accounts/);
+    assert.match(html, /You chose 2 bank accounts/);
+    assert.match(html, /Account name/);
+    assert.match(html, /Account 2 name/);
+    assert.match(html, /Add accounts/);
+    assert.match(html, />Back</);
+  });
 });
 
 test('an existing budget keeps the full guided setup with four templates including mortgage', async () => {
@@ -1067,6 +1099,8 @@ test('the starter account step lets the user correct the name and opening balanc
     assert.match(html, /value="500\.00"/);
     assert.match(html, /Save account/);
     assert.match(html, /Remove account/);
+    assert.match(html, /aria-label="Save Current"/);
+    assert.match(html, /aria-label="Remove Current"/);
     assert.doesNotMatch(html, />Back</, 'the starter answers are fixed once an account is added');
   });
 });
@@ -1090,6 +1124,18 @@ test('starter setup draft storage keeps valid drafts, tracks import mode and cle
     assert.equal(readStarterDraft('user-a').importing, true);
     writeStarterDraft('user-a', { step: 'account', housing: 'rent', benefits: false, importing: false });
     assert.equal('importing' in readStarterDraft('user-a'), false);
+
+    writeStarterDraft('user-a', {
+      step: 'questions', housing: 'mortgage', benefits: true, benefitTypes: ['uc'], housingCost: '900',
+      income: '2400', payDay: '25', accountCount: 2,
+      bills: { mobile: { included: true, count: 2, amount: '15.00' }, tvLicence: { included: false, count: 1, amount: '13.25' } },
+    });
+    const full = readStarterDraft('user-a');
+    assert.equal(full.benefitTypes[0], 'uc');
+    assert.equal(full.accountCount, 2);
+    assert.equal(full.income, '2400');
+    assert.equal(full.bills.mobile.count, 2);
+    assert.equal(full.bills.tvLicence.included, false);
 
     clearStarterDraft('user-a');
     assert.equal(readStarterDraft('user-a'), null);

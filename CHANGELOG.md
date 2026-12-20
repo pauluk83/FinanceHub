@@ -12,6 +12,7 @@ and the build time.
 - Compact phone cards for transactions, people, monthly summaries and dashboard amounts
 - Add FinanceHub's own AI agent hosted on camelRun and replace the OpenRouter key section
 - First-run starter setup with rent, own and benefits answers, mortgage template, and a proactive money brief in the assistant
+- Ask home, income, benefits, bank accounts and common monthly bills with counts in first-run setup, and build the budget from the answers
 
 ## [2026.12.19] — 19 December 2026
 

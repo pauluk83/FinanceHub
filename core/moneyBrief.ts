@@ -88,7 +88,8 @@ export function buildMoneyBrief(
 
   const hasAccounts = ds.accounts.some((account) => account.active !== false);
   const activeBills = ds.bills.filter((bill) => bill.active !== false);
-  const hasIncomeSchedule = (ds.incomeSchedules?.pip?.length ?? 0) + (ds.incomeSchedules?.uc?.length ?? 0) > 0;
+  const hasIncomeSchedule = (ds.incomeSchedules?.pip?.length ?? 0) + (ds.incomeSchedules?.uc?.length ?? 0) > 0
+    || (ds.incomeSources ?? []).some((source) => source.active !== false && Number(source.amountPence) > 0);
 
   if (!hasAccounts) {
     items.push({
@@ -179,7 +180,7 @@ export function buildMoneyBrief(
         id: 'forecast-income',
         tone: 'info',
         title: 'Forecast uses bills only',
-        detail: 'Add PIP or Universal Credit payment dates on Income so the forecast includes money coming in.',
+        detail: 'Add regular pay or PIP or Universal Credit payment dates on Income so the forecast includes money coming in.',
         view: 'income',
       });
       addQuestion('How do I add income to my forecast?');
