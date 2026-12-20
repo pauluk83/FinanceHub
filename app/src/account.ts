@@ -1,4 +1,5 @@
 import { authClient } from './auth';
+import { clearFinanceHubAgent } from './aiClient';
 
 export interface StoredPasskey {
   id: string;
@@ -44,6 +45,15 @@ export async function removePasskey(passkeyId: string): Promise<void> {
 /** Deletes the signed-in user's cloud data and auth account through the SQL function. */
 export async function deleteCloudAccount(): Promise<void> {
   if (!authClient) throw new Error('Authentication is not configured.');
+  // Best effort: remove the account workspace's camelRun agent and chat history
+  // while the session is still valid. Account deletion proceeds if AI is off.
+  try {
+    const { data } = await authClient.auth.getUser();
+    const userId = data.user?.id;
+    if (userId) await clearFinanceHubAgent(`user:${userId}`);
+  } catch {
+    /* the AI service may not be configured; the account deletion still runs */
+  }
   const { error } = await authClient.rpc('delete_my_account');
   if (error) throw new Error(error.message);
 }

@@ -1,142 +1,142 @@
 import { useEffect, useState } from 'react';
 import type { ViewProps } from '../types';
-import { Badge, Field, Section } from '../components';
-import { AI_DEFAULT_MODEL, type AiSettings as AiSettingsValue } from '../ai';
-import { useAiSettings } from '../aiKeyStore';
-import { aiSettingsFromVault, withAiSettings } from '../aiVault';
-import { sealVault } from '../vault';
+import { Badge, Section } from '../components';
+import {
+  aiStatus,
+  aiWorkspace,
+  clearFinanceHubAgent,
+  type AiServiceStatus,
+} from '../aiClient';
 
 /**
- * Settings → AI. Once a credential vault exists, the key is held in the vault and
- * is only readable while it is unlocked — on the iPhone that means after Face ID.
- * A workspace with no vault keeps the older device-only record.
+ * Settings → AI. FinanceHub has its own agent hosted on camelRun; there is no
+ * key to paste here. The tenant key lives in the Cloudflare Pages secret and the
+ * app only calls its own /api/ai routes.
  */
-export function AiSettings({ userId, vault, vaultSession, setVault, setVaultSession, notify }: Pick<ViewProps, 'userId' | 'vault' | 'vaultSession' | 'setVault' | 'setVaultSession' | 'notify'>) {
-  const device = useAiSettings(userId);
-  const inVault = aiSettingsFromVault(vaultSession);
-  // The vault is the only home for the key once it exists: a device copy would
-  // let the AI section run without the unlock that protects it.
-  const gated = Boolean(vault);
-  const stored: AiSettingsValue = gated
-    ? inVault ?? { apiKey: '', model: AI_DEFAULT_MODEL }
-    : device.settings;
-  const locked = gated && !vaultSession;
-  const loading = gated ? false : device.loading;
-  const [apiKey, setApiKey] = useState(stored.apiKey);
-  const [model, setModel] = useState(stored.model);
-  const [saved, setSaved] = useState(Boolean(stored.apiKey));
-  const [busy, setBusy] = useState(false);
+export function AiSettings({ userId, workspace, go, notify }: Pick<ViewProps, 'userId' | 'workspace' | 'go' | 'notify'>) {
+  const [status, setStatus] = useState<AiServiceStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [checking, setChecking] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    setApiKey(stored.apiKey);
-    setModel(stored.model);
-    setSaved(Boolean(stored.apiKey));
-  }, [stored.apiKey, stored.model, vaultSession]);
+    let live = true;
+    setLoading(true);
+    void (async () => {
+      try {
+        const next = await aiStatus(false, await aiWorkspace(userId, workspace));
+        if (!live) return;
+        setStatus(next);
+        setError('');
+      } catch (failure) {
+        if (!live) return;
+        setStatus({ ready: false });
+        setError(failure instanceof Error ? failure.message : 'The FinanceHub agent could not be reached.');
+      } finally {
+        if (live) setLoading(false);
+      }
+    })();
+    return () => { live = false; };
+  }, [userId, workspace]);
 
-  const commit = async (next: AiSettingsValue): Promise<boolean> => {
-    if (vaultSession) {
-      const secrets = withAiSettings(vaultSession.secrets, next);
-      const sealed = await sealVault(vaultSession, secrets);
-      setVault(sealed);
-      setVaultSession({ ...vaultSession, secrets });
-      // A leftover device copy would bypass the vault unlock.
-      if (device.settings.apiKey) await device.save({ apiKey: '', model: next.model });
-      return true;
-    }
-    if (gated) return false;
-    return device.save(next);
-  };
-
-  const saveKey = async () => {
-    setBusy(true);
+  const check = async () => {
+    setChecking(true);
     setError('');
-    const ok = await commit({ apiKey, model });
-    setBusy(false);
-    if (!ok) {
-      setError('This browser could not save the key. Allow site data for FinanceHub and try again.');
-      return;
+    try {
+      const next = await aiStatus(true, await aiWorkspace(userId, workspace));
+      setStatus(next);
+      if (next.signInRequired) {
+        notify('Sign in to check the FinanceHub agent');
+        return;
+      }
+      notify('FinanceHub agent is reachable on camelRun');
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : 'The FinanceHub agent could not be reached.';
+      setError(message);
+      notify('FinanceHub agent check failed');
+    } finally {
+      setChecking(false);
     }
-    setSaved(Boolean(apiKey.trim()));
-    notify(apiKey.trim() ? (gated ? 'AI key saved in the encrypted vault' : 'AI key saved on this device') : 'AI key removed');
   };
 
-  const remove = async () => {
-    setBusy(true);
+  const clear = async () => {
+    if (!confirm('Clear this workspace’s conversation? The agent history kept on camelRun is deleted.')) return;
+    setClearing(true);
     setError('');
-    const ok = await commit({ apiKey: '', model });
-    setBusy(false);
-    if (!ok) {
-      setError('This browser could not remove the key. Allow site data for FinanceHub and try again.');
-      return;
+    try {
+      await clearFinanceHubAgent(await aiWorkspace(userId, workspace));
+      notify('Conversation cleared');
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : 'The conversation could not be cleared.';
+      setError(message);
+      notify('The conversation could not be cleared');
+    } finally {
+      setClearing(false);
     }
-    setApiKey('');
-    setSaved(false);
-    notify('AI key removed');
   };
+
+  const ready = status?.ready === true;
+  const badge = loading ? 'Checking…' : ready ? (status?.live ? 'Connected' : 'Ready') : 'Not set up';
 
   return (
     <Section
       title="AI"
-      sub="Ask questions about this budget or ask for a change. Requests go from this app to OpenRouter with your own key; nothing is sent anywhere else."
-      actions={<Badge tone={saved ? 'green' : 'neutral'}>{saved ? 'Key saved' : 'No key saved'}</Badge>}
+      sub="The FinanceHub assistant is hosted on camelRun. There is no API key to paste here."
+      actions={<Badge tone={ready ? 'green' : loading ? 'neutral' : 'amber'}>{badge}</Badge>}
     >
-      <div style={{ padding: 16 }}>
+      <div style={{ padding: 16, display: 'grid', gap: 12 }}>
         <div className="notice info">
-          {gated ? (
-            <>
-              This workspace has a credential vault, so the OpenRouter key is stored <strong>in the vault</strong>: it is
-              encrypted with the provider logins and only readable while the vault is unlocked. On the iPhone the vault
-              opens with Face ID, so the AI section has a key after that unlock and nothing to send with before it.
-              {locked && ' Unlock the vault in Tools → Credential vault to add or change the key.'}
-            </>
-          ) : (
-            <>
-              With no credential vault, the key is kept in this device's FinanceHub settings. On Windows the OS encrypts
-              it (DPAPI); in the hosted web build it is sealed with a key the browser holds. Create a vault to move it
-              behind the vault unlock instead.
-            </>
-          )}{' '}
-          The free default model <code>{AI_DEFAULT_MODEL}</code> lets OpenRouter pick a free model; free models are rate
-          limited, and a specific model ID can be entered instead.
+          The agent runs on <strong>camelRun</strong>, not in this app. Each question sends the budget summary and your
+          message through this site’s own secure function to camelRun. The conversation is kept in a private agent per
+          workspace on camelRun and is never written to the budget, a backup or sync. <strong>Clear conversation</strong>{' '}
+          deletes that workspace’s chat history on camelRun.
         </div>
 
-        <div className="form-grid" style={{ marginTop: 12 }}>
-          <Field label="OpenRouter API key" hint="Created at openrouter.ai/keys">
-            <input
-              className="input"
-              type="password"
-              autoComplete="off"
-              placeholder="sk-or-v1-…"
-              value={apiKey}
-              disabled={locked}
-              onChange={(event) => setApiKey(event.target.value)}
-            />
-          </Field>
-          <Field label="Model" hint="Free by default">
-            <input
-              className="input"
-              placeholder={AI_DEFAULT_MODEL}
-              value={model}
-              disabled={locked}
-              onChange={(event) => setModel(event.target.value)}
-            />
-          </Field>
+        <div className="form-grid">
+          <div>
+            <div className="muted small">Hosted agent</div>
+            <strong>{status?.agent ?? 'FinanceHub budget assistant'}</strong>
+            <div className="muted small">{status?.definition ?? 'financehub-budget-assistant'}</div>
+          </div>
+          <div>
+            <div className="muted small">Service</div>
+            <strong>{status?.provider ?? 'camelRun'}</strong>
+            <div className="muted small">Model: {status?.model ?? 'camelrun/default'}</div>
+          </div>
         </div>
 
-        <div className="toolbar" style={{ borderBottom: 0, padding: '12px 0 0' }}>
-          <button className="btn primary" onClick={() => void saveKey()} disabled={busy || loading || locked}>
-            {busy ? 'Saving…' : 'Save AI settings'}
+        {!loading && !ready && (
+          <div className="notice warn">
+            {status?.signInRequired ? (
+              'Sign in with your FinanceHub account to use the hosted assistant.'
+            ) : (
+              <>
+                The hosted agent is not set up on this site yet. Add the camelRun tenant key as the Cloudflare Pages secret{' '}
+                <code>CAMELRUN_API_KEY</code>, then run <code>npm run ai:setup</code> once and check again.
+              </>
+            )}
+          </div>
+        )}
+
+        <div className="toolbar" style={{ borderBottom: 0, padding: 0 }}>
+          <button className="btn primary" onClick={() => go('assistant')} disabled={!ready}>
+            Open AI assistant
           </button>
-          {saved && <button className="btn ghost" onClick={() => void remove()} disabled={busy || loading}>Remove key</button>}
+          <button className="btn" onClick={() => void check()} disabled={checking || loading || !ready}>
+            {checking ? 'Checking…' : 'Check connection'}
+          </button>
+          <button className="btn ghost" onClick={() => void clear()} disabled={clearing || loading || !ready}>
+            {clearing ? 'Clearing…' : 'Clear conversation'}
+          </button>
         </div>
-
-        <p className="muted small" style={{ marginTop: 10 }}>
-          Open <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai/keys</a> to create a
-          key, then open <strong>AI assistant</strong> in Tools to chat about the budget.
-        </p>
 
         {error && <div className="notice danger">{error}</div>}
+
+        <p className="muted small" style={{ margin: 0 }}>
+          Import also uses this agent for <strong>Guess with AI</strong>: merchant names, amounts and the account list go
+          to camelRun for a one-off answer and are not kept as a conversation.
+        </p>
       </div>
     </Section>
   );

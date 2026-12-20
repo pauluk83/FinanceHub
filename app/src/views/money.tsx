@@ -766,21 +766,23 @@ export function Transactions({ ds, engine, year, month, setMonth, update, notify
               <header>
                 <div style={{ minWidth: 0 }}>
                   <strong className="tx-card-comment">{t.comments || '—'}</strong>
-                  <div className="muted small">{dateUk(t.date)} · {t.account}</div>
+                  <div className="muted tx-card-sub">{dateUk(t.date)} · {t.account}</div>
                 </div>
                 <div className={`tx-card-amount ${t.type === 'Income' ? 'pos' : 'neg'}`}>
                   {t.type === 'Income' ? '+' : '−'}{gbp(t.amountPence)}
                 </div>
               </header>
-              <div className="tx-card-meta">
-                <Badge tone={t.type === 'Income' ? 'green' : 'neutral'}>{t.type}</Badge>
-                {t.category && <Badge tone="blue">{t.category}</Badge>}
-                {(t.tags ?? []).map((tag) => <Fragment key={tag}><Badge tone="amber">{tag}</Badge></Fragment>)}
-              </div>
-              <div className="tx-card-actions">
-                <button className="btn ghost sm" onClick={() => setHistoryRow(t.row)}>History</button>
-                <button className="btn ghost sm" onClick={() => startEdit(t)}>Edit</button>
-                <button className="btn ghost sm" onClick={() => removeTx(t)}>Delete</button>
+              <div className="tx-card-foot">
+                <div className="tx-card-meta">
+                  <Badge tone={t.type === 'Income' ? 'green' : 'neutral'}>{t.type}</Badge>
+                  {t.category && <Badge tone="blue">{t.category}</Badge>}
+                  {(t.tags ?? []).map((tag) => <Fragment key={tag}><Badge tone="amber">{tag}</Badge></Fragment>)}
+                </div>
+                <div className="tx-card-actions">
+                  <button className="btn ghost sm" onClick={() => setHistoryRow(t.row)}>History</button>
+                  <button className="btn ghost sm" onClick={() => startEdit(t)}>Edit</button>
+                  <button className="btn ghost sm" onClick={() => removeTx(t)}>Delete</button>
+                </div>
               </div>
             </article>
           ))}
@@ -1157,14 +1159,17 @@ export function People({ ds, engine, year, month, update, notify, userId, worksp
     deletePortalsForPerson(userId, name);
     notify(`${name} removed${used ? ` — ${used} ledger rows kept` : ''}. Restore it in Settings → Data → Deleted items.`);
   };
+  const personRows = ds.people.map((p) => {
+    const owed = people.find((entry) => entry.shortName === p.shortName);
+    const lent = ds.transactions.filter((t) => t.account === p.shortName && t.type === 'Expense').reduce((s, t) => s + t.amountPence, 0);
+    const repaid = ds.transactions.filter((t) => t.account === p.shortName && t.type === 'Income').reduce((s, t) => s + t.amountPence, 0);
+    return { p, owed, lent, repaid, owing: owed?.balancePence ?? p.openingPence + lent - repaid };
+  });
   return (
     <>
     <Section title="People accounts" sub="Owed = opening + lent − repaid. Edit names in place; removing someone keeps their ledger rows but stops counting them as owed.">
-      <Table className="ledger-table-start" head={['Person', 'Full name', 'Opening', 'Lent', 'Repaid', 'Owed', 'Active', '']} numHead={[2, 3, 4, 5]}>
-        {ds.people.map((p) => {
-          const owed = people.find((entry) => entry.shortName === p.shortName);
-          const lent = ds.transactions.filter((t) => t.account === p.shortName && t.type === 'Expense').reduce((s, t) => s + t.amountPence, 0);
-          const repaid = ds.transactions.filter((t) => t.account === p.shortName && t.type === 'Income').reduce((s, t) => s + t.amountPence, 0);
+      <Table className="people-table ledger-table-start" head={['Person', 'Full name', 'Opening', 'Lent', 'Repaid', 'Owed', 'Active', '']} numHead={[2, 3, 4, 5]}>
+        {personRows.map(({ p, owed, lent, repaid, owing }) => {
           return (
             <tr key={p.shortName}>
               <td><EditableName value={p.shortName} onCommit={(next) => renamePerson(p.shortName, next)} ariaLabel={`Short name ${p.shortName}`} /></td>
@@ -1173,7 +1178,7 @@ export function People({ ds, engine, year, month, update, notify, userId, worksp
               <td className="num">{gbpBlank(lent)}</td>
               <td className="num">{gbpBlank(repaid)}</td>
               <td className="num">
-                <strong>{gbpBlank(owed?.balancePence ?? p.openingPence + lent - repaid)}</strong>
+                <strong>{gbpBlank(owing)}</strong>
                 {owed?.trackOwed === false && <div className="muted small">No amount owed</div>}
               </td>
               <td><input type="checkbox" aria-label={`${p.shortName} active`} checked={p.active} onChange={(e) => update((d) => { d.people.find((x) => x.shortName === p.shortName)!.active = e.target.checked; })} /></td>
@@ -1182,6 +1187,48 @@ export function People({ ds, engine, year, month, update, notify, userId, worksp
           );
         })}
       </Table>
+      {/* A phone gets one compact card per person, with every field and action
+          inside it instead of the seven stacked rows a table card would make. */}
+      <div className="row-cards people-cards">
+        {personRows.map(({ p, owed, lent, repaid, owing }) => {
+          return (
+            <article className="row-card person-card" key={`person-card-${p.shortName}`}>
+              <header>
+                <div className="row-card-name">
+                  <EditableName value={p.shortName} onCommit={(next) => renamePerson(p.shortName, next)} ariaLabel={`Short name ${p.shortName}`} />
+                </div>
+                <div className="row-card-amount">
+                  {gbpBlank(owing)}
+                  <div className="muted small">{owed?.trackOwed === false ? 'No amount owed' : 'Owed'}</div>
+                </div>
+              </header>
+              <div className="row-card-fields">
+                <div>
+                  <span className="row-card-field-label">Full name</span>
+                  <EditableName value={p.fullName} onCommit={(next) => update((d) => { d.people.find((x) => x.shortName === p.shortName)!.fullName = next; })} ariaLabel={`Full name ${p.fullName}`} />
+                </div>
+                <div>
+                  <span className="row-card-field-label">Opening</span>
+                  <MoneyCell pence={p.openingPence} ariaLabel={`Opening ${p.shortName}`} onCommit={(pence) => update((d) => { d.people.find((x) => x.shortName === p.shortName)!.openingPence = pence; })} />
+                </div>
+              </div>
+              {(lent > 0 || repaid > 0) && (
+                <div className="row-card-meta">
+                  {lent > 0 && <span>Lent {gbp(lent)}</span>}
+                  {repaid > 0 && <span>Repaid {gbp(repaid)}</span>}
+                </div>
+              )}
+              <div className="row-card-actions">
+                <label className="row-card-check">
+                  <input type="checkbox" aria-label={`${p.shortName} active`} checked={p.active} onChange={(e) => update((d) => { d.people.find((x) => x.shortName === p.shortName)!.active = e.target.checked; })} />
+                  Active
+                </label>
+                <button className="btn ghost sm" onClick={() => removePerson(p.shortName)}>Remove</button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
       {ds.people.length === 0 && <Empty>No people yet — add the first one below.</Empty>}
       <div className="inline-form">
         <Field label="Short name"><input className="input" value={person.short} onChange={(e) => setPerson({ ...person, short: e.target.value })} /></Field>

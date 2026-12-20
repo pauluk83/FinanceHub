@@ -51,6 +51,7 @@ let installStarted = false;
 const OAUTH_PORT = 53682;
 const OAUTH_CALLBACK = `http://127.0.0.1:${OAUTH_PORT}/auth/callback`;
 const STORE_PORT = 53683;
+const AI_ORIGIN = 'https://financehub-uk.pages.dev';
 const STARLING_API = 'https://api.starlingbank.com/api/v2';
 const STARLING_TOKEN_KEY = 'bank.starling.personal-token';
 const UPDATE_MANIFEST_URL = 'https://github.com/pauluk83/FinanceHub/releases/latest/download/update-manifest.json';
@@ -355,6 +356,65 @@ function registerStarlingBank() {
       transactionType: item?.transactionType,
     }));
   }));
+}
+
+/**
+ * FinanceHub's AI agent is hosted on camelRun behind the same Cloudflare Pages
+ * function the hosted site uses. The renderer cannot call HTTPS from file://
+ * without loosening its CSP, and the tenant key never leaves the server, so the
+ * main process makes the call and returns only the JSON reply.
+ */
+function registerAiBridge() {
+  const reply = async (event, action) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted renderer' };
+    try {
+      return { ok: true, value: await action() };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error && error.message ? error.message : 'The FinanceHub agent could not answer.',
+      };
+    }
+  };
+
+  const request = async (path, { method = 'GET', body, token } = {}) => {
+    const accessToken = typeof token === 'string' ? token.trim() : '';
+    let response;
+    try {
+      response = await fetchWithTimeout(`${AI_ORIGIN}${path}`, {
+        method,
+        headers: {
+          Accept: 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }, 60000);
+    } catch {
+      throw new Error('Could not reach the FinanceHub agent. Check the connection and try again.');
+    }
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+    if (!response.ok) {
+      const message = payload && typeof payload === 'object' && typeof payload.error === 'string' && payload.error
+        ? payload.error
+        : `The FinanceHub agent answered ${response.status}.`;
+      throw new Error(message);
+    }
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('The FinanceHub agent returned an unreadable reply.');
+    }
+    return payload;
+  };
+
+  ipcMain.handle('ai:status', (event, live, token) => reply(event, () => request(`/api/ai/status${live ? '?live=1' : ''}`, { token })));
+  ipcMain.handle('ai:chat', (event, payload, token) => reply(event, () => request('/api/ai/chat', { method: 'POST', body: payload, token })));
+  ipcMain.handle('ai:guess', (event, payload, token) => reply(event, () => request('/api/ai/guess', { method: 'POST', body: payload, token })));
+  ipcMain.handle('ai:reset', (event, payload, token) => reply(event, () => request('/api/ai/reset', { method: 'POST', body: payload, token })));
 }
 
 
@@ -1298,6 +1358,7 @@ if (!hasSingleInstanceLock) {
     registerSecureStorage();
     registerWindowsHello();
     registerStarlingBank();
+    registerAiBridge();
     registerUpdater();
     registerPrint();
     registerWindowClose();

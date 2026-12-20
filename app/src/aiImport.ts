@@ -2,17 +2,16 @@
  * The AI pass over a staged import.
  *
  * A new budget starts with months of bank rows and no categories, and the rules
- * sheet only knows merchants someone has already named. This asks the built-in
- * AI to label the merchants once each and fills only the fields the owner has
- * left empty, so a rule, a previous guess or a typed category is never
- * overwritten. The answers stay in the review grid: nothing is posted, and the
- * owner can change any cell before adding the rows.
+ * sheet only knows merchants someone has already named. This asks the FinanceHub
+ * agent hosted on camelRun (through aiClient.ts) to label the merchants once each
+ * and fills only the fields the owner has left empty, so a rule, a previous guess
+ * or a typed category is never overwritten. The answers stay in the review grid:
+ * nothing is posted, and the owner can change any cell before adding the rows.
  *
  * The model sees merchant names, amounts and the account list; it never sees the
  * budget document. Both halves (the request and the reply) are pure functions so
  * they can be tested without a network.
  */
-import { AI_DEFAULT_MODEL, AI_ENDPOINT, type AiSettings } from './ai.ts';
 import { normaliseCategory, normaliseTags, categoryOptions } from '../../core/categories.ts';
 import { withPetrolDefaults, type StageRow } from './views/tools/staging.ts';
 
@@ -233,40 +232,4 @@ export function monthlyPicture(rows: readonly StageRow[]): MonthlyPicture {
       .map(([category, pence]) => ({ category, monthlyPence: Math.round(pence / count) }))
       .sort((a, b) => b.monthlyPence - a.monthlyPence),
   };
-}
-
-/** Ask OpenRouter for the labels. Errors are short and say what to do next. */
-export async function askGuess(settings: AiSettings, request: GuessRequest): Promise<Guess> {
-  if (!settings.apiKey) throw new Error('Add an OpenRouter API key in Settings → AI first.');
-  let response: Response;
-  try {
-    response = await fetch(AI_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${settings.apiKey}`,
-        'Content-Type': 'application/json',
-        'X-OpenRouter-Title': 'FinanceHub',
-      },
-      body: JSON.stringify({
-        model: settings.model || AI_DEFAULT_MODEL,
-        temperature: 0.2,
-        messages: [
-          { role: 'system', content: request.system },
-          { role: 'user', content: request.user },
-        ],
-      }),
-    });
-  } catch {
-    throw new Error('Could not reach OpenRouter from this app. Check the connection and try again.');
-  }
-  if (!response.ok) {
-    const detail = (await response.text()).replace(/\s+/g, ' ').slice(0, 200);
-    throw new Error(`OpenRouter returned ${response.status}${detail ? `: ${detail}` : ''}`);
-  }
-  const payload = (await response.json()) as { choices?: { message?: { content?: unknown } }[] };
-  const content = payload.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || !content.trim()) throw new Error('OpenRouter returned no message.');
-  const guess = parseGuessReply(content, { categories: request.categories, accounts: request.accounts });
-  if (!guess) throw new Error('The model did not return usable suggestions.');
-  return guess;
 }

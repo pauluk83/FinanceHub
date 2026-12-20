@@ -146,27 +146,49 @@ const ledgerCss = readFileSync(new URL('../app/src/theme.css', import.meta.url),
 test('a phone shows ledger cards and never the wide table', () => {
   assert.match(ledgerCss, /\.tx-cards \{ display: none; \}/);
   assert.match(ledgerCss, /@media \(max-width: 720px\) \{\s*\.tx-table \{ display: none; \}/);
-  assert.match(ledgerCss, /\.tx-card-actions \{ display: flex; gap: 6px; \}/);
+  assert.match(ledgerCss, /\.tx-card-actions \{ display: flex; gap: 4px;/);
+  assert.match(ledgerCss, /\.tx-card-foot \{ display: flex;/);
 });
 
-test('bills, accounts and cards are one card per row on a phone', () => {
-  assert.match(ledgerCss, /\.bills-table, \.accounts-table, \.cards-table,/);
-  assert.match(ledgerCss, /\.dash-accounts-table, \.dash-cards-table,\s*\.bill-changes-table, \.dash-bills-table \{ display: none; \}/);
-  assert.match(ledgerCss, /\.row-cards \{ display: grid; gap: 8px; padding: 8px; \}/);
-  assert.match(ledgerCss, /\.row-card \{\s*display: grid;\s*gap: 8px;\s*padding: 10px;/);
-  assert.match(ledgerCss, /\.row-card-fields \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(108px, 1fr\)\); gap: 6px 8px; \}/);
-  assert.match(ledgerCss, /\.tx-cards \{ display: grid; gap: 8px; padding: 8px; \}/);
-  assert.match(ledgerCss, /\.tx-card \{[\s\S]*?padding: 10px;/);
+test('people, bills, accounts and cards are one compact card per row on a phone', () => {
+  assert.match(ledgerCss, /\.bills-table, \.accounts-table, \.cards-table, \.people-table,[\s\S]*?\.monthly-income-table, \.monthly-expense-table, \.monthly-bills-table,\s*\.monthly-accounts-table, \.monthly-people-table \{ display: none; \}/);
+  assert.match(ledgerCss, /\.row-cards \{ display: grid; gap: 6px; padding: 6px; \}/);
+  assert.match(ledgerCss, /\.row-card \{\s*display: grid;\s*gap: 5px;\s*padding: 8px 9px;/);
+  assert.match(ledgerCss, /\.row-card-fields \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(108px, 1fr\)\); gap: 4px 6px; \}/);
+  assert.match(ledgerCss, /\.tx-cards \{ display: grid; gap: 6px; padding: 6px; \}/);
+  assert.match(ledgerCss, /\.tx-card \{[\s\S]*?padding: 8px 9px;/);
   const money = readFileSync(new URL('../app/src/views/money.tsx', import.meta.url), 'utf8');
   assert.match(money, /className="bills-table ledger-table-start"/);
   assert.match(money, /className="accounts-table ledger-table-start"/);
   assert.match(money, /className="cards-table ledger-table-start"/);
+  assert.match(money, /className="people-table ledger-table-start"/);
   assert.match(money, /className="bill-changes-table ledger-table-start"/);
-  assert.equal((money.match(/className="row-cards/g) ?? []).length, 4, 'bills, accounts, cards and bill changes each have a card list');
+  assert.equal((money.match(/className="row-cards/g) ?? []).length, 5, 'bills, accounts, cards, people and bill changes each have a card list');
+  assert.match(money, /className="row-cards people-cards"/);
   const overview = readFileSync(new URL('../app/src/views/overview.tsx', import.meta.url), 'utf8');
   assert.match(overview, /className="dash-accounts-table"/);
   assert.match(overview, /className="dash-cards-table"/);
   assert.match(overview, /className="dash-bills-table ledger-table-start"/);
+  assert.match(overview, /className="monthly-income-table"/);
+  assert.match(overview, /className="monthly-expense-table"/);
+  assert.match(overview, /className="monthly-bills-table ledger-table-start"/);
+  assert.match(overview, /className="monthly-accounts-table"/);
+  assert.match(overview, /className="monthly-people-table"/);
+  assert.equal((overview.match(/className="row-cards/g) ?? []).length, 8, 'Dashboard and Monthly keep their compact card lists');
+});
+
+test('compact phone cards keep labels beside their values and use tighter spacing', () => {
+  assert.match(ledgerCss, /\.account-cards \.row-card-fields > div \{ display: flex; align-items: center; gap: 4px; \}/);
+  assert.match(ledgerCss, /\.breakdown-cards \.row-card \{ gap: 4px; padding: 6px 8px; \}/);
+  assert.match(ledgerCss, /\.mini-cards \.row-card \{ gap: 4px; padding: 6px 8px; \}/);
+  assert.match(ledgerCss, /\.people-owed-item \{ padding: 4px 7px; border-radius: 7px; \}/);
+  assert.match(ledgerCss, /\.row-card-fields \.table-input:not\(:focus\) \{ border-color: var\(--line\); \}/);
+});
+
+test('compact phone card controls keep a 32px tap height', () => {
+  assert.match(ledgerCss, /\.tx-card-actions \.btn \{[^}]*min-height: 32px;/);
+  assert.match(ledgerCss, /\.row-card-actions \.btn \{[^}]*min-height: 32px;/);
+  assert.match(ledgerCss, /\.row-card-check \{[^}]*min-height: 32px;/);
 });
 
 test('the dashboard no longer repeats the duplicate warning, and the menu closes on iOS', () => {

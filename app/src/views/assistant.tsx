@@ -1,16 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ViewProps } from '../types';
 import { Badge, Empty, Section } from '../components';
 import { gbp } from '../format';
 import {
   applyAiAction,
-  askOpenRouter,
   budgetSnapshot,
   describeAiAction,
   type AiAction,
 } from '../ai';
-import { useAiSettings } from '../aiKeyStore';
-import { aiSettingsFromVault } from '../aiVault';
+import {
+  aiStatus,
+  aiWorkspace,
+  askFinanceHubAgent,
+  clearFinanceHubAgent,
+  type AiServiceStatus,
+} from '../aiClient';
 import { takePlanQuestion } from '../planQuestion';
 
 type ChatEntry = {
@@ -36,22 +40,37 @@ function actionSummary(action: AiAction): string {
   return `Add ${action.kind.toLowerCase()} “${action.description}” — ${gbp(action.amountPence)} on ${action.date} from ${action.account}`;
 }
 
-export function AssistantView({ ds, engine, year, month, update, notify, userId, go, vault, vaultSession }: ViewProps) {
-  const device = useAiSettings(userId);
-  // With a vault, the key lives in it, so the chat has nothing to send with until
-  // the vault is unlocked. Only a workspace with no vault uses the device record.
-  const fromVault = aiSettingsFromVault(vaultSession);
-  const settings = vault
-    ? fromVault ?? { apiKey: '', model: device.settings.model }
-    : device.settings;
-  const loading = vault ? false : device.loading;
+export function AssistantView({ ds, engine, year, month, update, notify, userId, workspace, go }: ViewProps) {
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   // The Savings plan hands one question over on open; reading it clears it.
   const [question, setQuestion] = useState(() => takePlanQuestion());
   const [busy, setBusy] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [error, setError] = useState('');
+  const [status, setStatus] = useState<AiServiceStatus | null>(null);
+  const [checking, setChecking] = useState(true);
 
-  const ready = Boolean(settings.apiKey);
+  useEffect(() => {
+    let live = true;
+    setChecking(true);
+    void (async () => {
+      try {
+        const next = await aiStatus(false, await aiWorkspace(userId, workspace));
+        if (!live) return;
+        setStatus(next);
+        setError('');
+      } catch (failure) {
+        if (!live) return;
+        setStatus({ ready: false });
+        setError(failure instanceof Error ? failure.message : 'The FinanceHub agent could not be reached.');
+      } finally {
+        if (live) setChecking(false);
+      }
+    })();
+    return () => { live = false; };
+  }, [userId, workspace]);
+
+  const ready = status?.ready === true;
 
   const send = async () => {
     const text = question.trim();
@@ -59,15 +78,12 @@ export function AssistantView({ ds, engine, year, month, update, notify, userId,
     setBusy(true);
     setError('');
     setQuestion('');
-    const history = messages.map((entry) => ({ role: entry.role, content: entry.content }));
     setMessages((current) => [...current, { role: 'user', content: text }]);
     try {
-      const reply = await askOpenRouter({
-        settings,
-        history,
+      const reply = await askFinanceHubAgent({
+        workspace: await aiWorkspace(userId, workspace),
         question: text,
         snapshot: budgetSnapshot(ds, engine, year, month),
-        referer: window.location.origin,
       });
       setMessages((current) => [...current, {
         role: 'assistant',
@@ -100,23 +116,50 @@ export function AssistantView({ ds, engine, year, month, update, notify, userId,
     notify(`${describeAiAction(action)} applied — review it in ${action.type === 'add_transaction' ? 'Transactions' : 'Bills'}`);
   };
 
+  const clearChat = async () => {
+    if (busy || clearing) return;
+    if (!confirm('Clear this conversation? The FinanceHub agent will forget it on camelRun.')) return;
+    setClearing(true);
+    setError('');
+    try {
+      await clearFinanceHubAgent(await aiWorkspace(userId, workspace));
+      setMessages([]);
+      notify('Conversation cleared — the agent history on camelRun was deleted');
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The conversation could not be cleared.');
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const actions = (
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-      {messages.length > 0 && (
-        <button className="btn ghost sm" onClick={() => { setMessages([]); setError(''); }} disabled={busy}>Clear chat</button>
+      {ready && (
+        <button className="btn ghost sm" onClick={() => void clearChat()} disabled={busy || clearing}>
+          {clearing ? 'Clearing…' : 'Clear chat'}
+        </button>
       )}
-      {!ready && <button className="btn sm" onClick={() => go('settings')}>Open AI settings</button>}
+      {!checking && !ready && <button className="btn sm" onClick={() => go('settings')}>Open Settings</button>}
     </div>
   );
 
+  if (checking) {
+    return (
+      <Section title="AI assistant" sub="The FinanceHub agent is hosted on camelRun." actions={actions}>
+        <Empty>Checking the FinanceHub agent…</Empty>
+      </Section>
+    );
+  }
+
   if (!ready) {
     return (
-      <Section title="AI assistant" sub="Ask about this budget or ask for a change, using your own OpenRouter key." actions={actions}>
+      <Section title="AI assistant" sub="The FinanceHub agent is hosted on camelRun." actions={actions}>
         <Empty>
-          {loading
-            ? 'Opening the saved key…'
-            : 'Save your OpenRouter key in Settings → AI and the chat opens here — no vault passphrase needed.'}
-          {!loading && question && <div className="notice info" style={{ marginTop: 10 }}>Your plan question is ready: “{question}”</div>}
+          {status?.signInRequired
+            ? 'Sign in with your FinanceHub account to use the hosted assistant.'
+            : 'The hosted FinanceHub agent is not switched on for this site yet.'}
+          {error && <div className="notice danger" style={{ marginTop: 10 }}>{error}</div>}
+          {question && <div className="notice info" style={{ marginTop: 10 }}>Your plan question is ready: “{question}”</div>}
         </Empty>
       </Section>
     );
@@ -125,14 +168,15 @@ export function AssistantView({ ds, engine, year, month, update, notify, userId,
   return (
     <Section
       title="AI assistant"
-      sub={`Answers use the budget as it stands at ${ds.settings.asOfDate}. A proposed bill or transaction is only saved when you press Apply.`}
-      actions={<div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><Badge tone="green">Ready</Badge>{actions}</div>}
+      sub={`Answers use the budget as it stands at ${ds.settings.asOfDate}. The agent runs on camelRun; a proposed bill or transaction is only saved when you press Apply.`}
+      actions={<div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><Badge tone="green">Hosted on camelRun</Badge>{actions}</div>}
     >
       <div style={{ padding: 16, borderBottom: '1px solid var(--line)' }}>
         {messages.length === 0 && (
           <div className="muted small">
             Ask about balances, bills, spending or a person, for example “How much is left in Current?” or “Add a water
-            bill of £34.50 due on the 12th”.
+            bill of £34.50 due on the 12th”. The FinanceHub agent remembers earlier questions in this workspace on
+            camelRun; use Clear chat to delete that history and start a new thread.
           </div>
         )}
         {messages.map((entry, messageIndex) => (

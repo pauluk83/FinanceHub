@@ -106,6 +106,8 @@ export default defineConfig(({ command, mode }) => {
             port: 5173,
             strictPort: true,
             proxy: {
+              // The hosted Pages Function holds the camelRun key; local dev uses it there.
+              '/api/ai': { target: 'https://financehub-uk.pages.dev', changeOrigin: true },
               '/api': { target: 'http://127.0.0.1:53683', changeOrigin: true },
             },
           },

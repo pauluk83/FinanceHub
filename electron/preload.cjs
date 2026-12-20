@@ -52,6 +52,12 @@ contextBridge.exposeInMainWorld('financeHubDesktop', {
       transactions: (params) => ipcRenderer.invoke('bank:starling:transactions', params),
     },
   },
+  ai: {
+    status: (live, token) => ipcRenderer.invoke('ai:status', Boolean(live), token ?? ''),
+    chat: (payload, token) => ipcRenderer.invoke('ai:chat', payload, token ?? ''),
+    guess: (payload, token) => ipcRenderer.invoke('ai:guess', payload, token ?? ''),
+    reset: (payload, token) => ipcRenderer.invoke('ai:reset', payload, token ?? ''),
+  },
   // Open Banking through Enable Banking. The application ID and private key
   // stay in the main process; the page only hears whether one is saved.
   print: {

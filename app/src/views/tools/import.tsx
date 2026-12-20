@@ -24,23 +24,18 @@ import { StarlingFeedSection } from './starlingFeed';
 import { onIncomingImport, takeIncomingImport } from '../../incomingImport';
 import { extractPdfText } from '../../../../core/pdfText';
 import { looksLikePdf, parseStatementLines, statementToCsv } from '../../../../core/pdfStatement';
-import { useAiSettings } from '../../aiKeyStore';
-import { aiSettingsFromVault } from '../../aiVault';
 import {
-  applyGuess, askGuess, buildGuessRequest, monthlyPicture, type MonthlyPicture,
+  applyGuess, buildGuessRequest, monthlyPicture, type MonthlyPicture,
 } from '../../aiImport';
+import { aiWorkspace, askGuess } from '../../aiClient';
 
 /** One parser for the built-in path and the column-mapping wizard. */
 const parseCsv = (text: string, delimiter: CsvDelimiter = ',') => parseDelimited(text, delimiter);
 
-export function ImportView({ ds, update, go, notify, userId, vaultSession }: ViewProps) {
+export function ImportView({ ds, update, go, notify, userId, workspace: workspaceMode }: ViewProps) {
   const [staging, setStaging] = useState<StageRow[]>([]);
   // The row whose checkbox was just toggled; focus follows it to its new group.
   const [toggleFocus, setToggleFocus] = useState<string | null>(null);
-  // The AI pass: the key comes from the vault when it is unlocked, else from
-  // this device's saved key, so the button only appears to someone who has one.
-  const device = useAiSettings(userId);
-  const aiSettings = aiSettingsFromVault(vaultSession) ?? (device.settings.apiKey ? device.settings : null);
   const [guessing, setGuessing] = useState(false);
   const [picture, setPicture] = useState<MonthlyPicture | null>(null);
   const [fileName, setFileName] = useState('');
@@ -199,7 +194,7 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
    * alone. Nothing is posted from either; the owner reviews every row.
    */
   const guessWithAi = async () => {
-    if (!aiSettings || staging.length === 0) return;
+    if (staging.length === 0) return;
     // People are a bank feed target only, so they are offered here only when a
     // bank row is in the grid — the same rule the account lists follow.
     const accounts = [
@@ -213,7 +208,8 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
     if (!request) return notify('There is nothing in the grid to label yet');
     setGuessing(true);
     try {
-      const guess = await askGuess(aiSettings, request);
+      const workspace = await aiWorkspace(userId, workspaceMode);
+      const guess = await askGuess(workspace, request);
       const applied = applyGuess(staging, guess);
       setStaging(applied.rows);
       setPicture(monthlyPicture(applied.rows));
@@ -679,8 +675,8 @@ export function ImportView({ ds, update, go, notify, userId, vaultSession }: Vie
                 className="btn ghost"
                 type="button"
                 aria-label="Guess categories from history"
-                title={aiSettings ? 'Name each merchant’s category, tags and account with the AI' : 'Add an OpenRouter key in Settings → AI first'}
-                disabled={staging.length === 0 || guessing || !aiSettings}
+                title="Name each merchant’s category, tags and account with the FinanceHub agent on camelRun"
+                disabled={staging.length === 0 || guessing}
                 onClick={() => void guessWithAi()}
               >
                 {guessing ? 'Guessing…' : 'Guess with AI'}

@@ -31,6 +31,11 @@ release also attaches `SHA256SUMS.txt` for verification.
   behind Windows Hello, and on the iPhone in the Keychain behind Face ID.
 - **Local app lock** for device-only workspaces: a 4–8 digit PIN or Windows Hello, idle
   auto-lock and throttled retries. This is a screen barrier, not database encryption.
+- **AI assistant** hosted on camelRun: ask about the budget, get bill or transaction
+  changes for approval, and guess import labels. There is no API key to enter in the app;
+  the camelRun tenant key stays in the Cloudflare Pages function. Signed-in account
+  workspaces verify the Supabase session on the server; local and demo workspaces use a
+  random device key.
 - **Cloud sync** (optional): Supabase sign-in, whole-document sync, an outbox with
   retries, conflict snapshots and a conflict-review screen.
 - **People statements**: device-local read-only statement sign-ins scoped to one person.
@@ -70,6 +75,14 @@ npm test                  # full test suite
 npx tsc -p app/tsconfig.json --noEmit
 ```
 
+The AI assistant's agent is hosted on camelRun. Create a tenant key at
+<https://run.camelai.com/console/>, add `CAMELRUN_API_KEY` to the gitignored `.env` and run
+`npm run ai:setup` once to create the `financehub-budget-assistant` definition. Store the
+same value as the Cloudflare Pages secret `CAMELRUN_API_KEY` (Wrangler or the Pages
+dashboard) so the hosted `/api/ai/*` function can reach camelRun. Never put the key in a
+`VITE_` variable. The server side lives in `functions/api/ai/` and
+`functions/_lib/camelrun.ts`.
+
 `npm run extract` re-derives the workbook JSON from the archived spreadsheet, which is
 not part of this repository. `node import/migrate.mjs` seeds the local SQLite database and
 writes a reconciliation report; that path needs the private workbook.
@@ -80,6 +93,8 @@ writes a reconciliation report; that path needs the private workbook.
 core/engine.ts          pure calculation engine, integer pence, no I/O or clock
 core/sync-client.ts     outbox, cursor, retry and conflict planning
 app/                    React renderer (views, theme, legal documents)
+functions/api/ai/       Cloudflare Pages Functions that call the camelRun agent
+functions/_lib/         camelRun agent instructions, prompts and API client
 electron/main.cjs       Electron main process, secure store, CSP and navigation lock
 db/migrations/          local SQLite migrations
 db/migrations/postgres/ Supabase schema, RLS and sync RPCs

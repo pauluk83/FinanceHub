@@ -232,3 +232,38 @@ Then the acceptances that name "beyond the owner": accept and file Cloudflare's 
 Resend's DPA and transfer basis, and register with the ICO (RA-4, RA-7, RA-9). A solicitor's
 review (RA-10) and a penetration test (RA-8) are preconditions for public launch, not for an
 invited beta.
+
+## 11. AI agent — camelRun (hosted, owner setup)
+
+FinanceHub's AI assistant is now the app's own agent hosted on **camelRun**; the app no
+longer asks for an OpenRouter key. The tenant key is a server secret and must never enter
+the repository, a build, a chat message or the app.
+
+1. Sign in at <https://run.camelai.com/console/> and create a tenant API key (`cr_live_...`).
+   New accounts start with a `$1` starter credit for the default model (`azure/gpt-6-luna`,
+   aliased as `camelrun/default`); add credit or a provider key in camelRun for heavier use.
+2. Set an account-level usage or spend guardrail in the camelRun console as the outer cap.
+   The code also caps each agent definition at `$5`, caps each chat run at `$0.25`, and
+   rate-limits requests per workspace and IP. Account workspaces require a valid Supabase
+   session (checked by the Pages function); local and demo workspaces use a random device
+   key so they can still use the agent without signing in.
+3. Put the key in the gitignored `.env` as `CAMELRUN_API_KEY=...` (or set it in the shell
+   for one command) and run `npm run ai:setup`. This verifies the key and creates or
+   updates the `financehub-budget-assistant` definition on camelRun. Each FinanceHub
+   workspace then gets its own keyed agent from that definition on first use.
+4. Store the same key as the Cloudflare Pages secret so the hosted `/api/ai/*` function can
+   reach camelRun. Do not paste it into a file or command line argument that is logged:
+   `npx wrangler pages secret put CAMELRUN_API_KEY --project-name financehub-uk` (wrangler
+   prompts for the value on stdin). Redeploy the site after adding or changing the secret.
+5. Confirm in **Settings → AI → Check connection** (live check calls camelRun `/v2/me`),
+   then ask one question in **Tools → AI assistant** and run **Guess with AI** on a staged
+   import. **Clear conversation** deletes the workspace agent on camelRun.
+6. Record camelRun's DPA/terms, region, sub-processors, transfer basis and retention in
+   `docs/compliance/PROCESSOR_REGISTER.md` (P8) before C1 can close.
+
+Until the key is stored and the site is redeployed, **Settings → AI** shows *Not set up*
+and `/api/ai/*` answers `503`; the installer and bundles are unaffected.
+
+Optional: set `CAMELRUN_AGENT_MODEL` in `.env` and as a Pages variable to override the
+model; leave it blank to use `camelrun/default`. Never prefix the key with `VITE_`: Vite
+exposes those variables to the browser.

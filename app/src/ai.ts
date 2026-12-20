@@ -2,61 +2,12 @@ import type { Dataset, Engine } from '../../core/engine';
 import { savingsPlan } from '../../core/savingsPlan.ts';
 
 /**
- * The AI assistant talks to OpenRouter with the owner's own key. The key lives
- * in the encrypted credential vault (see aiVault.ts), so it is only readable
- * while the vault is unlocked — Face ID on the iPhone — and it never enters the
- * budget document, a backup or sync beyond the vault ciphertext. A device-only
- * record in aiKeyStore.ts remains the fallback for a workspace with no vault.
+ * The shared half of FinanceHub's AI assistant.
+ *
+ * The agent itself is hosted on camelRun and reached through the app's own
+ * same-origin /api/ai functions (see aiClient.ts and functions/_lib/camelrun.ts).
+ * The key stays on the server, so nothing in this module holds or reads a key.
  */
-export const AI_DEFAULT_MODEL = 'openrouter/free';
-export const AI_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-
-export interface AiSettings {
-  apiKey: string;
-  model: string;
-}
-
-/** Read the key saved on this device; a missing or damaged record means no key. */
-export function parseAiSettings(raw: string | null): AiSettings {
-  let stored: Record<string, unknown> = {};
-  try {
-    const parsed = raw ? JSON.parse(raw) as unknown : null;
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) stored = parsed as Record<string, unknown>;
-  } catch {
-    // An unreadable record behaves like no key so the pane can ask for one again.
-  }
-  return {
-    apiKey: typeof stored.apiKey === 'string' ? stored.apiKey : '',
-    model: typeof stored.model === 'string' && stored.model.trim() ? stored.model.trim() : AI_DEFAULT_MODEL,
-  };
-}
-
-export type AiSettingsRecord =
-  | { kind: 'empty' }
-  | { kind: 'plain'; settings: AiSettings }
-  | { kind: 'sealed'; iv: string; ciphertext: string };
-
-/**
- * A saved record is either the plaintext shape written before the hosted build
- * wrapped keys, or `{ iv, ciphertext }` sealed with the browser's device key.
- * Anything unreadable behaves like no key, so saving can replace it.
- */
-export function parseAiSettingsRecord(raw: string | null): AiSettingsRecord {
-  if (!raw) return { kind: 'empty' };
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw) as unknown;
-  } catch {
-    return { kind: 'empty' };
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { kind: 'empty' };
-  const record = parsed as Record<string, unknown>;
-  if (typeof record.iv === 'string' && record.iv && typeof record.ciphertext === 'string' && record.ciphertext) {
-    return { kind: 'sealed', iv: record.iv, ciphertext: record.ciphertext };
-  }
-  const settings = parseAiSettings(raw);
-  return settings.apiKey ? { kind: 'plain', settings } : { kind: 'empty' };
-}
 
 /** A compact, read-only view of the budget for the model. Money stays in pence. */
 export function budgetSnapshot(ds: Dataset, engine: Engine, year: number, month: number) {
@@ -214,68 +165,6 @@ export function parseAssistantReply(content: string): AiReply {
   }
 
   return { reply: trimmed, actions: [] };
-}
-
-const SYSTEM_PROMPT = [
-  'You are the FinanceHub budget assistant. Answer only from the budget snapshot and the conversation.',
-  'Amounts in the snapshot are in pence; show money to the owner in pounds with two decimals.',
-  'You may propose changes, but never invent a figure the owner did not give: if an amount, date or account is missing, ask for it.',
-  'Reply with JSON only, exactly: {"reply": "text for the owner", "actions": []}.',
-  'Allowed actions:',
-  '- {"type":"add_bill","name":"...","amountPence":12345,"dueDay":15,"account":"Current","paymentMethod":"Direct Debit"}',
-  '- {"type":"update_bill","name":"...","amountPence":12345,"dueDay":15,"account":"Current","active":true} (send only the fields to change)',
-  '- {"type":"add_transaction","date":"YYYY-MM-DD","description":"...","amountPence":12345,"account":"Current","kind":"Expense","category":"..."}',
-  'Never include an action unless the owner asked for that change. The app shows each action for approval before anything is saved.',
-].join('\n');
-
-export interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-export interface AskOptions {
-  settings: AiSettings;
-  history: ChatMessage[];
-  question: string;
-  snapshot: unknown;
-  referer?: string;
-}
-
-export async function askOpenRouter({ settings, history, question, snapshot, referer }: AskOptions): Promise<AiReply> {
-  if (!settings.apiKey) throw new Error('Add an OpenRouter API key in Settings → AI first.');
-  let response: Response;
-  try {
-    response = await fetch(AI_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${settings.apiKey}`,
-      'Content-Type': 'application/json',
-      'X-OpenRouter-Title': 'FinanceHub',
-      ...(referer ? { 'HTTP-Referer': referer } : {}),
-    },
-    body: JSON.stringify({
-      model: settings.model || AI_DEFAULT_MODEL,
-      temperature: 0.2,
-      messages: [
-        { role: 'system', content: `${SYSTEM_PROMPT}\n\nBudget snapshot (JSON, money in pence):\n${JSON.stringify(snapshot)}` },
-        ...history.slice(-12).map((message) => ({ role: message.role, content: message.content })),
-        { role: 'user', content: question },
-      ],
-    }),
-    });
-  } catch {
-    throw new Error('Could not reach OpenRouter from this app. Check the connection and try again.');
-  }
-
-  if (!response.ok) {
-    const detail = (await response.text()).replace(/\s+/g, ' ').slice(0, 200);
-    throw new Error(`OpenRouter returned ${response.status}${detail ? `: ${detail}` : ''}`);
-  }
-
-  const payload = (await response.json()) as { choices?: { message?: { content?: unknown } }[] };
-  const content = payload.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || !content.trim()) throw new Error('OpenRouter returned no message.');
-  return parseAssistantReply(content);
 }
 
 export function describeAiAction(action: AiAction): string {

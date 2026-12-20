@@ -2,7 +2,7 @@
 
 These terms govern your use of FinanceHub. By using the app you agree to them. If you do not agree, do not use the app.
 
-Last updated: 23 November 2026 · Version 1.1
+Last updated: 20 December 2026 · Version 1.2
 
 ## 1. The service
 
@@ -33,13 +33,14 @@ You must not:
 - attempt to access another user's data, bypass row-level security or probe the service for vulnerabilities without written permission;
 - reverse engineer, resell, sublicense or redistribute the app except as permitted by law or the EULA;
 - upload malware or use the app to send spam;
+- use the AI assistant unlawfully, harm others, or try to bypass its sign-in, rate limits or spending caps;
 - remove copyright, trademark or proprietary notices.
 
 The owner may suspend access for a material breach or to protect the service or other users.
 
 ## 5. Third-party services
 
-Sign-in and cloud sync rely on Supabase; Google sign-in is optional; static hosting is provided by a third party. Their availability and terms also apply. The owner is not responsible for outages or acts of those providers.
+Sign-in and cloud sync rely on Supabase; Google sign-in is optional; static hosting is provided by Cloudflare. The optional AI assistant and import guesses rely on camelRun, an AI agent hosting provider; answers can be wrong or incomplete, so check them before applying any change, and do not enter information you do not want processed by that provider (see the Privacy Policy). Their availability and terms also apply. The owner is not responsible for outages or acts of those providers.
 
 ## 6. Availability and changes
 
@@ -47,7 +48,7 @@ The app is provided on an "as is" and "as available" basis. Features may change,
 
 ## 7. Accuracy and your responsibility
 
-Calculations depend on the data you enter and on imported files. Reconcile balances against statements before relying on them, especially before locking a month. You remain responsible for payments, bills, tax and any decision made using the app.
+Calculations depend on the data you enter and on imported files. Reconcile balances against statements before relying on them, especially before locking a month. AI answers, proposed bills, transactions and import labels can be wrong and are not financial advice; apply them only after you check them. You remain responsible for payments, bills, tax and any decision made using the app.
 
 ## 8. Disclaimers
 

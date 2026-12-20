@@ -165,6 +165,8 @@ test('transaction log renders category and tag labels without the removed filter
   assert.doesNotMatch(html, /All types|All categories|All tags/);
   assert.match(html, /<span class="badge blue">Food<\/span>/);
   assert.match(html, /weekly, Tesco/);
+  assert.match(html, /class="tx-card-foot"/);
+  assert.match(html, /class="muted tx-card-sub"/);
   // Headers carry scope="col" for screen readers, so match the label itself.
   assert.match(html, /<th[^>]*>Category<\/th>/);
   assert.match(html, /<th[^>]*>Tags<\/th>/);
@@ -475,6 +477,12 @@ test('the monthly view shows the same income and holiday cards', async () => {
   assert.doesNotMatch(html, /month-btn/, 'the dashboard owns the only month strip');
   assert.match(html, /Scheduled bills/);
   assert.match(html, /Paid from log/);
+  assert.match(html, /class="row-cards breakdown-cards"/);
+  assert.match(html, /class="table-wrap monthly-income-table"/);
+  assert.match(html, /class="table-wrap monthly-expense-table"/);
+  assert.match(html, /class="row-cards mini-cards monthly-bills-cards"/);
+  assert.match(html, /class="row-cards mini-cards monthly-account-cards"/);
+  assert.match(html, /class="row-cards mini-cards monthly-people-cards"/);
 });
 
 test('accounts, cards, people and bills edit their own records on their own pages', async () => {
@@ -501,6 +509,9 @@ test('accounts, cards, people and bills edit their own records on their own page
   assert.match(people, /Add person/);
   assert.match(people, /aria-label="Short name Dan"/);
   assert.match(people, /People sign-ins/);
+  assert.match(people, /class="row-cards people-cards"/);
+  assert.match(people, /class="row-card person-card"/);
+  assert.match(people, /aria-label="Full name Dan Smith"/);
 
   const bills = render(Bills, viewProps);
   assert.match(bills, /Add change/);
@@ -754,21 +765,22 @@ test('a 2027 holiday moves out of the 2026 bucket on load', async () => {
   assert.equal(normaliseHolidayYears(next), next, 'a second load changes nothing');
 });
 
-test('the AI assistant loads the saved key before it chats, without the vault', async () => {
+test('the AI assistant opens on the hosted camelRun agent without a local key', async () => {
   const { AssistantView } = await server.ssrLoadModule('/src/views/assistant.tsx');
-  const withoutKey = render(AssistantView, props(dataset()));
-  assert.match(withoutKey, /Opening the saved key/);
-  assert.doesNotMatch(withoutKey, /vault is locked/i);
-  // The saved key itself loads asynchronously after first paint.
-  const { loadAiSettings } = await server.ssrLoadModule('/src/aiKeyStore.ts');
-  assert.equal((await loadAiSettings('ui-smoke-user')).apiKey, '');
+  const html = render(AssistantView, props(dataset()));
+  assert.match(html, /Checking the FinanceHub agent/);
+  assert.match(html, /hosted on camelRun/);
+  assert.doesNotMatch(html, /OpenRouter/);
+  assert.doesNotMatch(html, /vault is locked/i);
 });
 
-test('the AI settings pane saves a key without a vault passphrase', async () => {
+test('the AI settings pane describes the camelRun agent and asks for no key', async () => {
   const { AiSettings } = await server.ssrLoadModule('/src/views/aiSettings.tsx');
   const html = render(AiSettings, props(dataset(), { vault: null, vaultSession: null }));
-  assert.match(html, /OpenRouter API key/);
-  assert.match(html, /Save AI settings/);
+  assert.match(html, /hosted on camelRun/i);
+  assert.match(html, /FinanceHub budget assistant/);
+  assert.doesNotMatch(html, /OpenRouter API key/);
+  assert.doesNotMatch(html, /Save AI settings/);
   assert.doesNotMatch(html, /Vault passphrase/);
 });
 

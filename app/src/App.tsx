@@ -108,8 +108,7 @@ import {
 import { queueIncomingImport } from './incomingImport';
 import { queueQuickAdd, type QuickAddDraft } from './quickAdd';
 import { onPrintFailure } from './print';
-import { aiSettingsFromVault, withAiSettings } from './aiVault';
-import { loadAiSettings, saveAiSettings } from './aiKeyStore';
+import { retireLegacyAiKey } from './aiClient';
 import { PhoneMore } from './phoneMore';
 import { BridgeShell } from './bridge/BridgeShell';
 import { BRIDGE_PREFERENCE_KEY, readBridgeChoice, writeBridgeChoice } from './bridge/bridgeMode';
@@ -1061,24 +1060,11 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     setState((prev) => ({ ...prev, vault }));
   };
 
-  // iPhone: an AI key saved before the vault held it moves into the vault on the
-  // first unlock, so Face ID — not a device-only copy — is what opens the AI
-  // section. The device copy is cleared so the gate cannot be bypassed.
+  // The AI section now uses the FinanceHub agent hosted on camelRun. Remove the
+  // OpenRouter key record the previous assistant kept on this device.
   useEffect(() => {
-    if (!isNativeShell() || !vaultSession || !state.vault) return;
-    if (aiSettingsFromVault(vaultSession)) return;
-    let live = true;
-    void loadAiSettings(user.id).then(async (stored) => {
-      if (!live || !stored.apiKey) return;
-      const secrets = withAiSettings(vaultSession.secrets, stored);
-      const sealed = await sealVault(vaultSession, secrets);
-      if (!live) return;
-      setVault(sealed);
-      setVaultSession({ ...vaultSession, secrets });
-      await saveAiSettings(user.id, { apiKey: '', model: stored.model });
-    });
-    return () => { live = false; };
-  }, [vaultSession, state.vault, user.id]);
+    void retireLegacyAiKey(user.id);
+  }, [user.id]);
 
   const manualSync = async () => {
     if (blocked || user.local || !sync.enabled || sync.phase === 'syncing') return;

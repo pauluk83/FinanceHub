@@ -72,6 +72,12 @@ interface DesktopStarlingBridge {
   }): Promise<DesktopStarlingResult<DesktopStarlingFeedItem[]>>;
 }
 
+interface DesktopAiResult<T> {
+  ok: boolean;
+  value?: T;
+  error?: string;
+}
+
 interface Window {
   financeHubDesktop?: {
     secureStorage: DesktopSecureStorage;
@@ -90,6 +96,12 @@ interface Window {
       read(): Promise<{ ok: boolean; value?: { state: 'ok'; passphrase: string } | { state: 'none' } | { state: 'locked' } | { state: 'disabled' }; error?: string }>;
       save(passphrase: string): Promise<{ ok: boolean; value?: { ok: boolean; error?: string }; error?: string }>;
       forget(): Promise<{ ok: boolean; value?: { ok: boolean; error?: string }; error?: string }>;
+    };
+    ai?: {
+      status(live?: boolean, token?: string): Promise<DesktopAiResult<import('./aiClient').AiServiceStatus>>;
+      chat(payload: unknown, token?: string): Promise<DesktopAiResult<{ text: string }>>;
+      guess(payload: unknown, token?: string): Promise<DesktopAiResult<{ text: string }>>;
+      reset(payload: unknown, token?: string): Promise<DesktopAiResult<{ ok: boolean }>>;
     };
   };
 }

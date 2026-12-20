@@ -4,8 +4,8 @@ import Network
 /// Serves the web build bundled inside the app, from the phone itself.
 ///
 /// A loopback HTTP origin is deliberate. `file://` and custom URL schemes are not
-/// secure contexts in WKWebView, and the app needs one for WebCrypto (the vault
-/// and the sealed AI key), IndexedDB and service workers. `127.0.0.1` is treated
+/// secure contexts in WKWebView, and the app needs one for WebCrypto (the vault),
+/// IndexedDB and service workers. `127.0.0.1` is treated
 /// as a secure context, so the bundled copy keeps exactly the storage and crypto
 /// behaviour of the hosted build — with no network needed to open the app.
 ///
@@ -21,8 +21,8 @@ final class LocalWebServer {
     private let queue = DispatchQueue(label: "uk.financehub.app.web-server")
 
     /// A secret for this launch only. The page gets it from the shell, and the
-    /// `/starling/` routes refuse anything else, so another app on the phone can
-    /// reach the port but not the bank calls.
+    /// `/starling/` and `/api/ai/` routes refuse anything else, so another app on
+    /// the phone can reach the port but not the bank or AI calls.
     let clientToken = UUID().uuidString
     private var completion: ((Result<URL, Error>) -> Void)?
 
@@ -134,7 +134,7 @@ final class LocalWebServer {
                     return
                 }
             }
-            if isComplete || error != nil || data.count > 256 * 1024 {
+            if isComplete || error != nil || data.count > 512 * 1024 {
                 connection.cancel()
                 return
             }
@@ -159,6 +159,22 @@ final class LocalWebServer {
                 return
             }
             handleStarling(path: path, query: Self.queryItems(target), method: method, body: body, on: connection)
+            return
+        }
+
+        if path.hasPrefix("/api/ai/") {
+            guard Self.header(lines, "x-financehub-token") == clientToken else {
+                sendJSON(["ok": false, "error": "The FinanceHub app rejected this request."], status: "403 Forbidden", on: connection)
+                return
+            }
+            handleAi(
+                path: path,
+                query: Self.queryItems(target),
+                method: method,
+                body: body,
+                authorization: Self.header(lines, "authorization"),
+                on: connection
+            )
             return
         }
 
@@ -252,6 +268,60 @@ final class LocalWebServer {
 
     private func replyError(_ message: String, on connection: NWConnection) {
         sendJSON(["ok": false, "error": message], on: connection)
+    }
+
+    // MARK: - FinanceHub agent (hosted on camelRun behind the Pages function)
+
+    private static let aiOrigin = "https://financehub-uk.pages.dev"
+
+    /// Forwards the page's same-origin /api/ai calls to the hosted FinanceHub function.
+    /// The local server only answers the per-launch token, so another app on the phone
+    /// cannot use this path. The camelRun tenant key stays on the server.
+    private func handleAi(path: String, query: [String: String], method: String, body: Data, authorization: String?, on connection: NWConnection) {
+        let routes: [(path: String, method: String)] = [
+            ("/api/ai/status", "GET"),
+            ("/api/ai/chat", "POST"),
+            ("/api/ai/guess", "POST"),
+            ("/api/ai/reset", "POST"),
+        ]
+        guard let route = routes.first(where: { $0.path == path }) else {
+            sendJSON(["ok": false, "error": "Unknown AI request."], status: "404 Not Found", on: connection)
+            return
+        }
+        guard method == route.method else {
+            replyError("Use \(route.method) for that request.", on: connection)
+            return
+        }
+        var urlString = Self.aiOrigin + path
+        if path == "/api/ai/status", query["live"] == "1" { urlString += "?live=1" }
+        guard let url = URL(string: urlString) else {
+            replyError("The FinanceHub agent request could not be built.", on: connection)
+            return
+        }
+        var request = URLRequest(url: url, timeoutInterval: 60)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let authorization, !authorization.isEmpty {
+            request.setValue(authorization, forHTTPHeaderField: "Authorization")
+        }
+        if method == "POST" {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        request.setValue("FinanceHub/\(version)", forHTTPHeaderField: "User-Agent")
+
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let payload = data.flatMap { try? JSONSerialization.jsonObject(with: $0) }
+            if (200..<300).contains(status), let payload {
+                self.replyJSON(payload, on: connection)
+                return
+            }
+            let message = ((payload as? [String: Any])?["error"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                ?? "The FinanceHub agent answered HTTP \(status)."
+            self.replyError(message, on: connection)
+        }.resume()
     }
 
     // MARK: - Starling (the same calls the Windows bridge offers)

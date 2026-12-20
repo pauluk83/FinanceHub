@@ -31,7 +31,15 @@ Data flows:
    points use a random key held in the device secure store; manual exports use the
    user's passphrase.
 5. Google OAuth and Supabase process authentication data. Cloudflare Pages serves the static
-   web assets. There is no analytics, advertising or third-party crash reporter.
+   web assets and the same-origin `/api/ai/*` function. There is no analytics, advertising or
+   third-party crash reporter.
+6. When the owner uses the optional AI assistant or Guess with AI, the app sends the
+   question, a compact budget summary and (for import guesses) merchant rows through the
+   Cloudflare Pages function to camelRun, which hosts the agent. Conversation history is
+   kept in a per-workspace camelRun agent until Settings → AI → Clear conversation deletes
+   it. The camelRun tenant key stays in the encrypted Pages secret and never enters a
+   bundle or the budget; import guesses are stateless. This adds camelRun as processor P8
+   in the processor register.
 
 ## 2. Necessity and proportionality
 
@@ -185,6 +193,7 @@ before the production conditions in A.7 are closed.
 | R13 | Named people are not told their data is in the budget | Medium / Medium | Owner-facing notice and rights procedure to draft | Medium | Owner + privacy adviser |
 | R14 | Children use the service despite the 18+ term | Low / Medium | Terms and notice; no age verification | Low | Owner |
 | R15 | Update check or hosting logs reveal usage metadata | Low / Low | HTTPS; no budget data sent; processor terms | Low | Owner |
+| R16 | AI assistant sends budget data to a hosted agent | Medium / Medium | User-invoked only; compact snapshot, pseudonymous workspace key, per-workspace agent, Clear conversation deletes it, tenant key server-side, spend limit and rate limit | Medium until camelRun DPA, retention and transfer terms are recorded and the privacy notice is reviewed | Owner + engineering |
 
 ## A.6 Data-subject rights and third-party data
 
@@ -208,7 +217,8 @@ Public production is conditional on all of the following evidence:
    confirm” item is closed and the register is signed. Evidence was gathered on 17 November
    2026, but Cloudflare's self-serve DPA has not been accepted and filed, consumer Gmail has
    no DPA, the Supabase Free plan has no automatic backups, the new Resend SMTP entry (P5)
-   still needs its DPA and transfer terms filed, and the register is not signed. C1 remains
+   still needs its DPA and transfer terms filed, the new camelRun AI agent entry (P8) needs
+   its DPA, transfer basis and retention filed, and the register is not signed. C1 remains
    open.
 2. **C2 — Hosted-web storage (superseded 2026-11-17):** the demo-only restriction was
    withdrawn by the owner, so the hosted build now loads and syncs a real budget for a

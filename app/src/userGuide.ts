@@ -590,16 +590,17 @@ export const USER_GUIDE: GuideEntry[] = [
     id: 'assistant',
     group: 'Tools',
     title: 'AI assistant',
-    summary: 'Ask about this budget, or ask for a bill or transaction change, using your own OpenRouter key.',
+    summary: 'Ask about this budget, or ask for a bill or transaction change, using the FinanceHub agent hosted on camelRun.',
     steps: [
-      'Open Settings → AI and save an OpenRouter API key. It is kept in this device\'s settings, not in the budget document, a backup or sync, so the assistant opens without the credential vault. On Windows the OS encrypts it (DPAPI); in the hosted web build it is sealed with a device key the browser holds, so a copied browser profile yields only ciphertext.',
-      'Leave the model as openrouter/free for a free model, or enter another OpenRouter model ID.',
-      'Open AI assistant in Tools and ask about a balance, a bill, spending or a person.',
+      'Open AI assistant in Tools and ask about a balance, a bill, spending or a person. No API key is needed in the app. Cloud account workspaces must be signed in; local and demo workspaces use a private device key.',
       'A requested change appears as a card with Apply; nothing is saved until you press it.',
+      'Open Settings → AI to see the hosted agent, check the connection, or clear this workspace\'s conversation.',
+      'On Import, Guess with AI uses the same agent to suggest categories, tags and accounts for the staged rows.',
     ],
     notes: [
-      'The budget summary is sent to OpenRouter with each question. The key is never written to the budget, a backup or sync.',
-      'Free models are rate limited and can be wrong; check the amount before applying a change.',
+      'Each question sends the budget summary and your message through this site\'s own function to camelRun, which hosts the agent. The conversation is kept in a private agent per workspace on camelRun; Clear conversation deletes it. Account workspaces verify your Supabase session on the server; local and demo workspaces use a random device key that is not linked to your account.',
+      'The camelRun tenant key stays on the server and is never written to the budget, a backup, sync or the app bundle.',
+      'An AI answer can be wrong; check the amount before applying a change.',
     ],
   },
   {

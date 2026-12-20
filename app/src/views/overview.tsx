@@ -999,6 +999,20 @@ export function Monthly({ ds, engine, year, month, setMonth, go }: ViewProps) {
   // same Up next rail: the countdown cards plus this month's unpaid bills.
   const verdict = monthVerdict(s.locked, s.netPence, s.percentIncomeSpent, s.incomePence, s.expensesPence, MONTH_LONG[month - 1]);
   const monthBills = s.breakdown.bills.length ? s.breakdown.bills : engine.scheduledBills(year, month);
+  const incomeSources: [string, number][] = [
+    ['PIP', inc.pip],
+    ['Universal Credit', inc.uc],
+    [`${mainAccount} income`, inc.starlingIncome],
+    ['People repayments', inc.peopleIncome],
+  ];
+  const expenseBuckets: [string, number, string][] = [
+    ['Scheduled bills', exp.bills, 'violet'],
+    ['People', exp.people, 'blue'],
+    [`${mainAccount} cash`, exp.starling, 'accent'],
+    ['Petrol / Other', exp.pseudo, 'amber'],
+    ['Card spend', exp.cardSpend, 'red'],
+    ['Card refunds', -exp.cardRefunds, 'accent'],
+  ];
   const dueNext = [...monthBills]
     .filter((bill) => !bill.paid)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
@@ -1040,14 +1054,20 @@ export function Monthly({ ds, engine, year, month, setMonth, go }: ViewProps) {
       ) : (
         <div className="two-col">
           <Section title="Income sources" sub="PIP is additive per month; UC is single-valued" actions={<button className="btn ghost sm" onClick={() => go('income')}>View income schedule</button>}>
-            <Table head={['Source', 'Amount', 'Share']} numHead={[1]}>
-              {[
-                ['PIP', inc.pip],
-                ['Universal Credit', inc.uc],
-                [`${mainAccount} income`, inc.starlingIncome],
-                ['People repayments', inc.peopleIncome],
-              ].map(([label, value]) => (
-                <tr key={String(label)}>
+            <div className="row-cards breakdown-cards">
+              {incomeSources.map(([label, value]) => (
+                <article className="row-card" key={`income-${label}`}>
+                  <header>
+                    <strong className="row-card-name">{label}</strong>
+                    <strong className="row-card-amount">{gbp(Number(value))}</strong>
+                  </header>
+                  <Bar value={s.incomePence === 0 ? 0 : Number(value) / s.incomePence} />
+                </article>
+              ))}
+            </div>
+            <Table className="monthly-income-table" head={['Source', 'Amount', 'Share']} numHead={[1]}>
+              {incomeSources.map(([label, value]) => (
+                <tr key={label}>
                   <td>{label}</td>
                   <td className="num">{gbp(Number(value))}</td>
                   <td style={{ width: 130 }}><Bar value={s.incomePence === 0 ? 0 : Number(value) / s.incomePence} /></td>
@@ -1057,19 +1077,23 @@ export function Monthly({ ds, engine, year, month, setMonth, go }: ViewProps) {
           </Section>
 
           <Section title="Expense composition" sub="Bills, people, cash, petrol/other and card spend">
-            <Table head={['Bucket', 'Amount', 'Share']} numHead={[1]}>
-              {[
-                ['Scheduled bills', exp.bills, 'violet'],
-                ['People', exp.people, 'blue'],
-                [`${mainAccount} cash`, exp.starling, 'accent'],
-                ['Petrol / Other', exp.pseudo, 'amber'],
-                ['Card spend', exp.cardSpend, 'red'],
-                ['Card refunds', -exp.cardRefunds, 'accent'],
-              ].map(([label, value, tone]) => (
-                <tr key={String(label)}>
+            <div className="row-cards breakdown-cards">
+              {expenseBuckets.map(([label, value, tone]) => (
+                <article className="row-card" key={`expense-${label}`}>
+                  <header>
+                    <strong className="row-card-name">{label}</strong>
+                    <strong className="row-card-amount">{gbp(Number(value))}</strong>
+                  </header>
+                  <Bar value={s.expensesPence === 0 ? 0 : Math.max(0, Number(value)) / s.expensesPence} tone={tone} />
+                </article>
+              ))}
+            </div>
+            <Table className="monthly-expense-table" head={['Bucket', 'Amount', 'Share']} numHead={[1]}>
+              {expenseBuckets.map(([label, value, tone]) => (
+                <tr key={label}>
                   <td>{label}</td>
                   <td className="num">{gbp(Number(value))}</td>
-                  <td style={{ width: 130 }}><Bar value={s.expensesPence === 0 ? 0 : Math.max(0, Number(value)) / s.expensesPence} tone={String(tone)} /></td>
+                  <td style={{ width: 130 }}><Bar value={s.expensesPence === 0 ? 0 : Math.max(0, Number(value)) / s.expensesPence} tone={tone} /></td>
                 </tr>
               ))}
             </Table>
@@ -1078,8 +1102,26 @@ export function Monthly({ ds, engine, year, month, setMonth, go }: ViewProps) {
       )}
 
       <Section title="Scheduled bills" sub="Due dates honour one-off Bill Changes; a bill whose payment is already in the transaction log says Paid from log and is counted once.">
-        <Table className="ledger-table-start" head={['Bill', 'Due', 'Method', 'Paid from', 'Linked sheet', 'Amount', 'Status']} numHead={[5]}>
-          {(s.breakdown.bills.length ? s.breakdown.bills : engine.scheduledBills(year, month)).map((b) => (
+        <div className="row-cards mini-cards monthly-bills-cards">
+          {monthBills.map((b) => (
+            <article className="row-card" key={`month-bill-${b.name}`}>
+              <header>
+                <strong className="row-card-name">{b.name}</strong>
+                <strong className="row-card-amount">{gbp(b.amountPence)}</strong>
+              </header>
+              <div className="row-card-meta">
+                <span>Due {dateUk(b.dueDate)}</span>
+                {b.paymentMethod && <span>{b.paymentMethod}</span>}
+                {b.account && <span>{b.account}</span>}
+                {b.linkedSheet && <span>{b.linkedSheet}</span>}
+                {b.paid ? <Badge tone="green">Paid</Badge> : <Badge>Scheduled</Badge>}
+                {b.paidFromLog && <Badge tone="blue">Paid from log</Badge>}
+              </div>
+            </article>
+          ))}
+        </div>
+        <Table className="monthly-bills-table ledger-table-start" head={['Bill', 'Due', 'Method', 'Paid from', 'Linked sheet', 'Amount', 'Status']} numHead={[5]}>
+          {monthBills.map((b) => (
             <tr key={b.name}>
               <td><strong>{b.name}</strong></td>
               <td className="muted">{dateUk(b.dueDate)}</td>
@@ -1106,7 +1148,18 @@ export function Monthly({ ds, engine, year, month, setMonth, go }: ViewProps) {
 
       <div className="two-col">
         <Section title="Accounts at month end" sub={dateUk(asOf)}>
-          <Table head={['Account', 'Balance', 'Target']} numHead={[1, 2]}>
+          <div className="row-cards mini-cards monthly-account-cards">
+            {accounts.map((a) => (
+              <article className="row-card" key={`month-account-${a.name}`}>
+                <header>
+                  <strong className="row-card-name">{a.name}</strong>
+                  <strong className="row-card-amount">{gbp(a.balancePence)}</strong>
+                </header>
+                <div className="row-card-meta"><span>Target {gbp(a.targetPence)}</span></div>
+              </article>
+            ))}
+          </div>
+          <Table className="monthly-accounts-table" head={['Account', 'Balance', 'Target']} numHead={[1, 2]}>
             {accounts.map((a) => (
               <tr key={a.name}>
                 <td>{a.name}</td>
@@ -1118,7 +1171,17 @@ export function Monthly({ ds, engine, year, month, setMonth, go }: ViewProps) {
           {accounts.length === 0 && <Empty>No accounts yet.</Empty>}
         </Section>
         <Section title="People" sub="Owed = opening + lent − repaid">
-          <Table head={['Person', 'Owed']} numHead={[1]}>
+          <div className="row-cards mini-cards monthly-people-cards">
+            {people.map((p) => (
+              <article className="row-card" key={`month-person-${p.shortName}`}>
+                <header>
+                  <strong className="row-card-name">{p.shortName}</strong>
+                  <strong className="row-card-amount">{gbp(p.balancePence)}</strong>
+                </header>
+              </article>
+            ))}
+          </div>
+          <Table className="monthly-people-table" head={['Person', 'Owed']} numHead={[1]}>
             {people.map((p) => (
               <tr key={p.shortName}>
                 <td>{p.shortName}</td>

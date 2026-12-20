@@ -107,6 +107,25 @@ device only, behind Face ID on the iPhone or Windows Hello on Windows; otherwise
 stored at all. Only the encrypted vault is placed in the synced budget. If you forget the
 passphrase, the saved logins cannot be recovered.
 
+### AI assistant (optional, hosted on camelRun)
+
+If you use the AI assistant or **Guess with AI** on Import, FinanceHub sends your question, a
+compact summary of the budget (accounts, balances, bills, income, people and savings-plan
+figures) and, for import guesses, merchant names, amounts and the account list to
+**camelRun** (camelAI), which hosts the app's AI agent. The request goes through
+FinanceHub's own Cloudflare Pages function; the camelRun tenant key stays on that server
+and is not stored in the app, the budget, backups or sync. For a signed-in account
+workspace, the function checks your Supabase session and derives the workspace from your
+user id on the server. Local and demo workspaces use a random device id that is not linked
+to your account. Requests are rate-limited, each chat run has a spending cap and the agent
+definition has a spending limit.
+
+The assistant keeps the conversation in a private camelRun agent for your workspace so
+follow-up questions have context. **Settings → AI → Clear conversation** deletes that
+agent and its saved conversation on camelRun. Import guesses are one-off requests and do
+not create an agent conversation. Do not type information into the assistant that you do
+not want processed by the AI provider.
+
 ### People portal
 
 If you create a read-only statement sign-in for a person in your budget, we process:
@@ -184,6 +203,7 @@ ask for a proportionate extract.
 | Store optional provider logins | Encrypted vault, optional hint | Consent, which you withdraw by deleting the vault. We are reviewing whether contract is more appropriate for this feature. |
 | Provide a read-only people statement | Person name, statement snapshot, portal username and password hash | Contract with the budget owner; legitimate interests or contract for the named person. We are confirming the position with counsel. |
 | Receive and manage feedback | Author, message, timestamps | Legitimate interests in improving the service; consent where required. We are confirming the position with counsel. |
+| Use the optional AI assistant and import guesses | Questions, compact budget summary, merchant labels, conversation history | Contract or legitimate interests for an optional feature — confirm with counsel. camelRun processes the data only to run the agent. |
 | Diagnose faults and prevent abuse | Support bundle, logs, device/sync metadata | Legitimate interests in operating a safe and reliable service |
 | Meet legal obligations and respond to rights requests | Account and processing records | Legal obligation |
 | Defend legal claims | Relevant records | Legitimate interests or legal obligation, as applicable |
@@ -207,7 +227,8 @@ we specify, under their terms and any data-processing agreement.
 | --- | --- | --- |
 | **Supabase** | Account identifiers, authentication data, synced budget document, sync metadata, conflict metadata, logs | Authentication, database, row-level security and realtime sync |
 | **Google** | Google identity, email address and OAuth consent data, only if you choose Google sign-in | Sign-in |
-| **Cloudflare** (Cloudflare Pages) | Static website requests and access logs; no budget data should be deployed there | Hosting the web app |
+| **Cloudflare** (Cloudflare Pages) | Static website requests, access logs, and requests to the `/api/ai/*` function (question, budget summary, merchant labels) while they are forwarded to camelRun | Hosting the web app and forwarding AI requests |
+| **camelRun** (camelAI) | Questions, compact budget summary, merchant labels for import and the workspace's conversation history, only if you use the AI assistant or Guess with AI | Hosting the optional FinanceHub AI agent |
 | **GitHub / Microsoft** | IP address, user agent and request metadata when checking for or downloading an update; no budget or account data | Release downloads and app updates |
 | **Starling Bank** | Your Starling personal access token and the account/transaction request; Starling returns your account and transaction data | Only if you enable the desktop Starling personal feed |
 | **Enable Banking** (FIN-FSA-authorised AISP) | Your application ID, signed requests, the accounts you link and the transaction requests; it returns your account and transaction data | Only if you enable the desktop Open Banking feed |
@@ -231,7 +252,8 @@ the processing region and the transfer mechanism for each provider — UK Intern
 Transfer Addendum, Standard Contractual Clauses, or an adequacy regulation — together with
 a transfer risk assessment. `[TO CONFIRM: Supabase region and sub-processors]`,
 `[TO CONFIRM: Google transfer terms]`, `[TO CONFIRM: Cloudflare DPA acceptance and log
-retention]`, `[TO CONFIRM: GitHub/Microsoft terms]`.
+retention]`, `[TO CONFIRM: GitHub/Microsoft terms]`, `[TO CONFIRM: camelRun region,
+sub-processors and transfer basis]`.
 
 Do not publish this notice until those fields and the processor register are complete.
 
@@ -251,6 +273,7 @@ Do not publish this notice until those fields and the processor register are com
 | Fetched Open Banking account/transactions | Desktop memory and the review grid; only appended rows enter the budget | Only if the resulting budget is synced |
 | People portal records | Browser storage on the owner’s device | No |
 | Feedback | Browser storage on the owner’s device | No |
+| AI assistant conversation | A keyed camelRun agent for the workspace; deleted by Settings → AI → Clear conversation | No |
 | Restore points | Device storage, encrypted | No |
 | Support bundle | Downloaded by you; sent only if you choose | No |
 | Processor logs | Supabase, Cloudflare, GitHub and their sub-processors | No, but provider-controlled |
@@ -278,6 +301,7 @@ end-to-end encrypted. This means a party with database/operator access could rea
 | Provider vault | Until you delete the vault or your account |
 | People portal records | Until you delete the portal or clear site data |
 | Feedback | Until you delete it or clear site data; at most 100 messages per owner |
+| AI assistant conversation | Until Settings → AI → Clear conversation deletes the workspace agent on camelRun (cloud account deletion also requests this deletion); import guesses are not kept as a conversation |
 | Restore points | The newest seven; one automatic point per day |
 | Sync conflicts | Local queue capped at 25 records and two full snapshot pairs within 1.5 MB; cloud metadata until purged or the account is deleted |
 | Starling personal token | Until you forget it in FinanceHub or remove the app data; revoke it separately in Starling |

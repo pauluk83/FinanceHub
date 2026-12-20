@@ -19,6 +19,9 @@ const TEXT_FILE = /\.(?:js|mjs|html|json|css)$/i;
 /** A legacy credential field followed by a non-empty value, object or true. */
 const SERIALIZED_SECRET = /(?:^|[^\w$])(?:accessPassword|accessUsername|chargeLetterPassword|accessBill|plaintextCredentials)["']?\s*:\s*(?:"[^"\n]+"|'[^'\n]+'|!0|true|\{|\[)/;
 
+/** A camelRun tenant key must stay on the server, never in a shipped bundle. */
+const CAMELRUN_KEY = /cr_live_[A-Za-z0-9._-]{8,}/;
+
 function textFiles(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -56,18 +59,23 @@ test('built bundles carry no legacy credential values', (t) => {
         false,
         `${path.relative(ROOT, file)} carries a legacy credential value`,
       );
+      assert.equal(
+        CAMELRUN_KEY.test(text),
+        false,
+        `${path.relative(ROOT, file)} carries a camelRun tenant key`,
+      );
     }
   }
   assert.ok(scanned > 0, 'at least one built text file was scanned');
 });
 
 test('the CSP connect sources fail closed without a valid Supabase URL', () => {
-  assert.equal(connectSources({}), "'self' https://openrouter.ai");
-  assert.equal(connectSources({ VITE_SUPABASE_URL: 'not a url' }), "'self' https://openrouter.ai");
-  assert.equal(connectSources({ VITE_SUPABASE_URL: 'http://example.supabase.co' }), "'self' https://openrouter.ai");
+  assert.equal(connectSources({}), "'self'");
+  assert.equal(connectSources({ VITE_SUPABASE_URL: 'not a url' }), "'self'");
+  assert.equal(connectSources({ VITE_SUPABASE_URL: 'http://example.supabase.co' }), "'self'");
   assert.equal(
     connectSources({ VITE_SUPABASE_URL: 'https://abc.supabase.co' }),
-    "'self' https://openrouter.ai https://abc.supabase.co wss://abc.supabase.co",
+    "'self' https://abc.supabase.co wss://abc.supabase.co",
   );
   assert.doesNotMatch(connectSources({ VITE_SUPABASE_URL: '' }), /\*/);
 });

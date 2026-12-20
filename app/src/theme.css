@@ -2297,6 +2297,9 @@ body::before {
   .card { padding: 11px 12px; }
   .metric { padding: 8px 10px; }
   .list-row { padding: 8px 12px; gap: 8px; }
+  .people-owed-grid { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 6px; padding: 6px 8px; }
+  .people-owed-item { padding: 4px 7px; border-radius: 7px; }
+  .people-owed-item .name, .people-owed-item .amount { font-size: clamp(11.5px, 3.1vw, 13px); }
   .toolbar { padding: 8px 10px; }
   .donut-block { padding: 10px 12px; gap: 12px; }
   .donut-foot { padding: 9px 12px 11px; }
@@ -2457,59 +2460,91 @@ body::before {
 
 @media (max-width: 720px) {
   .tx-table { display: none; }
-  .tx-cards { display: grid; gap: 8px; padding: 8px; }
+  .tx-cards { display: grid; gap: 6px; padding: 6px; }
   .tx-card {
+    display: grid;
+    gap: 5px;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 10px;
     background: var(--panel-2);
-    padding: 10px;
+    padding: 8px 9px;
   }
-  .tx-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  .tx-card-comment { display: block; font-size: 1rem; overflow-wrap: anywhere; }
-  .tx-card-amount { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .tx-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .tx-card-comment { display: block; font-size: 0.95rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .tx-card-sub { font-size: clamp(11px, 3.1vw, 12.5px); line-height: 1.3; }
+  .tx-card-amount { white-space: nowrap; font-size: 0.95rem; line-height: 1.25; font-variant-numeric: tabular-nums; font-weight: 650; }
   .tx-card-amount.pos { color: var(--accent); }
   .tx-card-amount.neg { color: var(--danger); }
-  .tx-card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-  .tx-card-actions { display: flex; gap: 6px; }
-  .tx-card-actions .btn { flex: 1; }
+  .tx-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px 6px; flex-wrap: wrap; }
+  .tx-card-meta { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; flex: 1 1 auto; min-width: 0; }
+  .tx-card-meta .badge { padding: 1px 6px; font-size: 10px; }
+  .tx-card-actions { display: flex; gap: 4px; flex: 0 0 auto; margin-left: auto; }
+  .tx-card-actions .btn { flex: 0 0 auto; min-height: 32px; padding: 3px 7px; font-size: 11.5px; border-radius: 7px; }
 }
 
 /* --------------------------------------- phone bills, accounts and cards */
 
-/* One card per bill, account and card on a phone, so every field and action is
-   inside the card instead of behind a sideways pan. */
+/* One card per bill, account, card, person and Monthly row on a phone, so
+   every field and action is inside the card instead of behind a sideways pan. */
 .row-cards { display: none; }
 
 @media (max-width: 720px) {
-  .bills-table, .accounts-table, .cards-table,
+  .bills-table, .accounts-table, .cards-table, .people-table,
   .dash-accounts-table, .dash-cards-table,
-  .bill-changes-table, .dash-bills-table { display: none; }
-  /* A phone screen holds more than two cards only when each one is tight: a
-     short gap, a thin padding and no stretched rows. */
-  .row-cards { display: grid; gap: 8px; padding: 8px; }
+  .bill-changes-table, .dash-bills-table,
+  .monthly-income-table, .monthly-expense-table, .monthly-bills-table,
+  .monthly-accounts-table, .monthly-people-table { display: none; }
+  /* A phone screen holds more cards only when each one is tight: a short gap,
+     thin padding and no stretched rows. */
+  .row-cards { display: grid; gap: 6px; padding: 6px; }
   .row-card {
     display: grid;
-    gap: 8px;
-    padding: 10px;
+    gap: 5px;
+    padding: 8px 9px;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 10px;
     background: var(--panel-2);
   }
-  .row-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  .row-card-name { min-width: 0; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
-  .row-card-name .table-input { width: 100%; font-size: 1rem; font-weight: 650; }
-  .row-card-amount { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+  .row-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .row-card-name { min-width: 0; font-size: 0.95rem; line-height: 1.25; font-weight: 650; overflow-wrap: anywhere; }
+  .row-card-name .table-input { width: 100%; padding: 2px 4px; font-size: 0.95rem; line-height: 1.25; font-weight: 650; }
+  .row-card-amount { white-space: nowrap; font-size: 0.95rem; line-height: 1.25; font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+  .row-card-amount .small { font-size: 10.5px; line-height: 1.2; font-weight: 500; }
   .row-card-amount.pos { color: var(--accent); }
   .row-card-amount.neg { color: var(--danger); }
-  .row-card-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 6px 8px; }
+  .row-card-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 4px 6px; }
   .row-card-fields > div { min-width: 0; }
   .row-card-fields input, .row-card-fields select { width: 100%; }
-  .row-card-field-label { display: block; margin-bottom: 2px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
-  .row-card-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: var(--phone-small); }
+  .row-card .table-input { padding: 2px 4px; line-height: 1.25; }
+  .row-card-fields .table-input:not(:focus) { border-color: var(--line); }
+  .row-card .select { min-height: 30px; padding: 3px 6px; }
+  .row-card-field-label { display: block; margin-bottom: 1px; color: var(--muted); font-size: 9.5px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.04em; }
+  .row-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; color: var(--muted); font-size: clamp(11.5px, 3.2vw, 13px); line-height: 1.3; }
+  .row-card-meta .badge { padding: 1px 6px; font-size: 10px; }
   .row-card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .row-card-actions .btn { flex: 1 1 auto; }
+  .row-card-actions .btn { flex: 1 1 auto; min-height: 32px; padding: 3px 8px; font-size: 12px; }
   .row-card-note { margin: 0; color: var(--muted); font-size: var(--phone-small); }
-  .row-card-check { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
+  .row-card-check { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; font-size: clamp(11.5px, 3.2vw, 13px); }
+  .row-card .bar { height: 5px; }
+  /* Account cards: Opening and Target sit on one line with their labels beside
+     the figures, and Active and Remove stay as compact row controls. */
+  .account-cards .row-card { gap: 4px; padding: 7px 8px; }
+  .account-cards .row-card-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+  .account-cards .row-card-fields > div { display: flex; align-items: center; gap: 4px; }
+  .account-cards .row-card-field-label { flex: 0 0 auto; margin: 0; }
+  .account-cards .row-card-fields input { flex: 1 1 auto; width: auto; min-width: 0; text-align: right; }
+  .account-cards .row-card-actions .btn,
+  .people-cards .row-card-actions .btn { flex: 0 0 auto; margin-left: auto; }
+  /* Monthly summary cards: one short line with a bar, or a single-line
+     account or person row, so a month fits in far less scrolling. */
+  .breakdown-cards .row-card { gap: 4px; padding: 6px 8px; }
+  .breakdown-cards .row-card header { align-items: baseline; }
+  .breakdown-cards .row-card-name,
+  .breakdown-cards .row-card-amount { font-size: clamp(12.5px, 3.4vw, 14px); }
+  .breakdown-cards .row-card-name { font-weight: 600; }
+  .mini-cards .row-card { gap: 4px; padding: 6px 8px; }
+  .mini-cards .row-card-name,
+  .mini-cards .row-card-amount { font-size: clamp(12.5px, 3.4vw, 14px); }
   .palette-head { padding: 6px 8px; }
 }
 

@@ -3,9 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildEngine, type Dataset } from '../core/engine.ts';
 import {
-  AI_DEFAULT_MODEL,
-  parseAiSettings,
-  parseAiSettingsRecord,
   applyAiAction,
   budgetSnapshot,
   parseAssistantReply,
@@ -13,43 +10,6 @@ import {
 
 const seed = JSON.parse(readFileSync(new URL('../data/workbook.json', import.meta.url), 'utf8')) as Dataset;
 const clone = () => structuredClone(seed);
-
-test('a missing or damaged key record means the free default model and no key', () => {
-  assert.deepEqual(parseAiSettings(null), { apiKey: '', model: AI_DEFAULT_MODEL });
-  assert.deepEqual(parseAiSettings('not json'), { apiKey: '', model: AI_DEFAULT_MODEL });
-  assert.deepEqual(parseAiSettings('[]'), { apiKey: '', model: AI_DEFAULT_MODEL });
-});
-
-test('a saved record is read as plaintext, sealed, or empty', () => {
-  assert.deepEqual(parseAiSettingsRecord(null), { kind: 'empty' });
-  assert.deepEqual(parseAiSettingsRecord('garbage'), { kind: 'empty' });
-  assert.deepEqual(parseAiSettingsRecord('{"apiKey":""}'), { kind: 'empty' });
-
-  assert.deepEqual(parseAiSettingsRecord(JSON.stringify({ apiKey: 'sk-or-plain' })), {
-    kind: 'plain',
-    settings: { apiKey: 'sk-or-plain', model: AI_DEFAULT_MODEL },
-  });
-  assert.deepEqual(parseAiSettingsRecord(JSON.stringify({ iv: 'abc', ciphertext: 'def' })), {
-    kind: 'sealed',
-    iv: 'abc',
-    ciphertext: 'def',
-  });
-});
-
-test('a saved key is read back with the default model unless one is set', () => {
-  assert.deepEqual(parseAiSettings(JSON.stringify({ apiKey: 'sk-or-test' })), {
-    apiKey: 'sk-or-test',
-    model: AI_DEFAULT_MODEL,
-  });
-  assert.deepEqual(parseAiSettings(JSON.stringify({ apiKey: 'sk-or-test', model: '  ' })), {
-    apiKey: 'sk-or-test',
-    model: AI_DEFAULT_MODEL,
-  });
-  assert.deepEqual(parseAiSettings(JSON.stringify({ apiKey: 'sk-or-test', model: 'anthropic/claude-sonnet-4' })), {
-    apiKey: 'sk-or-test',
-    model: 'anthropic/claude-sonnet-4',
-  });
-});
 
 test('a JSON reply keeps its text and valid actions', () => {
   const parsed = parseAssistantReply(JSON.stringify({
@@ -136,5 +96,5 @@ test('the budget snapshot carries figures but never the vault or a key', () => {
 
   assert.ok(snapshot.bills.length > 0);
   assert.ok(snapshot.view.accounts.length > 0);
-  assert.doesNotMatch(text, /sk-or|apiKey|password/i);
+  assert.doesNotMatch(text, /sk-or|apiKey|password|cr_live_/i);
 });
