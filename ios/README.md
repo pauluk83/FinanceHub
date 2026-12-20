@@ -52,7 +52,7 @@ no way to build or sign an iOS app on the Windows side alone.
    [USBIPD](https://learn.microsoft.com/windows/wsl/connect-usb) and confirm the phone is
    bound to WSL. If `AFCClient.muxError` appears, or installs die at "Connecting", use the
    mux relay below instead: USBIPD drops the phone whenever it locks.
-2. In WSL, install the Swift 6 toolchain from <https://swift.org/install/linux>.
+2. In WSL, install the Swift 6.4 toolchain from <https://swift.org/install/linux>.
 3. Install xtool following <https://xtool.sh/documentation/xtool/installation-linux>.
 4. Connect the iPhone, enable Developer Mode on it, and run:
 

@@ -47,24 +47,34 @@
   "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
-    "@supabase/supabase-js": "^2.119.0",
+    "@supabase/supabase-js": "^2.120.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "private": true,
+  "engines": {
+    "node": ">=26",
+    "npm": ">=11.15"
+  },
   "devDependencies": {
-    "@playwright/test": "^1.65.0",
-    "@vitejs/plugin-react": "^6.2.1",
-    "electron": "^45.2.3",
+    "@playwright/test": "^1.66.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.6",
-    "wrangler": "^4.170.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "wrangler": "^4.176.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "overrides": {
-    "minimatch@>=7.0.0 <11.0.1": "11.0.9",
-    "tar": "^8.1.0",
-    "ws": "^8.23.1"
+    "minimatch@>=7.0.0 <11.0.1": "11.0.19",
+    "semver@>=7.0.0 <7.8.6": "7.8.6",
+    "tar": "^8.1.10",
+    "ws": "^8.23.4"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261216.1": true,
+    "electron-winstaller@5.4.0": true
   }
 }

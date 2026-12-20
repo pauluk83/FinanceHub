@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.20",
-  "buildId": "54ef3328526d",
+  "buildId": "2b99ef23c558",
   "builtAt": "2026-12-20",
-  "builtAtTime": "2026-12-20T23:28:39.020Z",
+  "builtAtTime": "2026-12-20T23:51:42.026Z",
   "releases": [
     {
       "version": "2026.12.20",
@@ -20,7 +20,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Compact phone cards for transactions, people, monthly summaries and dashboard amounts",
             "Add FinanceHub's own AI agent hosted on camelRun and replace the OpenRouter key section",
             "First-run starter setup with rent, own and benefits answers, mortgage template, and a proactive money brief in the assistant",
-            "Ask home, income, benefits, bank accounts and common monthly bills with counts in first-run setup, and build the budget from the answers"
+            "Ask home, income, benefits, bank accounts and common monthly bills with counts in first-run setup, and build the budget from the answers",
+            "Upgrade the stack to Electron 45.8.2, React 19.3.1, Vite 8.4.4, TypeScript 7.1.2, Swift 6.4, npm 12 and ES2023"
           ]
         }
       ]

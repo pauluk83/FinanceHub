@@ -62,7 +62,14 @@ app still opens in local or demo mode without a Supabase account.
 
 ## Development
 
-Requirements: Node 26 (the TypeScript core runs directly through type stripping) and npm.
+Requirements: Node 26 (the TypeScript core runs directly through type stripping) and npm 12
+(minimum npm 11.15 for the `.npmrc` install policy and `allowScripts` approvals).
+
+npm 12 blocks remote tarballs and dependency install scripts by default. `.npmrc` allows
+tarball URLs declared in this `package.json` (the SheetJS CDN download), and `allowScripts`
+approves the reviewed install scripts for esbuild, workerd and electron-winstaller. After
+updating one of those packages, review its install script and run
+`npm install-scripts approve <package>` to approve the new version.
 
 ```bash
 npm install
