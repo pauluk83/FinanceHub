@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  authClient,
   authConfigured,
   authRedirectTo,
+  getAuthClient,
   onDesktopOAuthResult,
   passkeyErrorMessage,
   passkeysSupported,
@@ -13,7 +13,7 @@ import {
 import { BUNDLED_APP, HOSTED_WEB } from '../runtime';
 import { BrandMark } from '../brandMark';
 import { APP_VERSION } from '../version';
-import { APP_CHANGELOG } from '../appChangelog.generated';
+import { APP_BUILD } from '../appBuild.generated';
 import { GITHUB_REPO_URL } from '../installer';
 import { THEMES, themeLabel } from '../themeOptions';
 import { DEFAULT_THEME, readThemePreference, THEME_PREFERENCE_KEY, writeThemePreference } from '../themePreference';
@@ -179,7 +179,7 @@ export function AuthFrame({
             </nav>
           </div>
           <div className="auth-build" style={{ marginTop: 10, textAlign: 'center', color: 'var(--faint)', fontSize: 11 }}>
-            Running v{APP_VERSION} · build {APP_CHANGELOG.buildId}
+            Running v{APP_VERSION} · build {APP_BUILD.buildId}
           </div>
         </div>
       </main>
@@ -286,18 +286,27 @@ export function EmailVerificationPage({
   const [notice, setNotice] = useState<string | null>(null);
 
   const resend = async () => {
-    if (!authClient || !email) {
-      setNotice('Authentication is not configured for this build.');
+    if (!email) return;
+    const client = await getAuthClient().catch(() => null);
+    if (!client) {
+      setNotice(authConfigured
+        ? 'Secure sign-in could not load. Check your connection and try again.'
+        : 'Authentication is not configured for this build.');
       return;
     }
     setBusy(true);
-    const { error } = await authClient.auth.resend({
-      type: 'signup',
-      email,
-      options: { emailRedirectTo: authRedirectTo() },
-    });
-    setBusy(false);
-    setNotice(error ? authErrorMessage(error) : `Confirmation email sent to ${email}. Check your spam folder too.`);
+    try {
+      const { error } = await client.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: authRedirectTo() },
+      });
+      setNotice(error ? authErrorMessage(error) : `Confirmation email sent to ${email}. Check your spam folder too.`);
+    } catch (err) {
+      setNotice(authErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -329,18 +338,6 @@ export function EmailVerificationPage({
       </div>
       <p className="auth-security">Cloud sync stays off until the address is confirmed.</p>
     </AuthFrame>
-  );
-}
-
-export function AuthLoading() {
-  return (
-    <div className="auth-loading">
-      <BrandMark />
-      <div>
-        <strong>FinanceHub™</strong>
-        <span>Checking your secure session…</span>
-      </div>
-    </div>
   );
 }
 
@@ -415,8 +412,11 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
     setError(null);
     setNotice(null);
 
-    if (!authClient) {
-      setError('Authentication is not configured.');
+    const client = await getAuthClient().catch(() => null);
+    if (!client) {
+      setError(authConfigured
+        ? 'Secure sign-in could not load. Check your connection and try again.'
+        : 'Authentication is not configured.');
       return;
     }
 
@@ -433,13 +433,15 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
         return;
       }
       setBusy('email');
-      const { error: resetError } = await authClient.auth.resetPasswordForEmail(emailAddress, { redirectTo });
-      setBusy(null);
-      if (resetError) {
-        setError(authErrorMessage(resetError));
-        return;
+      try {
+        const { error: resetError } = await client.auth.resetPasswordForEmail(emailAddress, { redirectTo });
+        if (resetError) setError(authErrorMessage(resetError));
+        else setNotice('If an account exists for that address, a reset link is on its way.');
+      } catch (err) {
+        setError(authErrorMessage(err));
+      } finally {
+        setBusy(null);
       }
-      setNotice('If an account exists for that address, a reset link is on its way.');
       return;
     }
 
@@ -453,19 +455,24 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
         return;
       }
       setBusy('email');
-      const { data, error: signUpError } = await authClient.auth.signUp({
-        email: emailAddress,
-        password,
-        options: { emailRedirectTo: authRedirectTo() },
-      });
-      setBusy(null);
-      if (signUpError) {
-        setError(authErrorMessage(signUpError));
-        return;
-      }
-      if (!data.session) {
-        changeMode('signIn');
-        setNotice('Check your email to confirm the account, then sign in.');
+      try {
+        const { data, error: signUpError } = await client.auth.signUp({
+          email: emailAddress,
+          password,
+          options: { emailRedirectTo: authRedirectTo() },
+        });
+        if (signUpError) {
+          setError(authErrorMessage(signUpError));
+          return;
+        }
+        if (!data.session) {
+          changeMode('signIn');
+          setNotice('Check your email to confirm the account, then sign in.');
+        }
+      } catch (err) {
+        setError(authErrorMessage(err));
+      } finally {
+        setBusy(null);
       }
       return;
     }
@@ -475,9 +482,14 @@ export function LoginPage({ onContinueLocally, onTryDemo, onOpenPeoplePortal }: 
       return;
     }
     setBusy('email');
-    const { error: signInError } = await authClient.auth.signInWithPassword({ email: emailAddress, password });
-    setBusy(null);
-    if (signInError) setError(authErrorMessage(signInError));
+    try {
+      const { error: signInError } = await client.auth.signInWithPassword({ email: emailAddress, password });
+      if (signInError) setError(authErrorMessage(signInError));
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
@@ -657,8 +669,11 @@ export function RecoveryPage({ onComplete, onCancel }: { onComplete: () => void;
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    if (!authClient) {
-      setError('Authentication is not configured.');
+    const client = await getAuthClient().catch(() => null);
+    if (!client) {
+      setError(authConfigured
+        ? 'Secure sign-in could not load. Check your connection and try again.'
+        : 'Authentication is not configured.');
       return;
     }
     if (password.length < PASSWORD_MIN_LENGTH) {
@@ -670,13 +685,15 @@ export function RecoveryPage({ onComplete, onCancel }: { onComplete: () => void;
       return;
     }
     setBusy(true);
-    const { error: updateError } = await authClient.auth.updateUser({ password });
-    setBusy(false);
-    if (updateError) {
-      setError(authErrorMessage(updateError));
-      return;
+    try {
+      const { error: updateError } = await client.auth.updateUser({ password });
+      if (updateError) setError(authErrorMessage(updateError));
+      else onComplete();
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
+      setBusy(false);
     }
-    onComplete();
   };
 
   return (

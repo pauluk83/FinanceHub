@@ -17,6 +17,7 @@ import {
   hasLocalBudget,
   loadStateWithStatus,
   removeLocalBudget,
+  removePersistedValue,
   saveState,
   seedState,
   startEmptyCloudBudget,
@@ -30,8 +31,7 @@ import { NAV_GROUP_TIPS, buildNav, defaultNavItems, phoneTabItems } from './nav'
 import { providerDisplayName } from './providerSetup';
 import { Badge } from './components';
 import { APP_VERSION } from './version';
-import { APP_CHANGELOG } from './appChangelog.generated';
-import { deliverPushAlerts } from './push';
+import { APP_BUILD } from './appBuild.generated';
 import { scheduleNativeBudgetNotifications } from './nativeNotifications';
 import {
   isDesktopShell,
@@ -67,24 +67,30 @@ const Progress = lazy(() => import('./views/progress').then((m) => ({ default: m
 const RulesView = lazy(() => import('./views/rules').then((m) => ({ default: m.RulesView })));
 const Reports = lazy(() => import('./views/reports').then((m) => ({ default: m.Reports })));
 const Evidence = lazy(() => import('./views/evidence').then((m) => ({ default: m.Evidence })));
-import { AppChangelogPage, AppChangelogView } from './views/appChangelog';
+const AppChangelogPage = lazy(() => import('./views/appChangelog').then((m) => ({ default: m.AppChangelogPage })));
+const AppChangelogView = lazy(() => import('./views/appChangelog').then((m) => ({ default: m.AppChangelogView })));
 const Holidays = lazy(() => import('./views/holidays').then((m) => ({ default: m.Holidays })));
 const OnboardingView = lazy(() => import('./views/onboarding').then((m) => ({ default: m.OnboardingView })));
 const DataHealthView = lazy(() => import('./views/health').then((m) => ({ default: m.DataHealthView })));
 const NotificationsView = lazy(() => import('./views/notifications').then((m) => ({ default: m.NotificationsView })));
-import { PeoplePortalPage } from './views/peoplePortal';
-import { FeedbackDialog } from './views/feedback';
+const PeoplePortalPage = lazy(() => import('./views/peoplePortal').then((m) => ({ default: m.PeoplePortalPage })));
+const FeedbackDialog = lazy(() => import('./views/feedback').then((m) => ({ default: m.FeedbackDialog })));
 import { PORTAL_FEEDBACK_EVENT, readFeedbackForOwner, refreshPortalStatements, type PortalFeedback } from './portal';
-import { authClient, authConfigured, emailNeedsVerification, endSession, type Session } from './auth';
+import { authConfigured, emailNeedsVerification, endSession, getAuthClient, type Session } from './auth';
 import { registerCurrentDevice } from './devices';
-import { LegalPage } from './views/legal';
+const LegalPage = lazy(() => import('./views/legal').then((m) => ({ default: m.LegalPage })));
 import { legalRouteFromHash, type LegalDocId } from './legal';
-import { AuthLoading, EmailVerificationPage, LocalImportPrompt, LoginPage, ModeChooser, RecoveryPage } from './views/login';
+import { AuthLoading } from './views/authLoading';
+const EmailVerificationPage = lazy(() => import('./views/login').then((m) => ({ default: m.EmailVerificationPage })));
+const LocalImportPrompt = lazy(() => import('./views/login').then((m) => ({ default: m.LocalImportPrompt })));
+const LoginPage = lazy(() => import('./views/login').then((m) => ({ default: m.LoginPage })));
+const ModeChooser = lazy(() => import('./views/login').then((m) => ({ default: m.ModeChooser })));
+const RecoveryPage = lazy(() => import('./views/login').then((m) => ({ default: m.RecoveryPage })));
 import { BlockedStatePage } from './views/recovery';
 import { HOSTED_WEB } from './runtime';
 import { clearHostedCache, hostedClearBlocked, readPersistedValue } from './store';
 import { DEMO_USER_ID, demoState } from './demo';
-import { FirstRunTour } from './tour';
+const FirstRunTour = lazy(() => import('./tour').then((m) => ({ default: m.FirstRunTour })));
 import { t } from './i18n';
 import { useLocale } from './useLocale';
 import type { EncryptedVault, UnlockedVault } from './vault';
@@ -95,10 +101,9 @@ import {
   forgetStoredVaultPassphrase, lockIdleMinutes, readStoredVaultPassphrase, readWindowsHelloPreference,
   relockWindowsHello, verifyWindowsHello, windowsHelloAvailable, windowsHelloSupported, writeWindowsHelloPreference,
 } from './windowsHello';
-import { changedBudgetSections } from './budgetChangelog';
 import { appendAudit, diffRecords } from '../../core/audit';
 import { buildBudgetNotifications, unreadBudgetNotifications } from '../../core/notifications';
-import { AppLockScreen } from './views/appLock';
+const AppLockScreen = lazy(() => import('./views/appLock').then((m) => ({ default: m.AppLockScreen })));
 import { useToday } from './useToday';
 import {
   isNativeShell, onNativeAdd, onNativeFile, onNativeFileError, onNativeLinkError, onNativeLockChange,
@@ -108,11 +113,58 @@ import {
 import { queueIncomingImport } from './incomingImport';
 import { queueQuickAdd, type QuickAddDraft } from './quickAdd';
 import { onPrintFailure } from './print';
-import { retireLegacyAiKey } from './aiClient';
 import { starterSetupActive, subscribeStarterDraft } from './starterSetup';
 import { PhoneMore } from './phoneMore';
-import { BridgeShell } from './bridge/BridgeShell';
+const BridgeShell = lazy(() => import('./bridge/BridgeShell').then((m) => ({ default: m.BridgeShell })));
 import { BRIDGE_PREFERENCE_KEY, readBridgeChoice, writeBridgeChoice } from './bridge/bridgeMode';
+
+// Hovering or focusing a menu item starts its screen download before the click,
+// so moving between sections is instant without loading every screen up front.
+const VIEW_PREFETCH: Record<string, () => Promise<unknown>> = {
+  dashboard: () => import('./views/overview'),
+  setup: () => import('./views/onboarding'),
+  monthly: () => import('./views/overview'),
+  income: () => import('./views/overview'),
+  monthEnd: () => import('./views/overview'),
+  netWorth: () => import('./views/netWorth'),
+  calendar: () => import('./views/calendar'),
+  forecast: () => import('./views/forecast'),
+  progress: () => import('./views/progress'),
+  reports: () => import('./views/reports'),
+  evidence: () => import('./views/evidence'),
+  rules: () => import('./views/rules'),
+  transactions: () => import('./views/money'),
+  accounts: () => import('./views/money'),
+  cards: () => import('./views/money'),
+  people: () => import('./views/money'),
+  bills: () => import('./views/money'),
+  debts: () => import('./views/debts'),
+  savings: () => import('./views/savings'),
+  holidays: () => import('./views/holidays'),
+  rent: () => import('./views/providers'),
+  statements: () => import('./views/providers'),
+  water: () => import('./views/providers'),
+  councilTax: () => import('./views/providers'),
+  parkXmas: () => import('./views/providers'),
+  pureCremation: () => import('./views/providers'),
+  ovo: () => import('./views/providers'),
+  o2: () => import('./views/providers'),
+  virgin: () => import('./views/providers'),
+  import: () => import('./views/tools'),
+  health: () => import('./views/health'),
+  alerts: () => import('./views/notifications'),
+  settings: () => import('./views/tools'),
+  appChangelog: () => import('./views/appChangelog'),
+  changelog: () => import('./views/tools'),
+  assistant: () => import('./views/assistant'),
+  guides: () => import('./views/tools'),
+};
+
+function prefetchView(id: string): void {
+  if (typeof navigator !== 'undefined' && (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  const load = VIEW_PREFETCH[id];
+  if (load) void load().catch(() => {});
+}
 
 const SUBTITLES: Record<string, string> = {
   setup: 'First-run setup, templates and clean-start help — ongoing changes live in Settings',
@@ -217,9 +269,9 @@ function detailedMonthLockChange(before: Dataset, after: Dataset): ChangeSummary
 }
 
 function changeSummary(before: Dataset, after: Dataset): ChangeSummary | null {
-  // Ordinary edits no longer write a "Budget change — ..." row for every save;
-  // only a month-end close still records its own detailed history entry.
-  if (!changedBudgetSections(before, after).includes('Month locks')) return null;
+  // Only a month-end close writes its own detailed history entry. Ordinary
+  // edits used to serialize every budget section here just to check for month
+  // locks; the month-lock comparison alone is all this needs.
   return detailedMonthLockChange(before, after);
 }
 
@@ -785,6 +837,20 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   // Re-render the shell when the language changes in Settings.
   useLocale();
   const today = useToday();
+  // Warm the two most-used screens once the current screen is idle, so the
+  // first move to the log or month-end does not wait for a chunk download.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const run = () => { prefetchView('transactions'); prefetchView('monthEnd'); };
+    const requestIdle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    const handle = requestIdle ? requestIdle(run, { timeout: 4000 }) : window.setTimeout(run, 1500);
+    return () => {
+      const cancelIdle = (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+      if (cancelIdle && requestIdle) cancelIdle(handle);
+      else window.clearTimeout(handle);
+    };
+  }, []);
   const engine = useMemo(() => buildEngine(state.dataset, { today }), [state.dataset, today]);
   const yearOptions = useMemo(() => availableYears(state.dataset), [state.dataset]);
   useEffect(() => {
@@ -905,7 +971,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
 
   // Records this install in the account's device list, and refreshes last-seen hourly.
   useEffect(() => {
-    if (user.local || demo || !authClient) return;
+    if (user.local || demo || !authConfigured) return;
     let disposed = false;
     const touch = () => {
       if (disposed) return;
@@ -1079,7 +1145,8 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   // The AI section now uses the FinanceHub agent hosted on camelRun. Remove the
   // OpenRouter key record the previous assistant kept on this device.
   useEffect(() => {
-    void retireLegacyAiKey(user.id);
+    // Clear any key left by the old AI section without loading the AI chunk.
+    void removePersistedValue(`financehub.ai.v1:${user.id}`).catch(() => {});
   }, [user.id]);
 
   const manualSync = async () => {
@@ -1097,18 +1164,20 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
 
   if (appLocked && (appLock || helloEnabled)) {
     return (
-      <AppLockScreen
-        config={appLock}
-        helloAvailable={helloAvailable}
-        helloEnabled={helloEnabled}
-        vault={state.vault ?? null}
-        onHelloUnlock={helloUnlock}
-        onUnlocked={() => setAppLocked(false)}
-        onRemoved={() => {
-          if (appLock) void setAppLock(null);
-          else { setHelloEnabled(false); setAppLocked(false); }
-        }}
-      />
+      <Suspense fallback={<AuthLoading />}>
+        <AppLockScreen
+          config={appLock}
+          helloAvailable={helloAvailable}
+          helloEnabled={helloEnabled}
+          vault={state.vault ?? null}
+          onHelloUnlock={helloUnlock}
+          onUnlocked={() => setAppLocked(false)}
+          onRemoved={() => {
+            if (appLock) void setAppLock(null);
+            else { setHelloEnabled(false); setAppLocked(false); }
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -1223,7 +1292,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   // alert once, so a re-render or a second tab cannot push it again.
   const pushSignature = budgetNotifications.map((notification) => notification.id).join('|');
   useEffect(() => {
-    void deliverPushAlerts(budgetNotifications);
+    void import('./push').then((m) => m.deliverPushAlerts(budgetNotifications)).catch(() => {});
     // The ids are the identity of this alert set; the array itself is new each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pushSignature]);
@@ -1344,6 +1413,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
         </div>
       )}
       {bridge ? (
+        <Suspense fallback={<AuthLoading />}>
         <BridgeShell
           nav={visibleNav}
           currentId={current.id}
@@ -1372,6 +1442,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
           {notices}
           {viewPanel}
         </BridgeShell>
+        </Suspense>
       ) : (
         <>
       <aside className="sidebar">
@@ -1393,10 +1464,10 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
               <span aria-hidden="true">{rail ? '»' : '«'}</span>
             </button>
           </div>
-          <div className="deck-line" title={`Build ${APP_CHANGELOG.buildId} · built ${APP_CHANGELOG.builtAt.slice(0, 10)}`}>
+          <div className="deck-line" title={`Build ${APP_BUILD.buildId} · built ${APP_BUILD.builtAt.slice(0, 10)}`}>
             <span className="deck-pulse" aria-hidden="true" />
-            <span>build {APP_CHANGELOG.buildId}</span>
-            <span className="deck-ver">{APP_CHANGELOG.builtAt.slice(0, 10)}</span>
+            <span>build {APP_BUILD.buildId}</span>
+            <span className="deck-ver">{APP_BUILD.builtAt.slice(0, 10)}</span>
           </div>
         </div>
         <nav className="nav" aria-label="Sections">
@@ -1424,9 +1495,9 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
                       key={item.id}
                       className={`nav-item ${view === item.id ? 'active' : ''}`}
                       onClick={() => { navigate(item.id); hideNavTip(); }}
-                      onMouseEnter={(event) => showNavTip(event, item.label, item.tip)}
+                      onMouseEnter={(event) => { prefetchView(item.id); showNavTip(event, item.label, item.tip); }}
                       onMouseLeave={hideNavTip}
-                      onFocus={(event) => showNavTip(event, item.label, item.tip)}
+                      onFocus={(event) => { prefetchView(item.id); showNavTip(event, item.label, item.tip); }}
                       onBlur={hideNavTip}
                       aria-current={view === item.id ? 'page' : undefined}
                     >
@@ -1670,6 +1741,8 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
                   key={item.id}
                   className={`palette-item ${index === 0 ? 'active' : ''}`}
                   autoFocus={index === 0}
+                  onMouseEnter={() => prefetchView(item.id)}
+                  onFocus={() => prefetchView(item.id)}
                   onClick={() => { navigate(item.id); setPalette(false); }}
                 >
                   <span>{item.label}</span>
@@ -1682,16 +1755,22 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
       )}
 
       {feedbackTab && !demo && (
-        <FeedbackDialog
-          ownerId={user.id}
-          author={localAccount?.email ?? user.email ?? (user.local ? 'Local workspace' : 'FinanceHub user')}
-          initialTab={feedbackTab}
-          onClose={() => setFeedbackTab(null)}
-          notify={notify}
-        />
+        <Suspense fallback={null}>
+          <FeedbackDialog
+            ownerId={user.id}
+            author={localAccount?.email ?? user.email ?? (user.local ? 'Local workspace' : 'FinanceHub user')}
+            initialTab={feedbackTab}
+            onClose={() => setFeedbackTab(null)}
+            notify={notify}
+          />
+        </Suspense>
       )}
 
-      {tourOpen && <FirstRunTour onDone={closeTour} onOpenSample={demo ? undefined : onOpenDemo} />}
+      {tourOpen && (
+        <Suspense fallback={null}>
+          <FirstRunTour onDone={closeTour} onOpenSample={demo ? undefined : onOpenDemo} />
+        </Suspense>
+      )}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
@@ -1700,9 +1779,13 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
 export default function App() {
   useShellHeight();
   const [session, setSession] = useState<Session | null>(null);
-  const [authLoading, setAuthLoading] = useState(authConfigured);
-  const [recovery, setRecovery] = useState(false);
   const [storageMode, setStorageMode] = useState<StorageMode | null>(readStorageMode);
+  const [authLoading, setAuthLoading] = useState(() => authConfigured && (HOSTED_WEB || readStorageMode() === 'cloud'));
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authAttempt, setAuthAttempt] = useState(0);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const [recovery, setRecovery] = useState(false);
   const [demo, setDemo] = useState(false);
   const [localImportResolved, setLocalImportResolved] = useState(false);
   const [localImportError, setLocalImportError] = useState<string | null>(null);
@@ -1751,41 +1834,59 @@ export default function App() {
   }, [storageMode]);
 
   useEffect(() => {
-    if (!authClient) {
+    // Local-only workspaces and the desktop mode chooser never load the Supabase
+    // SDK. It is fetched only when a cloud session is actually needed.
+    if (!authConfigured || !(HOSTED_WEB || storageMode === 'cloud')) {
       setAuthLoading(false);
+      setAuthError(null);
       return;
     }
 
     let mounted = true;
-    const { data: { subscription } } = authClient.auth.onAuthStateChange((event, nextSession) => {
+    let unsubscribe: (() => void) | null = null;
+    setAuthError(null);
+    if (!sessionRef.current) setAuthLoading(true);
+    void getAuthClient().then((client) => {
       if (!mounted) return;
-      if (event === 'SIGNED_OUT') {
-        setSession(null);
-        setRecovery(false);
-      } else if (event === 'PASSWORD_RECOVERY') {
-        setSession(nextSession);
-        setRecovery(true);
-      } else if (nextSession) {
-        setSession(nextSession);
+      if (!client) {
+        setAuthLoading(false);
+        return;
       }
+      const { data: { subscription } } = client.auth.onAuthStateChange((event, nextSession) => {
+        if (!mounted) return;
+        if (event === 'SIGNED_OUT') {
+          setSession(null);
+          setRecovery(false);
+        } else if (event === 'PASSWORD_RECOVERY') {
+          setSession(nextSession);
+          setRecovery(true);
+        } else if (nextSession) {
+          setSession(nextSession);
+        }
+        setAuthLoading(false);
+      });
+      unsubscribe = () => subscription.unsubscribe();
+
+      client.auth.getSession()
+        .then(({ data }) => {
+          if (!mounted) return;
+          setSession((current) => current ?? data.session);
+          setAuthLoading(false);
+        })
+        .catch(() => {
+          if (mounted) setAuthLoading(false);
+        });
+    }).catch(() => {
+      if (!mounted) return;
+      setAuthError('Secure sign-in could not load. Check your connection and try again.');
       setAuthLoading(false);
     });
 
-    authClient.auth.getSession()
-      .then(({ data }) => {
-        if (!mounted) return;
-        setSession((current) => current ?? data.session);
-        setAuthLoading(false);
-      })
-      .catch(() => {
-        if (mounted) setAuthLoading(false);
-      });
-
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+      unsubscribe?.();
     };
-  }, []);
+  }, [storageMode, authAttempt]);
 
   const [presence, setPresence] = useState<{ hasLocal: boolean; hasAccount: boolean } | null>(null);
 
@@ -1853,7 +1954,13 @@ export default function App() {
     setLocalImportError(null);
   };
 
-  const handleLocalExit = () => setStorageMode('cloud');
+  // Entering the cloud workspace from local may need the auth SDK; show the
+  // loading screen immediately instead of flashing the login page first.
+  const enterCloudWorkspace = () => {
+    if (authConfigured && !session) setAuthLoading(true);
+    setStorageMode('cloud');
+  };
+  const handleLocalExit = enterCloudWorkspace;
 
   const chooseWorkspace = async (mode: 'account' | 'local') => {
     setDemo(false);
@@ -1870,24 +1977,24 @@ export default function App() {
       setStorageMode('local');
       return;
     }
-    setStorageMode('cloud');
+    enterCloudWorkspace();
   };
 
   const syncLocalBudget = async () => {
     if (!session) return;
     if (await hasAccountState(session.user.id)) {
       setLocalImportError('The account already has a saved cloud budget. Use Exit to open it instead of overwriting it.');
-      setStorageMode('cloud');
+      enterCloudWorkspace();
       return;
     }
     if (!(await claimLocalBudget(session.user.id))) {
       setLocalImportError('The local budget could not be read. It has not been uploaded or changed.');
-      setStorageMode('cloud');
+      enterCloudWorkspace();
       return;
     }
     setLocalImportError(null);
     setLocalImportResolved(true);
-    setStorageMode('cloud');
+    enterCloudWorkspace();
   };
 
   const handleLocalSignOut = async () => {
@@ -1942,7 +2049,7 @@ export default function App() {
         email: session.user.email ?? null,
         canSync: presence !== null && !presence.hasAccount,
         onSync: syncLocalBudget,
-        onExit: () => setStorageMode('cloud'),
+        onExit: enterCloudWorkspace,
         onLogout: () => void handleLocalSignOut(),
         canRemoveLocal: !localCopyRemoved && presence?.hasLocal === true && presence?.hasAccount === true,
         onRemoveLocal: removeLocalCopy,
@@ -1955,13 +2062,13 @@ export default function App() {
   };
 
   if (appChangelogRoute) {
-    return <AppChangelogPage onClose={closeAppChangelog} />;
+    return <Suspense fallback={<AuthLoading />}><AppChangelogPage onClose={closeAppChangelog} /></Suspense>;
   }
   if (legalRoute) {
-    return <LegalPage initial={legalRoute} onClose={closeLegal} />;
+    return <Suspense fallback={<AuthLoading />}><LegalPage initial={legalRoute} onClose={closeLegal} /></Suspense>;
   }
   if (peopleRoute) {
-    return <PeoplePortalPage onExit={closePeoplePortal} />;
+    return <Suspense fallback={<AuthLoading />}><PeoplePortalPage onExit={closePeoplePortal} /></Suspense>;
   }
   if (demo) {
     return (
@@ -1975,11 +2082,13 @@ export default function App() {
   }
   if (session && !recovery && emailNeedsVerification(session.user)) {
     return (
-      <EmailVerificationPage
-        email={session.user.email ?? null}
-        onSignOut={() => void handleSignOut()}
-        onUseLocally={() => void handleLocalSignOut()}
-      />
+      <Suspense fallback={<AuthLoading />}>
+        <EmailVerificationPage
+          email={session.user.email ?? null}
+          onSignOut={() => void handleSignOut()}
+          onUseLocally={() => void handleLocalSignOut()}
+        />
+      </Suspense>
     );
   }
   if (storageMode === 'local') {
@@ -1994,24 +2103,46 @@ export default function App() {
     );
   }
   if (authLoading) return <AuthLoading />;
+  if (authError) {
+    return (
+      <div className="auth-loading" role="alert">
+        <BrandMark />
+        <div>
+          <strong>FinanceHub™</strong>
+          <span>{authError}</span>
+          <button className="btn primary" type="button" onClick={() => setAuthAttempt((count) => count + 1)}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (!storageMode) {
-    return <ModeChooser cloudAvailable={authConfigured} onChoose={setStorageMode} />;
+    return (
+      <Suspense fallback={<AuthLoading />}>
+        <ModeChooser cloudAvailable={authConfigured} onChoose={setStorageMode} />
+      </Suspense>
+    );
   }
   if (!session) {
     return (
-      <LoginPage
-        onContinueLocally={HOSTED_WEB ? undefined : () => setStorageMode('local')}
-        onTryDemo={() => setDemo(true)}
-        onOpenPeoplePortal={openPeoplePortal}
-      />
+      <Suspense fallback={<AuthLoading />}>
+        <LoginPage
+          onContinueLocally={HOSTED_WEB ? undefined : () => setStorageMode('local')}
+          onTryDemo={() => setDemo(true)}
+          onOpenPeoplePortal={openPeoplePortal}
+        />
+      </Suspense>
     );
   }
   if (recovery) {
     return (
-      <RecoveryPage
-        onComplete={() => setRecovery(false)}
-        onCancel={() => void handleRecoveryCancel()}
-      />
+      <Suspense fallback={<AuthLoading />}>
+        <RecoveryPage
+          onComplete={() => setRecovery(false)}
+          onCancel={() => void handleRecoveryCancel()}
+        />
+      </Suspense>
     );
   }
 
@@ -2031,14 +2162,16 @@ export default function App() {
 
   if (needsLocalImport && session) {
     return (
-      <LocalImportPrompt
-        email={session.user.email ?? null}
-        error={localImportError}
-        onImport={importLocalBudget}
-        onStartEmpty={startEmptyCloud}
-        onKeepLocal={keepLocalOnly}
-        onSignOut={() => void handleSignOut()}
-      />
+      <Suspense fallback={<AuthLoading />}>
+        <LocalImportPrompt
+          email={session.user.email ?? null}
+          error={localImportError}
+          onImport={importLocalBudget}
+          onStartEmpty={startEmptyCloud}
+          onKeepLocal={keepLocalOnly}
+          onSignOut={() => void handleSignOut()}
+        />
+      </Suspense>
     );
   }
 

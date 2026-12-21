@@ -7,7 +7,7 @@ import { billSheetsFor } from '../billSheets';
 import { lastBackupExportedAt, latestRestorePointAt } from '../backupStore';
 import { buildSupportBundle } from '../supportBundle';
 import { crashSummary } from '../crashJournal';
-import { APP_CHANGELOG } from '../appChangelog.generated';
+import { APP_BUILD } from '../appBuild.generated';
 import { duplicateGroups } from '../../../core/importDedupe';
 import { mergeDuplicateRows, mergedRows, unmergeTransaction } from '../../../core/cleanup';
 import { dateUk, download, gbp, todayIso } from '../format';
@@ -103,7 +103,7 @@ export function DataHealthView({ ds, engine, go, notify, update, syncConflicts, 
     const bundle = buildSupportBundle({
       ds,
       report,
-      app: { version: APP_CHANGELOG.version, buildId: APP_CHANGELOG.buildId, builtAt: APP_CHANGELOG.builtAt },
+      app: { version: APP_BUILD.version, buildId: APP_BUILD.buildId, builtAt: APP_BUILD.builtAt },
       conflicts: syncConflicts.length,
       crashes: crashSummary(),
       backup: {

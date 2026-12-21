@@ -10,7 +10,7 @@
  * can never invent a bill or an amount. Nothing here runs in the Electron build:
  * it has no service worker and no push permission.
  */
-import { authClient, authConfigured } from './auth';
+import { authConfigured, getAuthClient } from './auth';
 import { readPersistedValue, writePersistedValue } from './store';
 import { PUSH_PUBLIC_KEY } from './pushConfig';
 import { pushAlerts, type PushAlert } from '../../core/push';
@@ -50,8 +50,9 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 async function session(): Promise<{ userId: string; accessToken: string } | null> {
-  if (!authClient) return null;
-  const { data } = await authClient.auth.getSession();
+  const supabase = await getAuthClient();
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
   const userId = data.session?.user?.id;
   const accessToken = data.session?.access_token;
   return userId && accessToken ? { userId, accessToken } : null;
@@ -92,7 +93,9 @@ export async function enablePush(): Promise<string> {
     throw new Error('The browser did not return a usable subscription.');
   }
 
-  const { error } = await authClient!.from(TABLE).upsert({
+  const supabase = await getAuthClient();
+  if (!supabase) throw new Error('Sign in to turn on push.');
+  const { error } = await supabase.from(TABLE).upsert({
     user_id: who.userId,
     endpoint: serialised.endpoint,
     p256dh: keys.p256dh,
@@ -110,7 +113,8 @@ export async function disablePush(): Promise<string> {
   if (!subscription) return 'This device is not subscribed.';
   const endpoint = subscription.endpoint;
   await subscription.unsubscribe();
-  if (authClient) await authClient.from(TABLE).delete().eq('endpoint', endpoint);
+  const supabase = await getAuthClient();
+  if (supabase) await supabase.from(TABLE).delete().eq('endpoint', endpoint);
   return 'Push is off for this device.';
 }
 

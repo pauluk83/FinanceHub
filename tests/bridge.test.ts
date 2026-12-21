@@ -138,8 +138,8 @@ test('the menu has no search box and the sidebar shows the build and last sync',
   assert.doesNotMatch(appSource, /Search sections and this budget/);
   assert.match(appSource, /\{allItems\.map\(\(item, index\) => \(/);
   assert.doesNotMatch(appSource, /FH CONSOLE/);
-  assert.match(appSource, /build \{APP_CHANGELOG\.buildId\}/);
-  assert.match(appSource, /APP_CHANGELOG\.builtAt\.slice\(0, 10\)/);
+  assert.match(appSource, /build \{APP_BUILD\.buildId\}/);
+  assert.match(appSource, /APP_BUILD\.builtAt\.slice\(0, 10\)/);
   assert.match(appSource, /Last sync \$\{sync\.lastSyncedAt/);
   // The bottom of the sidebar no longer carries the version number or the link.
   assert.doesNotMatch(appSource, /v\{APP_VERSION\}<\/span>/);

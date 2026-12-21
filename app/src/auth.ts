@@ -1,4 +1,4 @@
-import { createClient, type Session, type SupabaseClient, type User } from '@supabase/supabase-js';
+import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '../publicSupabase';
 import { isNativeShell, startNativeOAuth } from './nativeShell';
 
@@ -134,9 +134,9 @@ async function restorePendingVerifiers(): Promise<void> {
  * by the time the browser comes back, so the exchange can fail even though the
  * verifier was written. This uses the same documented token endpoint.
  */
-async function exchangeWithSavedVerifier(code: string): Promise<boolean> {
+async function exchangeWithSavedVerifier(code: string, client: SupabaseClient): Promise<boolean> {
   const saved = await readVerifierBackup();
-  if (!saved || !authClient) return false;
+  if (!saved) return false;
   let verifier: string;
   try {
     const parsed = JSON.parse(saved.value) as unknown;
@@ -154,7 +154,7 @@ async function exchangeWithSavedVerifier(code: string): Promise<boolean> {
     if (!response.ok) return false;
     const session = await response.json() as { access_token?: unknown; refresh_token?: unknown };
     if (typeof session.access_token !== 'string' || typeof session.refresh_token !== 'string') return false;
-    const { error } = await authClient.auth.setSession({
+    const { error } = await client.auth.setSession({
       access_token: session.access_token,
       refresh_token: session.refresh_token,
     });
@@ -181,18 +181,6 @@ export function onDesktopOAuthResult(listener: DesktopOAuthListener): () => void
   return () => { desktopOAuthListeners.delete(listener); };
 }
 
-export const authClient: SupabaseClient | null = authConfigured
-  ? createClient(url as string, anonKey as string, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        flowType: 'pkce',
-        ...(sessionStorage ? { storage: sessionStorage } : {}),
-      },
-    })
-  : null;
-
 export type AuthProvider = 'google';
 export type { Session };
 
@@ -215,7 +203,8 @@ export function authRedirectTo(): string {
 /** Codes already exchanged: a repeated loopback request would reuse a spent code. */
 const handledCodes = new Set<string>();
 
-if (authClient && desktopBridge?.oauth) {
+function attachDesktopOAuth(client: SupabaseClient): void {
+  if (!desktopBridge?.oauth) return;
   desktopBridge.oauth.onCallback(({ code, error }) => {
     if (error || !code) {
       const failure = error || 'missing authorization code';
@@ -229,17 +218,17 @@ if (authClient && desktopBridge?.oauth) {
     void (async () => {
       await restorePendingVerifiers();
       const flowId = pendingFlowId;
-      let { error: exchangeError } = await authClient.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
+      let { error: exchangeError } = await client.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
       // A missing verifier is thrown before any network call, so a retry cannot
       // spend the code twice.
       if (exchangeError?.name === 'AuthPKCECodeVerifierMissingError') {
         await restorePendingVerifiers();
-        ({ error: exchangeError } = await authClient.auth.exchangeCodeForSession(
+        ({ error: exchangeError } = await client.auth.exchangeCodeForSession(
           code,
           flowId ? { flowId } : undefined,
         ));
       }
-      if (exchangeError?.name === 'AuthPKCECodeVerifierMissingError' && await exchangeWithSavedVerifier(code)) {
+      if (exchangeError?.name === 'AuthPKCECodeVerifierMissingError' && await exchangeWithSavedVerifier(code, client)) {
         exchangeError = null;
       }
       if (exchangeError) {
@@ -254,15 +243,49 @@ if (authClient && desktopBridge?.oauth) {
   });
 }
 
+let clientPromise: Promise<SupabaseClient | null> | null = null;
+
+async function createAuthClient(): Promise<SupabaseClient | null> {
+  if (!authConfigured) return null;
+  const { createClient } = await import('@supabase/supabase-js');
+  const client = createClient(url as string, anonKey as string, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: 'pkce',
+      ...(sessionStorage ? { storage: sessionStorage } : {}),
+    },
+  });
+  attachDesktopOAuth(client);
+  return client;
+}
+
+/**
+ * Loads the Supabase SDK only when cloud auth, sync or storage is actually
+ * needed. Local-only and demo workspaces never call this, so startup does not
+ * download, parse or run the auth, database, storage and realtime clients.
+ */
+export function getAuthClient(): Promise<SupabaseClient | null> {
+  if (!clientPromise) {
+    clientPromise = createAuthClient().catch((error) => {
+      clientPromise = null;
+      throw error;
+    });
+  }
+  return clientPromise;
+}
+
 export async function signInWithProvider(provider: AuthProvider): Promise<void> {
-  if (!authClient) throw new Error('Authentication is not configured.');
+  const client = await getAuthClient();
+  if (!client) throw new Error('Authentication is not configured.');
   const redirectTo = isNativeShell() ? NATIVE_OAUTH_REDIRECT : authRedirectTo();
   if (!redirectTo) throw new Error('Social sign-in needs the web app or a registered desktop callback.');
 
   const options = { redirectTo };
 
   if (desktopBridge?.oauth) {
-    const { data, error } = await authClient.auth.signInWithOAuth({
+    const { data, error } = await client.auth.signInWithOAuth({
       provider,
       options: { ...options, skipBrowserRedirect: true },
     });
@@ -276,7 +299,7 @@ export async function signInWithProvider(provider: AuthProvider): Promise<void> 
   // because Google refuses its consent screen inside an embedded web view. The
   // PKCE verifier stays in this page's storage; only the code travels back.
   if (isNativeShell()) {
-    const { data, error } = await authClient.auth.signInWithOAuth({
+    const { data, error } = await client.auth.signInWithOAuth({
       provider,
       options: { ...options, skipBrowserRedirect: true },
     });
@@ -289,12 +312,12 @@ export async function signInWithProvider(provider: AuthProvider): Promise<void> 
     const code = callback.searchParams.get('code');
     if (!code) throw new Error('Sign-in did not return an authorization code.');
 
-    const { error: exchangeError } = await authClient.auth.exchangeCodeForSession(code);
+    const { error: exchangeError } = await client.auth.exchangeCodeForSession(code);
     if (exchangeError) throw exchangeError;
     return;
   }
 
-  const { error } = await authClient.auth.signInWithOAuth({ provider, options });
+  const { error } = await client.auth.signInWithOAuth({ provider, options });
   if (error) throw error;
 }
 
@@ -354,17 +377,19 @@ export function passkeyErrorMessage(error: unknown): string {
 }
 
 export async function signInWithPasskey(): Promise<void> {
-  if (!authClient) throw new Error('Authentication is not configured.');
+  const client = await getAuthClient();
+  if (!client) throw new Error('Authentication is not configured.');
   if (!passkeysSupported()) throw new Error('This browser does not support passkeys.');
-  const { error } = await authClient.auth.signInWithPasskey();
+  const { error } = await client.auth.signInWithPasskey();
   if (error) throw error;
 }
 
 export async function endSession(): Promise<void> {
-  if (!authClient) return;
-  const { error } = await authClient.auth.signOut();
+  const client = await getAuthClient();
+  if (!client) return;
+  const { error } = await client.auth.signOut();
   if (!error) return;
   // Clear the local session even if the network sign-out failed.
-  await authClient.auth.signOut({ scope: 'local' });
+  await client.auth.signOut({ scope: 'local' });
   throw error;
 }

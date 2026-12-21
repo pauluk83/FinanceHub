@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { APP_CHANGELOG } from '../appChangelog.generated';
+import { APP_BUILD } from '../appBuild.generated';
 import { APP_VERSION } from '../version';
 import { installerDownloadUrl } from '../installer';
 import { BrandMark } from '../brandMark';
@@ -76,7 +76,7 @@ export function UpdatePanel({ state, ...actions }: { state: DesktopUpdateState }
               {phase === 'ready' ? 'Ready to restart' : phase === 'installing' ? 'Installing update' : `Version ${version} is available`}
             </h2>
             <div className="muted small">
-              Installed: v{state.currentVersion ?? APP_VERSION} · build {state.currentBuildId ?? APP_CHANGELOG.buildId}
+              Installed: v{state.currentVersion ?? APP_VERSION} · build {state.currentBuildId ?? APP_BUILD.buildId}
               {' '}→ Latest: v{version} · build {state.buildId ?? '—'}
             </div>
           </div>
@@ -195,7 +195,7 @@ export function AppUpdatePrompt() {
     const unsubscribe = bridge.onState((next) => {
       if (alive) setState(next);
     });
-    bridge.check({ version: APP_VERSION, buildId: APP_CHANGELOG.buildId, builtAt: APP_CHANGELOG.builtAtTime })
+    bridge.check({ version: APP_VERSION, buildId: APP_BUILD.buildId, builtAt: APP_BUILD.builtAtTime })
       .then((next) => { if (alive) setState(next); })
       .catch(() => { /* A launch check is best-effort and must not block the app. */ });
     return () => {

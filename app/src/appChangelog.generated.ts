@@ -4,11 +4,23 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; builtAtTime: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.20",
-  "buildId": "2b99ef23c558",
-  "builtAt": "2026-12-20",
-  "builtAtTime": "2026-12-20T23:51:42.026Z",
+  "version": "2026.12.21",
+  "buildId": "2cf10e6fafbd",
+  "builtAt": "2026-12-21",
+  "builtAtTime": "2026-12-21T00:24:50.985Z",
   "releases": [
+    {
+      "version": "2026.12.21",
+      "date": "21 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Slimmed startup: the entry script is about 41% smaller, secondary screens and cloud auth load on demand, navigation prefetches on hover, and edits no longer scan the whole budget."
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.20",
       "date": "20 December 2026",

@@ -8,7 +8,7 @@
  */
 import { parseAssistantReply, type AiReply } from './ai.ts';
 import { parseGuessReply, type Guess, type GuessRequest } from './aiImport.ts';
-import { authClient } from './auth.ts';
+import { getAuthClient } from './auth.ts';
 import { isNativeShell } from './nativeShell.ts';
 import { readPersistedValue, removePersistedValue, writePersistedValue } from './store.ts';
 import type { WorkspaceMode } from './types.ts';
@@ -104,9 +104,10 @@ async function callDesktop<T>(
 }
 
 async function accessToken(): Promise<string | null> {
-  if (!authClient) return null;
   try {
-    const { data } = await authClient.auth.getSession();
+    const client = await getAuthClient();
+    if (!client) return null;
+    const { data } = await client.auth.getSession();
     return data.session?.access_token ?? null;
   } catch {
     return null;

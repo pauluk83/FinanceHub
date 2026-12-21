@@ -1,4 +1,4 @@
-import { authClient } from './auth';
+import { getAuthClient } from './auth';
 import { clearFinanceHubAgent } from './aiClient';
 
 export interface StoredPasskey {
@@ -21,15 +21,17 @@ function passkeyFrom(value: any): StoredPasskey | null {
 }
 
 export async function listPasskeys(): Promise<StoredPasskey[]> {
-  if (!authClient) throw new Error('Authentication is not configured.');
-  const { data, error } = await authClient.auth.passkey.list();
+  const client = await getAuthClient();
+  if (!client) throw new Error('Authentication is not configured.');
+  const { data, error } = await client.auth.passkey.list();
   if (error) throw error;
   return (data ?? []).map(passkeyFrom).filter((passkey): passkey is StoredPasskey => Boolean(passkey));
 }
 
 export async function registerPasskey(): Promise<StoredPasskey> {
-  if (!authClient) throw new Error('Authentication is not configured.');
-  const { data, error } = await authClient.auth.registerPasskey();
+  const client = await getAuthClient();
+  if (!client) throw new Error('Authentication is not configured.');
+  const { data, error } = await client.auth.registerPasskey();
   if (error) throw error;
   const passkey = passkeyFrom(data);
   if (!passkey) throw new Error('The passkey service did not return the new passkey.');
@@ -37,23 +39,25 @@ export async function registerPasskey(): Promise<StoredPasskey> {
 }
 
 export async function removePasskey(passkeyId: string): Promise<void> {
-  if (!authClient) throw new Error('Authentication is not configured.');
-  const { error } = await authClient.auth.passkey.delete({ passkeyId });
+  const client = await getAuthClient();
+  if (!client) throw new Error('Authentication is not configured.');
+  const { error } = await client.auth.passkey.delete({ passkeyId });
   if (error) throw error;
 }
 
 /** Deletes the signed-in user's cloud data and auth account through the SQL function. */
 export async function deleteCloudAccount(): Promise<void> {
-  if (!authClient) throw new Error('Authentication is not configured.');
+  const client = await getAuthClient();
+  if (!client) throw new Error('Authentication is not configured.');
   // Best effort: remove the account workspace's camelRun agent and chat history
   // while the session is still valid. Account deletion proceeds if AI is off.
   try {
-    const { data } = await authClient.auth.getUser();
+    const { data } = await client.auth.getUser();
     const userId = data.user?.id;
     if (userId) await clearFinanceHubAgent(`user:${userId}`);
   } catch {
     /* the AI service may not be configured; the account deletion still runs */
   }
-  const { error } = await authClient.rpc('delete_my_account');
+  const { error } = await client.rpc('delete_my_account');
   if (error) throw new Error(error.message);
 }

@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.21] — 21 December 2026
+
+### Changed
+- Slimmed startup: the entry script is about 41% smaller, secondary screens and cloud auth load on demand, navigation prefetches on hover, and edits no longer scan the whole budget.
+
 ## [2026.12.20] — 20 December 2026
 
 ### Changed

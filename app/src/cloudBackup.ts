@@ -1,16 +1,16 @@
 /**
  * Live wiring for R17: the browser Supabase client as a backup bucket.
  *
- * The session comes from `authClient`, which already stores it in the secure
+ * The session comes from `getAuthClient`, which already stores it in the secure
  * store on desktop and in the browser on the web build. No service-role key is
  * ever used: the bucket policies authorise the user's own JWT.
  */
-import { authClient } from './auth';
+import { authConfigured, getAuthClient } from './auth';
 import { BACKUP_BUCKET, cloudBackupAdapter, type CloudBucketClient } from '../../core/cloudBackup';
 import type { BackupStorageAdapter } from '../../core/backupUpload';
 
 /** False when the build has no Supabase URL or publishable key. */
-export const cloudBackupConfigured = Boolean(authClient);
+export const cloudBackupConfigured = authConfigured;
 
 function message(error: { message?: string } | null | undefined, fallback: string): string {
   const detail = error?.message?.trim();
@@ -19,13 +19,14 @@ function message(error: { message?: string } | null | undefined, fallback: strin
 
 /** Builds the adapter for the signed-in user, or throws a readable sign-in error. */
 export async function cloudBackupAdapterForCurrentUser(): Promise<BackupStorageAdapter> {
-  if (!authClient) throw new Error('Cloud backups are not configured in this build.');
-  const { data, error } = await authClient.auth.getSession();
+  const supabase = await getAuthClient();
+  if (!supabase) throw new Error('Cloud backups are not configured in this build.');
+  const { data, error } = await supabase.auth.getSession();
   if (error) throw new Error(message(error, 'The cloud session could not be read'));
   const userId = data.session?.user?.id;
   if (!userId) throw new Error('Sign in to your cloud account to use cloud backups.');
 
-  const storage = authClient.storage.from(BACKUP_BUCKET);
+  const storage = supabase.storage.from(BACKUP_BUCKET);
   const client: CloudBucketClient = {
     async upload(path, body, options) {
       const { error: uploadError } = await storage.upload(path, body, {

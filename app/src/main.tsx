@@ -1,15 +1,30 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
-import { AppUpdatePrompt } from './views/appUpdate';
 import { hydrateBrowserStore } from './store';
 import { hydrateIdbCache } from './idbStore';
 import { BUNDLED_APP, HOSTED_WEB, STORE_BUILD } from './runtime';
+import { isDesktopShell } from './desktopNotifications';
 import { recordCrash } from './crashJournal';
 import './theme.css';
 import './bridge/bridge.css';
 
+const AppUpdatePrompt = lazy(() => import('./views/appUpdate').then((m) => ({ default: m.AppUpdatePrompt })));
+
 type BoundaryProps = { children: React.ReactNode };
+
+class OptionalChunkBoundary extends React.Component<BoundaryProps, { failed: boolean }> {
+  state: { failed: boolean } = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    const children = (this as unknown as { props: BoundaryProps }).props.children;
+    return this.state.failed ? null : children;
+  }
+}
 
 class AppErrorBoundary extends React.Component<BoundaryProps, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
@@ -79,7 +94,11 @@ async function start() {
     <React.StrictMode>
       <AppErrorBoundary>
         <App />
-        {STORE_BUILD ? null : <AppUpdatePrompt />}
+        {STORE_BUILD || !isDesktopShell() ? null : (
+          <OptionalChunkBoundary>
+            <Suspense fallback={null}><AppUpdatePrompt /></Suspense>
+          </OptionalChunkBoundary>
+        )}
       </AppErrorBoundary>
     </React.StrictMode>,
   );

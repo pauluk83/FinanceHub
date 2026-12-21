@@ -5,7 +5,7 @@
  * browser-and-system label. The device id is random and device-local, so the same
  * install updates its own row instead of piling up new ones.
  */
-import { authClient } from './auth';
+import { authConfigured, getAuthClient } from './auth';
 import { readPersistedValue, writePersistedValue } from './store';
 import {
   DEVICE_TABLE,
@@ -21,7 +21,7 @@ import { randomToken } from '../../core/ids.ts';
 const DEVICE_KEY = 'financehub.device-id.v1';
 
 /** True when the build has Supabase configured, so the panel can be shown. */
-export const devicesConfigured = Boolean(authClient);
+export const devicesConfigured = authConfigured;
 
 export async function currentDeviceId(): Promise<string> {
   const existing = await readPersistedValue(DEVICE_KEY);
@@ -39,13 +39,14 @@ export function currentDeviceLabel(): { label: string; platform: string } {
 }
 
 async function client(): Promise<{ store: ReturnType<typeof deviceStore>; userId: string }> {
-  if (!authClient) throw new Error('Device management is not configured in this build.');
-  const { data, error } = await authClient.auth.getSession();
+  const supabase = await getAuthClient();
+  if (!supabase) throw new Error('Device management is not configured in this build.');
+  const { data, error } = await supabase.auth.getSession();
   if (error) throw new Error(error.message);
   const userId = data.session?.user?.id;
   if (!userId) throw new Error('Sign in to manage your devices.');
 
-  const table = authClient.from(DEVICE_TABLE);
+  const table = supabase.from(DEVICE_TABLE);
   const deviceClient: DeviceClient = {
     async upsert(input) {
       const { error: upsertError } = await table.upsert(
@@ -61,7 +62,7 @@ async function client(): Promise<{ store: ReturnType<typeof deviceStore>; userId
       if (upsertError) throw new Error(`The device could not be recorded: ${upsertError.message}`);
     },
     async list() {
-      const { data: rows, error: listError } = await authClient!
+      const { data: rows, error: listError } = await supabase
         .from(DEVICE_TABLE)
         .select('id, device_id, label, platform, created_at, last_seen_at, revoked_at')
         .order('last_seen_at', { ascending: false });
@@ -69,7 +70,7 @@ async function client(): Promise<{ store: ReturnType<typeof deviceStore>; userId
       return (rows ?? []).map(deviceFromRow).filter((row): row is DeviceRow => Boolean(row));
     },
     async revoke(id) {
-      const { error: revokeError } = await authClient!
+      const { error: revokeError } = await supabase
         .from(DEVICE_TABLE)
         .update({ revoked_at: new Date().toISOString() })
         .eq('id', id);
@@ -102,7 +103,8 @@ export async function revokeAccountDevice(id: string): Promise<void> {
  * The caller signs out locally afterwards so the UI matches.
  */
 export async function signOutEverywhere(): Promise<void> {
-  if (!authClient) throw new Error('Device management is not configured in this build.');
-  const { error } = await authClient.auth.signOut({ scope: 'global' });
+  const supabase = await getAuthClient();
+  if (!supabase) throw new Error('Device management is not configured in this build.');
+  const { error } = await supabase.auth.signOut({ scope: 'global' });
   if (error) throw new Error(error.message);
 }

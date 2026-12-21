@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { canonicalJson, type ConflictExport, type ConflictSummary } from '../../core/sync-client';
-import { authClient } from './auth';
+import { authConfigured, getAuthClient } from './auth';
 import { CloudSyncEngine, type SyncStatus } from './sync';
 import type { AppState } from './store';
 
@@ -30,7 +30,7 @@ export function useCloudSync(options: {
   onRestoreLocal: (state: AppState) => void;
 }): CloudSyncView {
   const { enabled, userId, state, onRemoteState, onRestoreLocal } = options;
-  const active = enabled && Boolean(authClient);
+  const active = enabled && authConfigured;
   const [status, setStatus] = useState<SyncStatus>(IDLE);
   const [conflictList, setConflictList] = useState<ConflictSummary[]>([]);
   const [ready, setReady] = useState(false);
@@ -44,7 +44,7 @@ export function useCloudSync(options: {
   restoreHandlerRef.current = onRestoreLocal;
 
   useEffect(() => {
-    if (!active || !authClient) {
+    if (!active) {
       setReady(false);
       setStatus(IDLE);
       return;
@@ -55,10 +55,15 @@ export function useCloudSync(options: {
     let engine: CloudSyncEngine | null = null;
     let unsubscribe: (() => void) | null = null;
 
-    void CloudSyncEngine.create(userId, authClient, (remote) => {
-      awaitingRemoteRef.current = canonicalJson(remote);
-      remoteHandlerRef.current(remote);
-    }).then(async (created) => {
+    void getAuthClient().then(async (client) => {
+      if (disposed || !client) {
+        if (!disposed) setStatus(IDLE);
+        return;
+      }
+      const created = await CloudSyncEngine.create(userId, client, (remote) => {
+        awaitingRemoteRef.current = canonicalJson(remote);
+        remoteHandlerRef.current(remote);
+      });
       if (disposed) {
         created.dispose();
         return;
@@ -76,6 +81,8 @@ export function useCloudSync(options: {
       if (disposed || engineRef.current !== created) return;
       setReady(true);
       setStatus(created.getStatus());
+    }).catch(() => {
+      if (!disposed) setStatus({ ...IDLE, phase: 'error', message: 'Cloud sync could not start on this device.' });
     });
 
     return () => {
