@@ -643,8 +643,8 @@
       0 4px 12px rgba(0, 0, 0, 0.18);
   }
   :root[data-theme='glass'] .mobile-tabs {
-    margin: 0 calc(10px + env(safe-area-inset-right)) calc(8px + max(env(safe-area-inset-bottom), 6px)) calc(10px + env(safe-area-inset-left));
-    padding: 5px 6px;
+    margin: 0 calc(10px + env(safe-area-inset-right)) calc(4px + max(env(safe-area-inset-bottom), 6px)) calc(10px + env(safe-area-inset-left));
+    padding: 3px 4px;
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 28px;
     background: rgba(5, 11, 20, 0.50);
@@ -656,8 +656,7 @@
       0 12px 30px rgba(0, 0, 0, 0.34);
   }
   :root[data-theme='glass'] .mobile-tab {
-    min-height: calc(var(--phone-tab-h) - 10px);
-    border-radius: 22px;
+    border-radius: 20px;
   }
   :root[data-theme='glass'] .mobile-tab.active {
     color: #ffffff;
@@ -2157,7 +2156,7 @@ body::before {
   /* One fixed height and one fixed icon size, whatever the screen width: the
      bar used to rescale with the viewport, so the glyphs under the finger and
      the tab the tap opened could disagree. */
-  :root { --phone-tab-h: 58px; }
+  :root { --phone-tab-h: 44px; }
   /* The shell is exactly the part of the screen that is visible
      (App publishes --phone-viewport-h from window.visualViewport) and the tab
      bar is the last row inside it, so the home indicator cannot cut it off the
@@ -2242,16 +2241,16 @@ body::before {
     z-index: 50;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 3px;
-    margin: 0 8px 4px;
-    padding: 5px 6px;
-    padding-right: env(safe-area-inset-right);
-    padding-left: env(safe-area-inset-left);
+    gap: 2px;
+    margin: 0 6px 3px;
+    padding: 2px 4px;
+    padding-right: max(4px, env(safe-area-inset-right));
+    padding-left: max(4px, env(safe-area-inset-left));
     /* The home indicator sits in this padding, and a phone with no inset still
        keeps the labels off the glass edge. */
     padding-bottom: max(env(safe-area-inset-bottom), 6px);
     border: 1px solid var(--line);
-    border-radius: 18px;
+    border-radius: 16px;
     background: color-mix(in srgb, var(--panel) 90%, transparent);
     backdrop-filter: blur(20px) saturate(150%);
     -webkit-backdrop-filter: blur(20px) saturate(150%);
@@ -2262,14 +2261,15 @@ body::before {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 1px;
     min-height: var(--phone-tab-h);
-    padding: clamp(4px, 1.4vw, 8px) 2px;
+    padding: 2px 2px;
     border: 1px solid transparent;
-    border-radius: 13px;
+    border-radius: 12px;
     background: transparent;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 10px;
+    line-height: 1.1;
     transition: background 140ms ease, color 140ms ease;
   }
   /* The selected tab is a lit pane inside the capsule, not just coloured text. */
@@ -2345,10 +2345,10 @@ body::before {
     text-overflow: clip;
   }
   .btn { min-height: clamp(32px, 8.5vw, 40px); font-size: var(--phone-small); }
-  .mobile-tab { font-size: 11px; }
+  .mobile-tab { font-size: 10px; }
   /* The bottom bar does not scale with the width: a fixed icon box keeps each
      glyph centred in its tab, so the tab a tap opens is the one drawn under it. */
-  :root { --phone-icon: 20px; }
+  :root { --phone-icon: 18px; }
   .mobile-tab-icon { font-size: var(--phone-icon); display: inline-flex; align-items: center; justify-content: center; width: 1.4em; }
   .mobile-tab-icon svg { width: 1.12em; height: 1.12em; display: block; }
   /* More sheet: the sections the bar has no room for. It lifts off the tab bar,
@@ -2414,7 +2414,7 @@ body::before {
     align-items: flex-start;
     /* The shell height, not vh: at a larger text size the layout viewport can be
        taller than the phone shell. */
-    padding: min(70px, calc(var(--phone-viewport-h, 100vh) * 0.08)) clamp(8px, 2.6vw, 16px) calc(var(--phone-tab-h) + env(safe-area-inset-bottom) + 10px);
+    padding: min(70px, calc(var(--phone-viewport-h, 100vh) * 0.08)) clamp(8px, 2.6vw, 16px) calc(var(--phone-tab-h) + env(safe-area-inset-bottom) + 18px);
   }
   .palette { display: flex; flex-direction: column; width: 100%; max-height: 100%; min-height: 0; }
   .feedback-dialog { max-height: calc(var(--phone-viewport-h, 100vh) - 40px); }

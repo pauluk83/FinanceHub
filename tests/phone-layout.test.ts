@@ -14,9 +14,10 @@ test('phone text scales with the display instead of sitting at the desktop size'
   assert.match(phone, /table \{ font-size: var\(--phone-small\)/);
 });
 
-test('the bottom tab bar keeps one size so taps land on the icon under the finger', () => {
-  assert.match(phone, /--phone-icon:\s*20px;/);
-  assert.match(phone, /--phone-tab-h:\s*\d+px;/);
+test('the bottom tab bar keeps one compact size so taps land on the icon under the finger', () => {
+  assert.match(phone, /--phone-icon:\s*18px;/);
+  assert.match(phone, /--phone-tab-h:\s*44px;/, 'the tab keeps the 44px iPhone touch target instead of the old 58px bar');
+  assert.match(phone, /\.mobile-tab \{[^}]*min-height: var\(--phone-tab-h\);/s);
   assert.match(phone, /\.mobile-tab-icon \{ font-size: var\(--phone-icon\)/);
   assert.doesNotMatch(phone, /\.mobile-tab-icon \{ font-size: clamp\(/);
   assert.doesNotMatch(phone, /\.mobile-tab \{ font-size: clamp\(/);
@@ -63,7 +64,7 @@ test('every full-bleed screen keeps its content inside the iOS safe areas', () =
   assert.match(css, /\.portal-top \{[\s\S]*?padding-top: calc\([^;]*env\(safe-area-inset-top\)/, 'the people portal header clears the status bar');
   assert.match(css, /\.legal-head \{[\s\S]*?padding-top: calc\([^;]*env\(safe-area-inset-top\)/, 'the legal header clears the status bar');
   assert.match(css, /\.lock-screen \{[\s\S]*?env\(safe-area-inset-top\)/, 'the device lock screen clears the status bar');
-  assert.match(css, /\.mobile-tabs \{[^}]*padding-left: env\(safe-area-inset-left\)/, 'the tab bar respects landscape side insets');
+  assert.match(css, /\.mobile-tabs \{[^}]*padding-left: max\(4px, env\(safe-area-inset-left\)\)/, 'the tab bar respects landscape side insets and keeps a 4px gutter');
   assert.match(css, /:root\[data-theme='glass'\] \.mobile-tabs \{[^}]*margin: 0 calc\(10px \+ env\(safe-area-inset-right\)\)[^;]*calc\(10px \+ env\(safe-area-inset-left\)\)/, 'the floating capsule stays inside the landscape inset');
   assert.match(css, /\.content \{[\s\S]*?padding-left: calc\([^;]*env\(safe-area-inset-left\)/, 'the scrolling content clears the landscape sensor housing');
   assert.match(css, /@media \(min-width: 721px\) \{[\s\S]*?\.sidebar \{[\s\S]*?padding-left: env\(safe-area-inset-left\)/, 'the landscape rail clears the sensor housing');

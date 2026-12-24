@@ -10,6 +10,7 @@ and the build time.
 ### Changed
 - Stop the Dashboard Starling balance at the recorded As-Of date so its "As of" date and figure no longer run to today or a future month; a bill due today still shows as Paid and leaves the balance when the As-Of date reaches it
 - Let the AI assistant read the whole budget, including holidays, and add, change or remove any budget record with Apply
+- iPhone: the bottom tab bar is shorter so pages show more
 
 ## [2026.12.21] — 21 December 2026
 
