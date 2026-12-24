@@ -134,7 +134,7 @@ final class LocalWebServer {
                     return
                 }
             }
-            if isComplete || error != nil || data.count > 512 * 1024 {
+            if isComplete || error != nil || data.count > 8 * 1024 * 1024 {
                 connection.cancel()
                 return
             }

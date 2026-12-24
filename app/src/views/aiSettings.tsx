@@ -87,11 +87,12 @@ export function AiSettings({ userId, workspace, go, notify }: Pick<ViewProps, 'u
     >
       <div style={{ padding: 16, display: 'grid', gap: 12 }}>
         <div className="notice info">
-          The agent runs on <strong>camelRun</strong>, not in this app. Each question sends the budget summary and your
-          message through this site’s own secure function to camelRun. The conversation is kept in a private agent per
-          workspace on camelRun and is never written to the budget, a backup or sync. Opening the assistant also sends the budget
-          snapshot and local money brief once for a short written summary; that call is stateless and is not kept as a
-          conversation. <strong>Clear conversation</strong>{' '}
+          The agent runs on <strong>camelRun</strong>, not in this app. Each question sends your budget snapshot — the
+          whole budget (accounts, bills, transactions, holidays, income, savings, debts, assets, settings and the rest) —
+          and your message through this site’s own secure function to camelRun. The conversation is kept in a private
+          agent per workspace on camelRun and is never written to the budget, a backup or sync. Opening the assistant also
+          sends the budget snapshot and local money brief once for a short written summary; that call is stateless and is
+          not kept as a conversation. <strong>Clear conversation</strong>{' '}
           deletes that workspace’s chat history on camelRun.
         </div>
 

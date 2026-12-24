@@ -3,7 +3,7 @@ export interface AppBuild { version: string; buildId: string; builtAt: string; b
 
 export const APP_BUILD: AppBuild = {
   "version": "2026.12.24",
-  "buildId": "192112e235ec",
+  "buildId": "c468ad6ce35a",
   "builtAt": "2026-12-24",
-  "builtAtTime": "2026-12-24T11:01:44.448Z"
+  "builtAtTime": "2026-12-24T11:50:46.323Z"
 };

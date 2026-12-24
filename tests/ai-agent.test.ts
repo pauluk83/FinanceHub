@@ -118,7 +118,7 @@ before(async () => {
           status: 'completed',
           text: JSON.stringify({
             reply: 'Current holds £61.16.',
-            actions: [{ type: 'add_bill', name: 'Water', amountPence: 3450, dueDay: 12 }],
+            actions: [{ type: 'add', entity: 'bill', fields: { name: 'Water', amountPence: 3450, dueDay: 12 } }],
           }),
         });
         return;
@@ -192,7 +192,10 @@ test('a signed-in chat call verifies the session, upserts the definition and wor
   const parsed = parseAssistantReply(payload.text);
   assert.equal(parsed.reply, 'Current holds £61.16.');
   assert.equal(parsed.actions.length, 1);
-  assert.equal(parsed.actions[0].type, 'add_bill');
+  assert.equal(parsed.actions[0].type, 'add');
+  assert.equal(parsed.actions[0].entity, 'bill');
+  assert.match(AGENT_INSTRUCTIONS, /holidays/);
+  assert.match(AGENT_INSTRUCTIONS, /Never say you cannot access part of the budget/);
 
   const key = await agentKeyFor('user:test-user');
   assert.deepEqual(seen.map((entry) => `${entry.method} ${entry.path}`), [
@@ -433,6 +436,23 @@ test('a local workspace can ask for a brief and an invalid brief request still f
   });
   assert.equal(missing.status, 400);
   assert.equal(seen.length, 0);
+});
+
+test('a whole-budget snapshot larger than the old 500 KB limit is accepted', async () => {
+  seen.length = 0;
+  const response = await chatHandler({
+    request: post('/api/ai/chat', {
+      workspace: LOCAL_WORKSPACE,
+      question: 'What holidays are booked?',
+      snapshot: { accounts: [], padding: 'x'.repeat(600_000) },
+    }, {}),
+    env: env(),
+  });
+  assert.equal(response.status, 200);
+  assert.equal(seen.length, 3);
+  const prompt = String((seen[2].body as Record<string, unknown>).prompt);
+  assert.match(prompt, /What holidays are booked\?/);
+  assert.match(prompt, /x{1000}/, 'the full snapshot reaches camelRun');
 });
 
 test('invalid AI requests are refused before calling camelRun', async () => {

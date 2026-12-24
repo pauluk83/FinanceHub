@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewProps } from '../types';
 import { Badge, Empty, Section } from '../components';
-import { gbp, todayIso } from '../format';
+import { todayIso } from '../format';
 import {
   applyAiAction,
   budgetSnapshot,
@@ -71,22 +71,6 @@ function moneyBriefSignature(ds: Dataset, brief: MoneyBrief): string {
   });
 }
 
-function actionSummary(action: AiAction): string {
-  if (action.type === 'add_bill') {
-    return `Add bill “${action.name}” — ${gbp(action.amountPence)}, due day ${action.dueDay}${action.account ? `, paid from ${action.account}` : ''}`;
-  }
-  if (action.type === 'update_bill') {
-    const parts = [
-      action.amountPence !== undefined ? `amount ${gbp(action.amountPence)}` : '',
-      action.dueDay !== undefined ? `due day ${action.dueDay}` : '',
-      action.account ? `paid from ${action.account}` : '',
-      action.active !== undefined ? (action.active ? 'active' : 'inactive') : '',
-    ].filter(Boolean);
-    return `Update bill “${action.name}” — ${parts.join(', ')}`;
-  }
-  return `Add ${action.kind.toLowerCase()} “${action.description}” — ${gbp(action.amountPence)} on ${action.date} from ${action.account}`;
-}
-
 function MoneyBriefPanel({
   brief, aiBrief, loading, note, onOpen, canAsk, busy, onAsk,
 }: {
@@ -139,6 +123,7 @@ function MoneyBriefPanel({
 
 export function AssistantView({ ds, engine, year, month, update, notify, userId, workspace, go }: ViewProps) {
   const [messages, setMessages] = useState<ChatEntry[]>([]);
+  const applying = useRef(new Set<string>());
   // The Savings plan hands one question over on open; reading it clears it.
   const [question, setQuestion] = useState(() => takePlanQuestion());
   const [busy, setBusy] = useState(false);
@@ -255,20 +240,20 @@ export function AssistantView({ ds, engine, year, month, update, notify, userId,
 
   const apply = (messageIndex: number, actionIndex: number) => {
     const action = messages[messageIndex]?.actions?.[actionIndex];
-    if (!action || messages[messageIndex].applied?.[actionIndex]) return;
-    if (action.type === 'add_bill' && ds.bills.some((bill) => bill.name.toLowerCase() === action.name.toLowerCase())) {
-      notify('A bill with that name already exists');
+    const key = `${messageIndex}:${actionIndex}`;
+    if (!action || messages[messageIndex].applied?.[actionIndex] || applying.current.has(key)) return;
+    // Check the change on a copy first so a rejected action leaves the budget alone.
+    const result = applyAiAction(structuredClone(ds), action, ds.settings.asOfDate);
+    if (!result.ok) {
+      notify(result.error ?? 'That change could not be applied.');
       return;
     }
-    if (action.type === 'update_bill' && !ds.bills.some((bill) => bill.name.toLowerCase() === action.name.toLowerCase())) {
-      notify(`No bill called “${action.name}”`);
-      return;
-    }
-    update((dataset) => { applyAiAction(dataset, action, ds.settings.asOfDate); });
+    applying.current.add(key);
+    update((dataset) => { applyAiAction(dataset, action, dataset.settings.asOfDate); });
     setMessages((current) => current.map((entry, index) => index === messageIndex
       ? { ...entry, applied: (entry.applied ?? []).map((done, position) => position === actionIndex ? true : done) }
       : entry));
-    notify(`${describeAiAction(action)} applied — review it in ${action.type === 'add_transaction' ? 'Transactions' : 'Bills'}`);
+    notify(`${result.label ?? describeAiAction(action)}${result.view ? ` — review it in ${result.view}` : ''}`);
   };
 
   const clearChat = async () => {
@@ -337,7 +322,7 @@ export function AssistantView({ ds, engine, year, month, update, notify, userId,
   return (
     <Section
       title="AI assistant"
-      sub={`Answers use the budget as it stands at ${ds.settings.asOfDate}. The agent runs on camelRun; a proposed bill or transaction is only saved when you press Apply.`}
+      sub={`Answers use the budget as it stands at ${ds.settings.asOfDate}. The agent runs on camelRun; a proposed change is only saved when you press Apply.`}
       actions={<div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><Badge tone="green">Hosted on camelRun</Badge>{actions}</div>}
     >
       {brief && (
@@ -356,10 +341,11 @@ export function AssistantView({ ds, engine, year, month, update, notify, userId,
       <div style={{ padding: 16, borderBottom: '1px solid var(--line)' }}>
         {messages.length === 0 && (
           <div className="muted small">
-            The money brief above comes from your budget. Ask your own question, or choose a suggestion to go deeper,
-            for example “How much is left in Current?” or “Add a water bill of £34.50 due on the 12th”. The FinanceHub
-            agent remembers earlier questions in this workspace on camelRun; use Clear chat to delete that history and
-            start a new thread.
+            The money brief above comes from your budget. Ask about any part of it — bills, spending, accounts, holidays,
+            savings, debts, income, dates — or ask for a change, for example “How much is left in Current?”, “Add a water
+            bill of £34.50 due on the 12th” or “Move the Spain holiday to 23 to 30 December”. Each change appears as a card
+            and is saved only when you press Apply. The FinanceHub agent remembers earlier questions in this workspace on
+            camelRun; use Clear chat to delete that history and start a new thread.
           </div>
         )}
         {messages.map((entry, messageIndex) => (
@@ -372,7 +358,7 @@ export function AssistantView({ ds, engine, year, month, update, notify, userId,
                   const done = entry.applied?.[actionIndex];
                   return (
                     <div key={actionIndex} className="notice info" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span style={{ flex: 1, minWidth: 200 }}>{actionSummary(action)}</span>
+                      <span style={{ flex: 1, minWidth: 200 }}>{describeAiAction(action)}</span>
                       <button className="btn primary sm" disabled={done} onClick={() => apply(messageIndex, actionIndex)}>
                         {done ? 'Applied' : 'Apply'}
                       </button>

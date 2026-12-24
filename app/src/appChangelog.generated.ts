@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.24",
-  "buildId": "192112e235ec",
+  "buildId": "c468ad6ce35a",
   "builtAt": "2026-12-24",
-  "builtAtTime": "2026-12-24T11:01:44.448Z",
+  "builtAtTime": "2026-12-24T11:50:46.323Z",
   "releases": [
     {
       "version": "2026.12.24",
@@ -16,7 +16,8 @@ export const APP_CHANGELOG: AppChangelog = {
         {
           "title": "Changed",
           "items": [
-            "Stop the Dashboard Starling balance at the recorded As-Of date so its \"As of\" date and figure no longer run to today or a future month; a bill due today still shows as Paid and leaves the balance when the As-Of date reaches it"
+            "Stop the Dashboard Starling balance at the recorded As-Of date so its \"As of\" date and figure no longer run to today or a future month; a bill due today still shows as Paid and leaves the balance when the As-Of date reaches it",
+            "Let the AI assistant read the whole budget, including holidays, and add, change or remove any budget record with Apply"
           ]
         }
       ]
