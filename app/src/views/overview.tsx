@@ -3,7 +3,7 @@ import type { ViewProps } from '../types';
 import { Badge, Bar, Card, Donut, Empty, Field, Money, Section, Table } from '../components';
 import { dateTimeUk, dateUk, gbp, MONTHS, MONTH_LONG, parseMoney, pct, todayIso } from '../format';
 import { countdownLabel, daysUntil, incomeCountdownLabel } from '../../../core/countdowns';
-import type { ScheduleRow } from '../../../core/engine';
+import { latestTransactionDate, type ScheduleRow } from '../../../core/engine';
 import { groupHolidayTrips } from '../../../core/holidays';
 import { plannedPayments } from '../../../core/incomePlan';
 import { accountsNeedingReview } from '../../../core/accounts';
@@ -80,15 +80,17 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
   };
   const explained = explain ? explainMonth(ds, engine, year, month, explain) : null;
   const today = todayIso();
-  // Latest recorded date: the dataset's as-of date, or the newest ledger row when
-  // that is later. A bill due today counts from midnight, though, so the balance
-  // runs to today even before the next bank import moves the recorded date on.
-  const recordedThrough = ds.transactions.reduce((latest, t) => (t.date > latest ? t.date : latest), ds.settings.asOfDate);
-  const balanceThrough = today > recordedThrough ? today : recordedThrough;
+  // Latest recorded date: the dataset's as-of date, or the newest real ledger
+  // row on or before today. Planned and generated rows never move it.
+  const latestRow = latestTransactionDate(ds, today);
+  const recordedThrough = latestRow > ds.settings.asOfDate ? latestRow : ds.settings.asOfDate;
+  // The balance tiles read the dashboard's As-Of cutoff, never today's clock, so
+  // the "As of" date and the figures agree with the account table below.
+  const balanceThrough = d.asOf;
   const starlingLive = engine.starlingBalance(balanceThrough);
   // The account total reads the same cutoff, so the two tiles always agree.
-  const accountsRecorded = engine.accountBalances(balanceThrough);
-  const accountTotalRecorded = accountsRecorded.reduce((sum, a) => sum + a.balancePence, 0);
+  const accountsRecorded = d.accounts;
+  const accountTotalRecorded = d.totalAccountBalancePence;
   const categoryTargets = targetsSummary(ds, year, month);
 
   const ytd = d.ytd;

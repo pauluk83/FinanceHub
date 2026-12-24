@@ -288,13 +288,16 @@ test('the dashboard no longer warns about duplicates in any month', async () => 
   assert.doesNotMatch(novemberViewWithDuplicates, /Review in Data health/);
 });
 
-test('the dashboard balance deducts a bill due today before the next bank import', async () => {
+test('the dashboard Starling balance stays at the recorded date, not today', async () => {
   const { Dashboard } = await server.ssrLoadModule('/src/views/overview.tsx');
   const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
   const now = new Date();
   const iso = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  const today = iso(now);
-  const yesterday = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const uk = (date) => `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+  const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterdayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const today = iso(todayDate);
+  const yesterday = iso(yesterdayDate);
   const year = now.getFullYear();
   const month = now.getMonth() + 1;
   const ds = dataset({
@@ -316,11 +319,45 @@ test('the dashboard balance deducts a bill due today before the next bank import
     },
   });
   const engine = buildEngine(ds, { today });
-  assert.equal(engine.starlingBalance(yesterday), 20_000, 'yesterday still holds the whole balance');
-  assert.equal(engine.starlingBalance(today), 19_050, 'today deducts the bill from midnight');
+  assert.equal(engine.throughFor(year, month), yesterday, 'the recorded cutoff is the As-Of date, not today');
+  assert.equal(engine.dashboard(year, month).asOf, yesterday, 'the dashboard As-Of is the recorded date');
+  assert.equal(engine.starlingBalance(today), 19_050, 'a balance asked for today would deduct the bill');
   const html = render(Dashboard, props(ds, { engine, year, month }));
-  assert.match(html, /Current balance<\/h3><p class="card-sub">As of \d{2}\/\d{2}\/\d{4}<\/p><\/div><\/header><div class="kpi-value pos">£190\.50<\/div>/);
-  assert.match(html, /Account balance<\/h3><p class="card-sub">Across 1 bank accounts<\/p><\/div><\/header><div class="kpi-value neutral">£190\.50<\/div>/);
+  assert.match(html, new RegExp(`Current balance</h3><p class="card-sub">As of ${uk(yesterdayDate)}</p></div></header><div class="kpi-value pos">£200\\.00</div>`));
+  assert.match(html, /Account balance<\/h3><p class="card-sub">Across 1 bank accounts<\/p><\/div><\/header><div class="kpi-value neutral">£200\.00<\/div>/);
+  assert.doesNotMatch(html, new RegExp(`Current balance</h3><p class="card-sub">As of ${uk(todayDate)}<`), 'the card never claims an As-Of date the ledger has not reached');
+});
+
+test('the dashboard Starling balance ignores scheduled income after the recorded As-Of date', async () => {
+  const { Dashboard } = await server.ssrLoadModule('/src/views/overview.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const ds = dataset({
+    settings: {
+      targetYear: 2026,
+      asOfDate: '2026-11-30',
+      lockCutoff: '2026-11-01',
+      anchorDate: '2026-11-01',
+      primaryAccount: 'Current',
+    },
+    dataset: {
+      accounts: [{ name: 'Current', targetPence: 0, openingPence: 100_000, sortOrder: 1, active: true }],
+      cards: [],
+      bills: [],
+      incomeSchedules: {
+        pip: [{ month: 'Dec', year2026: { date: '2026-12-22', amountPence: 15_000 }, year2027: { date: '', amountPence: 0 }, year2028: { date: '', amountPence: 0 } }],
+        uc: [],
+      },
+      transactions: [],
+    },
+  });
+  const engine = buildEngine(ds, { today: '2026-12-24' });
+  assert.equal(engine.starlingBalance('2026-11-30'), 100_000, 'the recorded balance stops at the As-Of date');
+  assert.equal(engine.starlingBalance('2026-12-24'), 115_000, 'today would include the December PIP payment');
+  for (const month of [11, 12]) {
+    const html = render(Dashboard, props(ds, { engine, year: 2026, month }));
+    assert.match(html, /Current balance<\/h3><p class="card-sub">As of 30\/11\/2026<\/p><\/div><\/header><div class="kpi-value pos">£1,000\.00<\/div>/, `month ${month} shows the As-Of date and balance`);
+    assert.match(html, /Account balance<\/h3><p class="card-sub">Across 1 bank accounts<\/p><\/div><\/header><div class="kpi-value neutral">£1,000\.00<\/div>/, `month ${month} account total agrees`);
+  }
 });
 
 test('account security renders passkey and deletion controls without authenticator setup', async () => {

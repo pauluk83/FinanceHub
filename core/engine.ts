@@ -283,10 +283,10 @@ const isCardTagged = (t: Tx) => /\(card\)/i.test(t.comments);
 
 export interface EngineOptions {
   /**
-   * Today's calendar date (YYYY-MM-DD). Bills are paid from midnight on their
-   * due date, so a bill due today leaves the balance even before the bank
-   * import that would otherwise move the As-Of date reaches it. Omitting it
-   * keeps the historical As-Of behaviour (used by the parity fixtures).
+   * Today's calendar date (YYYY-MM-DD). A bill due today is marked paid from
+   * midnight, before the As-Of date or a bank import reaches it. Balances keep
+   * stopping at the As-Of date. Omitting it keeps the historical As-Of
+   * behaviour (used by the parity fixtures).
    */
   today?: string;
 }
@@ -876,6 +876,9 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
    */
   function starlingMovements() {
     const anchor = ds.settings.anchorDate;
+    // Same As-Of cutoff as throughFor and starlingBalance, so the statement
+    // closes on the recorded balance instead of running ahead into days that
+    // hold only scheduled money.
     const asOf = ds.settings.asOfDate;
     const movements: { date: string; deltaPence: number; comments: string; type: 'Income' | 'Expense'; row: number }[] = [];
     let syntheticRow = 0;
@@ -883,7 +886,7 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
       if (!date || deltaPence === 0 || date > through) return;
       movements.push({ date, deltaPence, comments, type, row });
     };
-    const billThrough = paidThrough;
+    const billThrough = asOf;
     if (!anchor) return movements;
 
     for (const t of ds.transactions) {
@@ -1141,16 +1144,13 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
   }
 
   /**
-   * Balances stop at the As-Of date in the current month, not at a future month-end.
-   * In the live month the cutoff is never earlier than today, so a bill due today
-   * leaves the balance from midnight even before the next bank import.
+   * Balances stop at the As-Of date, never at a future month-end and never at
+   * today's clock. A month that ended before the As-Of date keeps its own month
+   * end, so closed months and later years never project ahead of the data.
    */
   function throughFor(year: number, month: number): string {
     const end = monthEnd(year, month);
-    if (year !== ds.settings.targetYear) return end;
-    if (!calendarToday) return end >= ds.settings.asOfDate ? ds.settings.asOfDate : end;
-    if (`${calendarToday.slice(0, 7)}-01` > end) return end;
-    return calendarToday > ds.settings.asOfDate ? calendarToday : ds.settings.asOfDate;
+    return end >= ds.settings.asOfDate ? ds.settings.asOfDate : end;
   }
 
   function dashboard(year: number, month: number) {

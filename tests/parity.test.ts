@@ -181,7 +181,7 @@ test('a holiday in progress is ongoing, not passed, and stays at the top', () =>
   assert.ok(rows.slice(0, ongoing.length).every((h) => h.ongoing), 'every ongoing row sorts before upcoming and passed ones');
 });
 
-test('a bill due today leaves the Starling balance from midnight, before the next bank import', () => {
+test('a bill due today is marked paid from midnight, but the balance stays at the As-Of date', () => {
   const primary = ds.settings.primaryAccount || 'Starling';
   const settings = { ...ds.settings, asOfDate: '2026-11-17' };
   const dueToday: Dataset = {
@@ -195,15 +195,13 @@ test('a bill due today leaves the Starling balance from midnight, before the nex
   assert.equal(due?.dueDate, '2026-11-18');
   assert.equal(before.scheduledBills(2026, 11).find((b) => b.name === 'PureGym')?.paid, false, 'not paid while the As-Of date is behind');
   assert.equal(due?.paid, true, 'paid from midnight on the due date');
-  assert.equal(after.throughFor(2026, 11), '2026-11-18', 'the live month balances to today, not the last import');
-  // 18 November carries its own statement rows: the logged £9.50 PureGym payment
-  // and a £3.25 Co-op purchase. The scheduled £9.50 must not be charged on top of
-  // the logged payment, so the day moves the balance by £12.75, not £22.25.
-  assert.equal(before.starlingBalance(before.throughFor(2026, 11)) - after.starlingBalance(after.throughFor(2026, 11)), 1275, "the day's own rows: £9.50 PureGym (logged) + £3.25 Co-op");
-  // The posted statement is built from the rows up to the As-Of date, so it closes on
-  // that Dashboard balance; the day's own rows are in the live balance above, not in it.
-  assert.equal(after.statement(primary, 2026, 11).closingPence, before.starlingBalance(before.throughFor(2026, 11)), 'the statement still closes at the As-Of Dashboard balance');
-  assert.equal(after.starlingBalance(after.throughFor(2026, 11)), 26904, "the live day's rows: £9.50 PureGym (logged) + £3.25 Co-op");
+  assert.equal(after.throughFor(2026, 11), '2026-11-17', 'the balance cutoff stays at the recorded As-Of date');
+  // The scheduled £9.50 is marked paid, but the balance must not run ahead of
+  // the recorded rows and scheduled money through today.
+  assert.equal(after.starlingBalance(after.throughFor(2026, 11)), before.starlingBalance(before.throughFor(2026, 11)), 'today does not move the recorded balance');
+  assert.equal(after.starlingBalance('2026-11-18'), 26904, "18 November itself carries its rows: £9.50 PureGym (logged) + £3.25 Co-op");
+  // The statement closes on the same As-Of balance as the Dashboard.
+  assert.equal(after.statement(primary, 2026, 11).closingPence, after.starlingBalance(after.throughFor(2026, 11)), 'the statement closes on the As-Of Dashboard balance');
   assert.equal(after.throughFor(2026, 10), '2026-10-31', 'October keeps its month-end cutoff');
   assert.equal(after.starlingBalance('2026-10-31'), before.starlingBalance('2026-10-31'), 'closed months are untouched');
 
@@ -213,7 +211,36 @@ test('a bill due today leaves the Starling balance from midnight, before the nex
   };
   const waiting = buildEngine(tomorrow, { today: '2026-11-18' });
   assert.equal(waiting.scheduledBills(2026, 11).find((b) => b.name === 'PureGym')?.paid, false, "tomorrow's bill is not paid early");
-  assert.equal(waiting.starlingBalance(waiting.throughFor(2026, 11)), after.starlingBalance(after.throughFor(2026, 11)), "tomorrow's bill is not deducted early");
+  assert.equal(waiting.starlingBalance(waiting.throughFor(2026, 11)), after.starlingBalance(after.throughFor(2026, 11)), "tomorrow's bill does not move the balance early");
+});
+
+test('future months and years never show an As-Of date past the recorded data', () => {
+  const primary = ds.settings.primaryAccount || 'Starling';
+  const live = buildEngine(ds, { today: '2026-12-24' });
+  for (const [year, month] of [[2026, 11], [2026, 12], [2027, 1], [2027, 6], [2030, 3]] as const) {
+    const board = live.dashboard(year, month);
+    assert.equal(board.asOf, '2026-11-30', `${year}-${month} stops at the recorded As-Of date`);
+    assert.equal(
+      board.accounts.find((account) => account.name === primary)?.balancePence,
+      live.starlingBalance('2026-11-30'),
+      `${year}-${month} Starling balance matches the As-Of balance`,
+    );
+    assert.equal(
+      live.statement(primary, year, month).closingPence,
+      live.starlingBalance('2026-11-30'),
+      `${year}-${month} statement closes on the As-Of balance`,
+    );
+  }
+  // A historical As-Of date is respected even when the ledger holds newer rows.
+  const historical: Dataset = { ...ds, settings: { ...ds.settings, asOfDate: '2026-11-20' } };
+  const past = buildEngine(historical);
+  assert.equal(past.throughFor(2026, 11), '2026-11-20');
+  assert.equal(past.dashboard(2026, 11).asOf, '2026-11-20');
+  assert.equal(
+    past.dashboard(2026, 11).accounts.find((account) => account.name === primary)?.balancePence,
+    past.starlingBalance('2026-11-20'),
+  );
+  assert.notEqual(past.starlingBalance('2026-11-20'), past.starlingBalance('2026-11-30'), 'the historical cutoff is a real earlier balance');
 });
 
 test('planned bills supply linked provider payments and mark them paid on the due date', () => {

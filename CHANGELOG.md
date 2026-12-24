@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.24] — 24 December 2026
+
+### Changed
+- Stop the Dashboard Starling balance at the recorded As-Of date so its "As of" date and figure no longer run to today or a future month; a bill due today still shows as Paid and leaves the balance when the As-Of date reaches it
+
 ## [2026.12.21] — 21 December 2026
 
 ### Changed

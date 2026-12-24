@@ -4,11 +4,23 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; builtAtTime: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.21",
-  "buildId": "2cf10e6fafbd",
-  "builtAt": "2026-12-21",
-  "builtAtTime": "2026-12-21T00:24:50.985Z",
+  "version": "2026.12.24",
+  "buildId": "192112e235ec",
+  "builtAt": "2026-12-24",
+  "builtAtTime": "2026-12-24T11:01:44.448Z",
   "releases": [
+    {
+      "version": "2026.12.24",
+      "date": "24 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Stop the Dashboard Starling balance at the recorded As-Of date so its \"As of\" date and figure no longer run to today or a future month; a bill due today still shows as Paid and leaves the balance when the As-Of date reaches it"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.21",
       "date": "21 December 2026",
