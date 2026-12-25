@@ -43,6 +43,31 @@ not updated.
 If you deployed the web outside `npm run release`, run `npm run bundle:ios -- --skip-build`
 before building the app.
 
+## Signing for AppsOnAir
+
+AppsOnAir serves the IPA but does not sign it. After `npm run ios:package`, sign the release
+IPA and repeat this when the 7-day development profile expires:
+
+```bash
+npm run ios:sign
+# or choose a phone explicitly:
+npm run ios:sign -- --udid 00008140-001A742C0E98801C
+```
+
+The script reads the xtool signing identity in WSL, registers the iPhone if needed, gets a
+development profile for `uk.financehub.app.<team>`, and signs
+`release/ios/FinanceHub-<version>.ipa` into `release/ios/FinanceHub-<version>-signed.ipa`
+with a `.signed.ipa.json` sidecar. The unsigned IPA and its provenance are left unchanged.
+Before publishing, it verifies the profile includes the UDID, CodeResources seals every
+resource, and the Mach-O code signature and CMS signature verify.
+
+The target UDID comes from `--udid`, `FINANCEHUB_IOS_UDID`, the connected iPhone, or the last
+target saved in `release/ios/signing-target.json` (gitignored), so later runs work without
+the phone connected. The script needs the xtool login and signing identity in WSL and the
+local anisette server on `127.0.0.1:6969` (override with `XTL_ANISETTE_URL`). If the xtool
+login has expired, run `xtool auth login -u <Apple ID> -m password` in WSL first and enter
+the 2FA code.
+
 ## Build and install
 
 xtool needs Linux, or Windows through WSL with the iPhone passed through on USB. There is

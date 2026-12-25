@@ -123,6 +123,7 @@ CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npm run release -- "Short des
 cd ios/FinanceHub && xtool dev build
 # back in the Windows shell, from the repository root:
 npm run ios:package -- --skip-bundle --skip-build
+npm run ios:sign        # signed IPA for AppsOnAir / re-sign after the profile expires
 npm run ios:install -- --skip-bundle --skip-build   # if the phone is connected and trusted
 npm run release:check   # fails on a missing, mismatched or stale iPhone IPA
 git add -A -- ':!wack' && git commit -m "…"
@@ -148,8 +149,11 @@ version, changelog, generated changelog, hosted bundle, and the iPhone bundle pl
 and its provenance sidecar; when a GitHub release exists it also compares its installer
 checksum with the local build. Build and package the iPhone app before running it, or the
 check fails on the missing IPA. The IPA sidecar records the version, web asset, size and
-SHA-256 so a same-version package for an older web build cannot pass. `npm run release:push`
-runs the same check and refuses to push if it fails.
+SHA-256 so a same-version package for an older web build cannot pass. `npm run ios:sign`
+uses the xtool identity in WSL to get a fresh development profile for the iPhone's UDID and
+writes `release/ios/FinanceHub-<version>-signed.ipa` plus a `.signed.ipa.json` sidecar,
+leaving the unsigned IPA unchanged. `npm run release:push` runs the same check and refuses
+to push if it fails.
 
 The Microsoft Store package is a separate AppX build, not part of `npm run release`. It uses
 the blank seed, disables the GitHub updater and takes a four-part package version. See

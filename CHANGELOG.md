@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.25] — 25 December 2026
+
+### Changed
+- Keep every summary card to three lines
+
 ## [2026.12.24] — 24 December 2026
 
 ### Changed

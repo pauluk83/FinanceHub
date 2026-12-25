@@ -992,10 +992,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .card-title { margin: 0; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: 0.02em; }
 .card-sub { margin: 2px 0 0; color: var(--faint); font-size: 11.5px; }
-/* The income and holiday tiles share a row with plain one-line cards, so a
-   wrapped subtitle there would stretch both of them above the rest. */
-.kpi-compact .card-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kpi-compact .kpi-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Every summary card is three lines: title, note and value. A long title or
+   note ends in an ellipsis instead of wrapping and stretching the row. */
+.card .card-title, .card .card-sub, .card .kpi-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi-value { font-size: 23px; font-weight: 650; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
 .kpi-value.pos { color: var(--accent); }
 .kpi-value.neg { color: var(--danger); }
@@ -2338,8 +2337,9 @@ body::before {
   table { font-size: var(--phone-small); }
   .small, .view-sub, .card-sub, .month-net { font-size: var(--phone-small); }
   /* Wrapping beats an ellipsis now that the text is bigger; the value stays
-     readable and the row grows instead of hiding the end. */
-  .view-sub, .sync-foot, .kpi-compact .card-sub, .kpi-compact .kpi-value, .month-net {
+     readable and the row grows instead of hiding the end. Summary cards keep
+     their one-line ellipsis so every card stays three lines tall. */
+  .view-sub, .sync-foot, .month-net {
     white-space: normal;
     overflow: visible;
     text-overflow: clip;

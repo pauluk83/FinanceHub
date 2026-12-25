@@ -86,6 +86,20 @@ Install it on the phone when connected and trusted:
 npm run ios:install -- --skip-bundle --skip-build
 ```
 
+Sign the packaged IPA for AppsOnAir OTA, or re-sign it when the 7-day development profile
+expires:
+
+```bash
+npm run ios:sign
+```
+
+It gets a development profile for the iPhone (connected, last used, or `--udid`), signs
+`release/ios/FinanceHub-<version>.ipa` into `release/ios/FinanceHub-<version>-signed.ipa`
+with a `.signed.ipa.json` sidecar, and leaves the unsigned IPA and its provenance unchanged.
+The target UDID is remembered in `release/ios/signing-target.json`. It needs the xtool
+login, signing identity and anisette server in WSL. If the xtool login has expired, run
+`xtool auth login -u <Apple ID> -m password` in WSL first and enter the 2FA code.
+
 If the phone is not connected or trusted, stop at the install and report the IPA path and
 hash; say the phone was not updated. Never claim the phone has the new build until the
 install succeeds. If you deployed the web outside `npm run release`, copy it first with
@@ -138,7 +152,7 @@ The owner wants every completed release build published, not left only on this m
 - `npm test` — the full suite, including changelog/version coherence.
 - `npx tsc -p app/tsconfig.json --noEmit` — typecheck.
 - `npm run release:check` — release coherence, live parity against `https://financehub-uk.pages.dev/` (set `HOSTED_ORIGIN` when a custom domain is attached), and the current iPhone web bundle plus the IPA and its provenance sidecar.
-- For the iPhone, `npm run ios:package -- --skip-bundle --skip-build` writes `release/ios/FinanceHub-<version>.ipa` and `FinanceHub-<version>.ipa.json`; it verifies the built app's `CFBundleShortVersionString` and bundled `web/index.html` asset before packaging. Record the IPA's SHA-256. Install it on the phone when available; otherwise report the path/hash and that the phone was not updated.
+- For the iPhone, `npm run ios:package -- --skip-bundle --skip-build` writes `release/ios/FinanceHub-<version>.ipa` and `FinanceHub-<version>.ipa.json`; it verifies the built app's `CFBundleShortVersionString` and bundled `web/index.html` asset before packaging. Record the IPA's SHA-256. Install it on the phone when available; otherwise report the path/hash and that the phone was not updated. For AppsOnAir, `npm run ios:sign` writes `release/ios/FinanceHub-<version>-signed.ipa` and its `.signed.ipa.json` sidecar after verifying the profile, CodeResources and CMS signature. Re-run it when the 7-day profile expires.
 - After deploying, load `https://financehub-uk.pages.dev/` and the `#app-changelog` page
   and confirm the version and build id match the local build and the installer link opens
   the latest GitHub release.
