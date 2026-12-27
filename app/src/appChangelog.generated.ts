@@ -4,11 +4,23 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; builtAtTime: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.25",
-  "buildId": "beed0d3daa6d",
-  "builtAt": "2026-12-25",
-  "builtAtTime": "2026-12-25T13:28:06.852Z",
+  "version": "2026.12.27",
+  "buildId": "7a7d0ad8c200",
+  "builtAt": "2026-12-27",
+  "builtAtTime": "2026-12-27T11:45:38.194Z",
   "releases": [
+    {
+      "version": "2026.12.27",
+      "date": "27 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Count a bill due today in the Starling balance"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.25",
       "date": "25 December 2026",

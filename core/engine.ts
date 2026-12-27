@@ -874,19 +874,17 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
    * primary-account statement uses this so it closes on the Dashboard figure
    * instead of the raw bank ledger (P0-7).
    */
-  function starlingMovements() {
+  function starlingMovements(through: string) {
     const anchor = ds.settings.anchorDate;
-    // Same As-Of cutoff as throughFor and starlingBalance, so the statement
-    // closes on the recorded balance instead of running ahead into days that
-    // hold only scheduled money.
-    const asOf = ds.settings.asOfDate;
+    // Same cutoff as throughFor and starlingBalance, so the statement closes
+    // on the Dashboard balance.
     const movements: { date: string; deltaPence: number; comments: string; type: 'Income' | 'Expense'; row: number }[] = [];
     let syntheticRow = 0;
-    const push = (date: string, deltaPence: number, comments: string, type: 'Income' | 'Expense', row: number, through = asOf) => {
-      if (!date || deltaPence === 0 || date > through) return;
+    const push = (date: string, deltaPence: number, comments: string, type: 'Income' | 'Expense', row: number, cutoff = through) => {
+      if (!date || deltaPence === 0 || date > cutoff) return;
       movements.push({ date, deltaPence, comments, type, row });
     };
-    const billThrough = asOf;
+    const billThrough = through;
     if (!anchor) return movements;
 
     for (const t of ds.transactions) {
@@ -906,7 +904,7 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
     }
 
     for (const [kind, scheme] of [['PIP', 'pip'], ['UC', 'uc']] as const) {
-      for (const hit of plannedPayments(ds, scheme, anchor, asOf)) {
+      for (const hit of plannedPayments(ds, scheme, anchor, through)) {
         if (hit.date > anchor) push(hit.date, hit.amountPence, `${kind} payment`, 'Income', --syntheticRow);
       }
     }
@@ -931,12 +929,17 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
    */
   function primaryStatement(year: number | null, month: number | null) {
     const periodStart = year === null ? null : `${year}-${pad(month ?? 1)}-01`;
+    const yearEnd = year === null ? '' : `${year}-12-31`;
+    const live = liveThrough();
+    const cutoff = year !== null && month !== null
+      ? throughFor(year, month)
+      : (yearEnd && live > yearEnd ? yearEnd : live);
     const checkpoint = periodStart ? openingContext(periodStart) : null;
     const baseOpeningPence = checkpoint && typeof checkpoint.data.accounts[primaryAccount] === 'number'
       ? checkpoint.data.accounts[primaryAccount]
       : ds.accounts.find((a) => a.name === primaryAccount)?.openingPence ?? 0;
     const from = checkpoint?.start ?? '';
-    const movements = starlingMovements().filter((m) => !from || m.date >= from);
+    const movements = starlingMovements(cutoff).filter((m) => !from || m.date >= from);
     const openingPence = periodStart
       ? baseOpeningPence + movements.filter((m) => m.date < periodStart).reduce((sum, m) => sum + m.deltaPence, 0)
       : baseOpeningPence;
@@ -1144,13 +1147,31 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
   }
 
   /**
-   * Balances stop at the As-Of date, never at a future month-end and never at
-   * today's clock. A month that ended before the As-Of date keeps its own month
-   * end, so closed months and later years never project ahead of the data.
+   * The live month's cutoff: the As-Of date runs to today when the As-Of date
+   * is in the current calendar month. A bill due today leaves the balance from
+   * midnight, before the next bank import moves the As-Of date on.
+   */
+  function liveThrough(): string {
+    const asOf = ds.settings.asOfDate;
+    if (!calendarToday) return asOf;
+    if (asOf.slice(0, 7) !== calendarToday.slice(0, 7)) return asOf;
+    return calendarToday > asOf ? calendarToday : asOf;
+  }
+
+  /**
+   * Balances stop at the As-Of date, except that the live month follows today
+   * so a bill due today is counted. A month that ended before the As-Of date
+   * keeps its own month end, and later months stay at the As-Of date, so they
+   * never project ahead of the data.
    */
   function throughFor(year: number, month: number): string {
     const end = monthEnd(year, month);
-    return end >= ds.settings.asOfDate ? ds.settings.asOfDate : end;
+    if (calendarToday && `${year}-${pad(month)}` === calendarToday.slice(0, 7)) {
+      const live = liveThrough();
+      return live < end ? live : end;
+    }
+    const asOf = ds.settings.asOfDate;
+    return end >= asOf ? asOf : end;
   }
 
   function dashboard(year: number, month: number) {

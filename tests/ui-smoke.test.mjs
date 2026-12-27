@@ -288,44 +288,34 @@ test('the dashboard no longer warns about duplicates in any month', async () => 
   assert.doesNotMatch(novemberViewWithDuplicates, /Review in Data health/);
 });
 
-test('the dashboard Starling balance stays at the recorded date, not today', async () => {
+test('the dashboard Starling balance follows today within the recorded month, so a bill due today leaves it', async () => {
   const { Dashboard } = await server.ssrLoadModule('/src/views/overview.tsx');
   const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
-  const now = new Date();
-  const iso = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  const uk = (date) => `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
-  const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterdayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  const today = iso(todayDate);
-  const yesterday = iso(yesterdayDate);
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
   const ds = dataset({
     settings: {
-      targetYear: year,
-      asOfDate: yesterday,
-      lockCutoff: `${year}-${String(month).padStart(2, '0')}-01`,
-      anchorDate: yesterday,
+      targetYear: 2026,
+      asOfDate: '2026-12-24',
+      lockCutoff: '2026-12-01',
+      anchorDate: '2026-12-24',
     },
     dataset: {
-      accounts: [{ name: 'Current', targetPence: 0, openingPence: 20_000, sortOrder: 1, active: true }],
+      accounts: [{ name: 'Current', targetPence: 0, openingPence: 30_000, sortOrder: 1, active: true }],
       cards: [],
       bills: [{
-        name: 'PureGym', amountPence: 950, dueDay: now.getDate(), linkedSheet: '', frequency: 'Monthly',
+        name: 'PureGym', amountPence: 950, dueDay: 27, linkedSheet: '', frequency: 'Monthly',
         latestBalancePence: 0, latestPaymentPence: 0, sortOrder: 1, active: true,
-        effectiveFrom: '', paymentMethod: 'Direct Debit', baseAmountPence: 950, baseDueDay: now.getDate(),
+        effectiveFrom: '', paymentMethod: 'Direct Debit', baseAmountPence: 950, baseDueDay: 27,
       }],
       transactions: [],
     },
   });
-  const engine = buildEngine(ds, { today });
-  assert.equal(engine.throughFor(year, month), yesterday, 'the recorded cutoff is the As-Of date, not today');
-  assert.equal(engine.dashboard(year, month).asOf, yesterday, 'the dashboard As-Of is the recorded date');
-  assert.equal(engine.starlingBalance(today), 19_050, 'a balance asked for today would deduct the bill');
-  const html = render(Dashboard, props(ds, { engine, year, month }));
-  assert.match(html, new RegExp(`Current balance</h3><p class="card-sub">As of ${uk(yesterdayDate)}</p></div></header><div class="kpi-value pos">£200\\.00</div>`));
-  assert.match(html, /Account balance<\/h3><p class="card-sub">Across 1 bank accounts<\/p><\/div><\/header><div class="kpi-value neutral">£200\.00<\/div>/);
-  assert.doesNotMatch(html, new RegExp(`Current balance</h3><p class="card-sub">As of ${uk(todayDate)}<`), 'the card never claims an As-Of date the ledger has not reached');
+  const engine = buildEngine(ds, { today: '2026-12-27' });
+  assert.equal(engine.throughFor(2026, 12), '2026-12-27', 'the live month runs to today');
+  assert.equal(engine.dashboard(2026, 12).asOf, '2026-12-27', 'the dashboard As-Of follows today in the live month');
+  assert.equal(engine.starlingBalance('2026-12-27'), 29_050, 'the bill due today leaves the balance');
+  const html = render(Dashboard, props(ds, { engine, year: 2026, month: 12 }));
+  assert.match(html, /Current balance<\/h3><p class="card-sub">As of 27\/12\/2026<\/p><\/div><\/header><div class="kpi-value pos">£290\.50<\/div>/);
+  assert.match(html, /Account balance<\/h3><p class="card-sub">Across 1 bank accounts<\/p><\/div><\/header><div class="kpi-value neutral">£290\.50<\/div>/);
 });
 
 test('the dashboard Starling balance ignores scheduled income after the recorded As-Of date', async () => {

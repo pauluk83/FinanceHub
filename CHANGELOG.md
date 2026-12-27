@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.27] — 27 December 2026
+
+### Changed
+- Count a bill due today in the Starling balance
+
 ## [2026.12.25] — 25 December 2026
 
 ### Changed

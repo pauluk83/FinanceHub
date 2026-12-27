@@ -181,7 +181,7 @@ test('a holiday in progress is ongoing, not passed, and stays at the top', () =>
   assert.ok(rows.slice(0, ongoing.length).every((h) => h.ongoing), 'every ongoing row sorts before upcoming and passed ones');
 });
 
-test('a bill due today is marked paid from midnight, but the balance stays at the As-Of date', () => {
+test('a bill due today is marked paid and leaves the Starling balance from midnight', () => {
   const primary = ds.settings.primaryAccount || 'Starling';
   const settings = { ...ds.settings, asOfDate: '2026-11-17' };
   const dueToday: Dataset = {
@@ -195,13 +195,13 @@ test('a bill due today is marked paid from midnight, but the balance stays at th
   assert.equal(due?.dueDate, '2026-11-18');
   assert.equal(before.scheduledBills(2026, 11).find((b) => b.name === 'PureGym')?.paid, false, 'not paid while the As-Of date is behind');
   assert.equal(due?.paid, true, 'paid from midnight on the due date');
-  assert.equal(after.throughFor(2026, 11), '2026-11-17', 'the balance cutoff stays at the recorded As-Of date');
-  // The scheduled £9.50 is marked paid, but the balance must not run ahead of
-  // the recorded rows and scheduled money through today.
-  assert.equal(after.starlingBalance(after.throughFor(2026, 11)), before.starlingBalance(before.throughFor(2026, 11)), 'today does not move the recorded balance');
-  assert.equal(after.starlingBalance('2026-11-18'), 26904, "18 November itself carries its rows: £9.50 PureGym (logged) + £3.25 Co-op");
-  // The statement closes on the same As-Of balance as the Dashboard.
-  assert.equal(after.statement(primary, 2026, 11).closingPence, after.starlingBalance(after.throughFor(2026, 11)), 'the statement closes on the As-Of Dashboard balance');
+  assert.equal(after.throughFor(2026, 11), '2026-11-18', 'the live month follows today so the bill leaves the balance');
+  // Today moves the live-month balance; the logged 18 November rows and the
+  // PureGym bill are counted once.
+  assert.equal(after.starlingBalance(after.throughFor(2026, 11)), 26904, "18 November carries its rows: £9.50 PureGym (logged) + £3.25 Co-op");
+  assert.equal(before.throughFor(2026, 11), '2026-11-17', 'without a clock the As-Of date is the cutoff');
+  // The statement closes on the same live-month balance as the Dashboard.
+  assert.equal(after.statement(primary, 2026, 11).closingPence, after.starlingBalance(after.throughFor(2026, 11)), 'the statement closes on the Dashboard balance');
   assert.equal(after.throughFor(2026, 10), '2026-10-31', 'October keeps its month-end cutoff');
   assert.equal(after.starlingBalance('2026-10-31'), before.starlingBalance('2026-10-31'), 'closed months are untouched');
 
