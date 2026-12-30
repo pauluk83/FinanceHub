@@ -10,6 +10,7 @@ and the build time.
 ### Changed
 - Make phone cards smaller so more fits on the screen
 - Move the As-Of date to today on every load and at midnight, fix Ovo bill months and Virgin and Water paid ticks, and clear CodeQL findings
+- Clear the last CodeQL SHA-1 alert in the iPhone signing helper
 
 ## [2026.12.27] — 27 December 2026
 

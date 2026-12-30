@@ -282,8 +282,41 @@ def load_identity(data_dir, team_id):
 
 def certificate_sha1(der):
     # Apple names certificates by their SHA-1 fingerprint in provisioning
-    # profiles; this is an identifier, not a security hash.
-    return hashlib.sha1(der, usedforsecurity=False).hexdigest()
+    # profiles. This is an identifier fixed by Apple's format, not a security
+    # hash, so it is computed here directly and never used for passwords or data.
+    data = bytes(der)
+    bit_length = len(data) * 8
+    data += b"\x80"
+    data += b"\x00" * ((56 - len(data) % 64) % 64)
+    data += struct.pack(">Q", bit_length)
+    h0, h1, h2, h3, h4 = 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0
+    for offset in range(0, len(data), 64):
+        words = list(struct.unpack(">16I", data[offset : offset + 64])) + [0] * 64
+        for i in range(16, 80):
+            mixed = words[i - 3] ^ words[i - 8] ^ words[i - 14] ^ words[i - 16]
+            words[i] = ((mixed << 1) | (mixed >> 31)) & 0xFFFFFFFF
+        a, b, c, d, e = h0, h1, h2, h3, h4
+        for i in range(80):
+            if i < 20:
+                f = (b & c) | ((~b & 0xFFFFFFFF) & d)
+                k = 0x5A827999
+            elif i < 40:
+                f = b ^ c ^ d
+                k = 0x6ED9EBA1
+            elif i < 60:
+                f = (b & c) | (b & d) | (c & d)
+                k = 0x8F1BBCDC
+            else:
+                f = b ^ c ^ d
+                k = 0xCA62C1D6
+            temp = ((((a << 5) | (a >> 27)) & 0xFFFFFFFF) + f + e + k + words[i]) & 0xFFFFFFFF
+            e, d, c, b, a = d, c, ((b << 30) | (b >> 2)) & 0xFFFFFFFF, a, temp
+        h0 = (h0 + a) & 0xFFFFFFFF
+        h1 = (h1 + b) & 0xFFFFFFFF
+        h2 = (h2 + c) & 0xFFFFFFFF
+        h3 = (h3 + d) & 0xFFFFFFFF
+        h4 = (h4 + e) & 0xFFFFFFFF
+    return "".join(f"{value:08x}" for value in (h0, h1, h2, h3, h4))
 
 
 def certificate_pem(der):
