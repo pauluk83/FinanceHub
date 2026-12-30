@@ -3,11 +3,13 @@
  *
  * The import keeps the workbook/Starling convention: a row matches an existing
  * transaction when the type and absolute amount agree and the dates are within
- * one day. When both rows name an account or a distinctive payee, those must
- * also agree, so same-amount payments to different people or shops are not
- * hidden as duplicates. In-batch detection applies the same rule against
- * earlier rows on the same date, so loading one export twice in a row is caught
- * before anything is committed.
+ * one day. That stays true when the log renamed the comment or moved the row to
+ * another account, so a re-import never adds the same payment twice.
+ *
+ * Inside one file, rows on the same date also need the same account and a
+ * shared payee word. This keeps separate equal payments to different people or
+ * shops visible instead of hiding them as duplicates. The first occurrence
+ * stays unflagged so a genuine new payment is still importable.
  */
 
 export type DuplicateFlag = 'existing' | 'staged' | null;
@@ -71,18 +73,22 @@ export function matchesTransaction(candidate: DedupeCandidate, row: DedupeRow): 
   const candidateDay = dayValue(candidate.date);
   const rowDay = dayValue(row.date);
   if (!Number.isFinite(candidateDay) || !Number.isFinite(rowDay)) return false;
-  if (Math.abs(candidateDay - rowDay) > DAY_MS) return false;
+  return Math.abs(candidateDay - rowDay) <= DAY_MS;
+}
 
+/** Two rows in the same file: same date, plus the same account and payee when known. */
+function matchesStaged(candidate: DedupeCandidate, row: DedupeCandidate): boolean {
+  if (!sameDay(candidate.date, row.date)) return false;
+  if (!matchesTransaction(candidate, row)) return false;
   const account = candidateAccount(candidate);
-  const savedAccount = String(row.account ?? '').trim().toLowerCase();
-  if (account && savedAccount && account !== savedAccount) return false;
-
+  const otherAccount = candidateAccount(row);
+  if (account && otherAccount && account !== otherAccount) return false;
   const candidatePayee = payeeWords(candidate.description);
-  const savedPayee = payeeWords(payeeText(row));
-  if (candidatePayee.size > 0 && savedPayee.size > 0) {
+  const otherPayee = payeeWords(row.description);
+  if (candidatePayee.size > 0 && otherPayee.size > 0) {
     let shared = false;
     for (const word of candidatePayee) {
-      if (savedPayee.has(word)) {
+      if (otherPayee.has(word)) {
         shared = true;
         break;
       }
@@ -94,9 +100,8 @@ export function matchesTransaction(candidate: DedupeCandidate, row: DedupeRow): 
 
 /**
  * Flag staged rows in order: `existing` when a saved transaction matches,
- * `staged` when an earlier row in this file on the same date already matched.
- * The first occurrence stays unflagged so a genuine new payment is still
- * importable.
+ * `staged` when an earlier row in this file already matched. The first
+ * occurrence stays unflagged so a genuine new payment is still importable.
  */
 export function detectDuplicates(
   existing: readonly DedupeRow[],
@@ -106,7 +111,7 @@ export function detectDuplicates(
   return candidates.map((candidate) => {
     let flag: DuplicateFlag = null;
     if (existing.some((row) => matchesTransaction(candidate, row))) flag = 'existing';
-    else if (seen.some((row) => sameDay(row.date, candidate.date) && matchesTransaction(candidate, row))) flag = 'staged';
+    else if (seen.some((row) => matchesStaged(candidate, row))) flag = 'staged';
     seen.push(candidate);
     return flag;
   });

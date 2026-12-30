@@ -42,17 +42,14 @@ test('a matching saved transaction labels every occurrence, and the first match 
   ]), ['existing', 'existing']);
 });
 
-test('same-amount payments to different people or shops are not duplicates', () => {
-  const existing: Row[] = [
-    { date: '2026-12-27', account: 'Starling', type: 'Expense', amountPence: 2000, comments: 'PensionBee' },
-  ];
+test('same-amount payments to different people or shops in one file are not duplicates', () => {
   const staged = [
     { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Steve Scholler — Loan', targetAccount: 'Steve' },
     { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Daniel Champion — Loan', targetAccount: 'Dan' },
     { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Calum Simpkins — Loan', targetAccount: 'Callum' },
     { date: '2026-12-29', type: 'Expense', amountPence: 2000, description: 'Calum Simpkins — Loan', targetAccount: 'Callum' },
   ];
-  assert.deepEqual(detectDuplicates(existing, staged), [null, null, null, null]);
+  assert.deepEqual(detectDuplicates([], staged), [null, null, null, null]);
 
   const shops = [
     { date: '2026-12-28', type: 'Expense', amountPence: 1000, description: 'ZILCH Greggs PLC', targetAccount: 'Starling' },
@@ -72,6 +69,15 @@ test('the same payment to the same person or shop is still a duplicate', () => {
     { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Calum Simpkins — Loan', targetAccount: 'Callum' },
     { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Calum Simpkins — Loan', targetAccount: 'Callum' },
   ]), [null, 'staged']);
+});
+
+test('a saved payment is still a duplicate when the log moved it to Petrol or renamed it', () => {
+  const existing: Row[] = [
+    { date: '2026-12-11', account: 'Petrol', type: 'Expense', amountPence: 2840, comments: 'Petrol' },
+  ];
+  assert.deepEqual(detectDuplicates(existing, [
+    { date: '2026-12-11', type: 'Expense', amountPence: 2840, description: 'ZILCH TESCO PFS 3932', targetAccount: 'Starling' },
+  ]), ['existing']);
 });
 
 test('the imported workbook has 19 exact-key duplicate groups and the report is read-only', () => {
