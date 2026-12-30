@@ -74,21 +74,29 @@ export function ImportView({ ds, update, go, notify, userId, workspace: workspac
 
   const stageCandidates = (candidates: StageCandidate[], source: string, mode: 'replace' | 'merge' = 'replace', refreshStarling = false) => {
     const existing = ds.transactions.filter((t) => t.autoBill !== true);
-    const flags = detectDuplicates(existing, candidates);
     const checker = scheduleChecker(ds);
-    const prepared = candidates.map((candidate, index) => {
-      const suggestion = suggestForTransaction(ds.importRules ?? [], {
-        description: candidate.description,
-        account,
-        amountPence: candidate.amountPence,
-      });
+    const suggestions = candidates.map((candidate) => suggestForTransaction(ds.importRules ?? [], {
+      description: candidate.description,
+      account,
+      amountPence: candidate.amountPence,
+    }));
+    const targets = candidates.map((candidate, index) => {
       // A rule that names an account wins; otherwise the account chosen beside
       // the bank feed (or in the grid) stays on the row.
-      const ruleTarget = allowedRuleTarget(candidate.id, suggestion.targetAccount);
+      const ruleTarget = allowedRuleTarget(candidate.id, suggestions[index].targetAccount);
       const chosenTarget = candidate.targetAccount
         ? allowedRuleTarget(candidate.id, candidate.targetAccount)
         : undefined;
-      const target = ruleTarget ?? chosenTarget;
+      return ruleTarget ?? chosenTarget;
+    });
+    const flags = detectDuplicates(existing, candidates.map((candidate, index) => ({
+      ...candidate,
+      targetAccount: targets[index],
+    })));
+    const prepared = candidates.map((candidate, index) => {
+      const suggestion = suggestions[index];
+      const ruleTarget = allowedRuleTarget(candidate.id, suggestion.targetAccount);
+      const target = targets[index];
       const keepRule = Boolean(target) || Boolean(suggestion.category) || suggestion.tags.length > 0 || Boolean(suggestion.name);
       // The rules sheet is the only naming authority: the merchant dictionary
       // seeds those rules, so a name amended or removed there takes effect here.

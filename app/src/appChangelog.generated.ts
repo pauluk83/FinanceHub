@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.30",
-  "buildId": "0ad44694a2ab",
+  "buildId": "55784c99d36a",
   "builtAt": "2026-12-30",
-  "builtAtTime": "2026-12-30T11:28:29.129Z",
+  "builtAtTime": "2026-12-30T12:08:45.354Z",
   "releases": [
     {
       "version": "2026.12.30",
@@ -19,7 +19,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Make phone cards smaller so more fits on the screen",
             "Move the As-Of date to today on every load and at midnight, fix Ovo bill months and Virgin and Water paid ticks, and clear CodeQL findings",
             "Clear the last CodeQL SHA-1 alert in the iPhone signing helper",
-            "Match real bank descriptions to scheduled bills so the Starling balance counts Rent, Park Xmas, Reassure Metlife and PureGym once"
+            "Match real bank descriptions to scheduled bills so the Starling balance counts Rent, Park Xmas, Reassure Metlife and PureGym once",
+            "Count bills that start mid-month and keep separate equal payments to different people"
           ]
         }
       ]

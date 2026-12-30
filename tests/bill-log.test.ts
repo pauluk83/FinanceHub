@@ -40,6 +40,16 @@ function dataset(asOf = '2026-11-20'): Dataset {
 
 const autoRows = (ds: Dataset) => ds.transactions.filter((t) => t.autoBill === true);
 
+test('a bill that starts part-way through a month still belongs to that month', () => {
+  const ds = dataset('2026-12-30');
+  const ovo = bill('Ovo', 10900, 27);
+  ovo.effectiveFrom = '2026-12-29';
+  ds.bills = [ovo];
+  const engine = buildEngine(ds, { today: '2026-12-30' });
+  const bills = engine.scheduledBills(2026, 12);
+  assert.deepEqual(bills.map((entry) => [entry.name, entry.amountPence]), [['Ovo', 10900]]);
+});
+
 test('bills post to the transaction log only once their due date has arrived', () => {
   const ds = dataset();
   assert.equal(syncBillTransactions(ds), true);

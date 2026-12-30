@@ -3,23 +3,26 @@
  *
  * The import keeps the workbook/Starling convention: a row matches an existing
  * transaction when the type and absolute amount agree and the dates are within
- * one day. In-batch detection applies the same rule against earlier rows in the
- * same file, so loading one export twice in a row is caught before anything is
- * committed.
+ * one day. When both rows name an account or a distinctive payee, those must
+ * also agree, so same-amount payments to different people or shops are not
+ * hidden as duplicates. In-batch detection applies the same rule against
+ * earlier rows on the same date, so loading one export twice in a row is caught
+ * before anything is committed.
  */
 
 export type DuplicateFlag = 'existing' | 'staged' | null;
 
 export interface DedupeCandidate {
   date: string;
-  type: 'Income' | 'Expense';
-  amountPence: number;
-}
-
-export interface DedupeRow {
-  date: string;
   type: string;
   amountPence: number;
+  description?: string;
+  account?: string;
+  targetAccount?: string;
+}
+
+export interface DedupeRow extends DedupeCandidate {
+  comments?: string;
 }
 
 export interface DuplicateGroup<T> {
@@ -33,8 +36,33 @@ export interface DuplicateGroup<T> {
 
 const DAY_MS = 86_400_000;
 
+/** Words that describe the payment type, not the payee. */
+const GENERIC_PAYEE_WORDS = new Set([
+  'apple', 'bank', 'bill', 'card', 'charge', 'credit', 'debit', 'direct', 'faster',
+  'from', 'loan', 'loans', 'ltd', 'online', 'order', 'payment', 'payments', 'pay',
+  'standing', 'starling', 'subscription', 'the', 'to', 'top', 'up', 'zilch',
+]);
+
 function dayValue(iso: string): number {
   return Date.parse(`${String(iso).slice(0, 10)}T00:00:00Z`);
+}
+
+function sameDay(a: string, b: string): boolean {
+  return String(a).slice(0, 10) === String(b).slice(0, 10);
+}
+
+function payeeWords(value: unknown): Set<string> {
+  const raw = String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const words = raw ? raw.split(/\s+/) : [];
+  return new Set(words.filter((word) => word.length >= 2 && !GENERIC_PAYEE_WORDS.has(word)));
+}
+
+function payeeText(row: DedupeRow): string {
+  return String(row.comments ?? row.description ?? '').trim();
+}
+
+function candidateAccount(candidate: DedupeCandidate): string {
+  return String(candidate.targetAccount ?? candidate.account ?? '').trim().toLowerCase();
 }
 
 export function matchesTransaction(candidate: DedupeCandidate, row: DedupeRow): boolean {
@@ -43,13 +71,32 @@ export function matchesTransaction(candidate: DedupeCandidate, row: DedupeRow): 
   const candidateDay = dayValue(candidate.date);
   const rowDay = dayValue(row.date);
   if (!Number.isFinite(candidateDay) || !Number.isFinite(rowDay)) return false;
-  return Math.abs(candidateDay - rowDay) <= DAY_MS;
+  if (Math.abs(candidateDay - rowDay) > DAY_MS) return false;
+
+  const account = candidateAccount(candidate);
+  const savedAccount = String(row.account ?? '').trim().toLowerCase();
+  if (account && savedAccount && account !== savedAccount) return false;
+
+  const candidatePayee = payeeWords(candidate.description);
+  const savedPayee = payeeWords(payeeText(row));
+  if (candidatePayee.size > 0 && savedPayee.size > 0) {
+    let shared = false;
+    for (const word of candidatePayee) {
+      if (savedPayee.has(word)) {
+        shared = true;
+        break;
+      }
+    }
+    if (!shared) return false;
+  }
+  return true;
 }
 
 /**
  * Flag staged rows in order: `existing` when a saved transaction matches,
- * `staged` when an earlier row in this file already matched. The first
- * occurrence stays unflagged so a genuine new payment is still importable.
+ * `staged` when an earlier row in this file on the same date already matched.
+ * The first occurrence stays unflagged so a genuine new payment is still
+ * importable.
  */
 export function detectDuplicates(
   existing: readonly DedupeRow[],
@@ -59,7 +106,7 @@ export function detectDuplicates(
   return candidates.map((candidate) => {
     let flag: DuplicateFlag = null;
     if (existing.some((row) => matchesTransaction(candidate, row))) flag = 'existing';
-    else if (seen.some((row) => matchesTransaction(candidate, row))) flag = 'staged';
+    else if (seen.some((row) => sameDay(row.date, candidate.date) && matchesTransaction(candidate, row))) flag = 'staged';
     seen.push(candidate);
     return flag;
   });

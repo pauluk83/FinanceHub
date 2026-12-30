@@ -352,7 +352,8 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
       if (swap) return bill.name === 'Virgin old' ? mStart < swap : mStart.slice(0, 7) === swap.slice(0, 7);
     }
     const eff = bill.effectiveFrom || '';
-    if (bill.active) return !eff || mStart >= eff;
+    // A bill that starts part-way through a month still belongs to that month.
+    if (bill.active) return !eff || mStart >= `${eff.slice(0, 7)}-01`;
     // Workbook also shows an inactive bill before its Effective From (retired rows).
     // A bill retired without one was switched off now: it still belongs to the
     // months already recorded, never to the ones still to come.

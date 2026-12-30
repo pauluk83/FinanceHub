@@ -42,6 +42,38 @@ test('a matching saved transaction labels every occurrence, and the first match 
   ]), ['existing', 'existing']);
 });
 
+test('same-amount payments to different people or shops are not duplicates', () => {
+  const existing: Row[] = [
+    { date: '2026-12-27', account: 'Starling', type: 'Expense', amountPence: 2000, comments: 'PensionBee' },
+  ];
+  const staged = [
+    { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Steve Scholler — Loan', targetAccount: 'Steve' },
+    { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Daniel Champion — Loan', targetAccount: 'Dan' },
+    { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Calum Simpkins — Loan', targetAccount: 'Callum' },
+    { date: '2026-12-29', type: 'Expense', amountPence: 2000, description: 'Calum Simpkins — Loan', targetAccount: 'Callum' },
+  ];
+  assert.deepEqual(detectDuplicates(existing, staged), [null, null, null, null]);
+
+  const shops = [
+    { date: '2026-12-28', type: 'Expense', amountPence: 1000, description: 'ZILCH Greggs PLC', targetAccount: 'Starling' },
+    { date: '2026-12-28', type: 'Expense', amountPence: 1000, description: 'ZILCH Tesco Stores', targetAccount: 'Starling' },
+  ];
+  assert.deepEqual(detectDuplicates([], shops), [null, null]);
+});
+
+test('the same payment to the same person or shop is still a duplicate', () => {
+  const existing: Row[] = [
+    { date: '2026-12-28', account: 'Callum', type: 'Expense', amountPence: 2000, comments: 'Loan' },
+  ];
+  assert.deepEqual(detectDuplicates(existing, [
+    { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Calum Simpkins — Loan', targetAccount: 'Callum' },
+  ]), ['existing']);
+  assert.deepEqual(detectDuplicates([], [
+    { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Calum Simpkins — Loan', targetAccount: 'Callum' },
+    { date: '2026-12-28', type: 'Expense', amountPence: 2000, description: 'Calum Simpkins — Loan', targetAccount: 'Callum' },
+  ]), [null, 'staged']);
+});
+
 test('the imported workbook has 19 exact-key duplicate groups and the report is read-only', () => {
   const rows = loadRows();
   const before = rows.length;
