@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.30",
-  "buildId": "e064ce55817b",
+  "buildId": "5e4306bc8c1d",
   "builtAt": "2026-12-30",
-  "builtAtTime": "2026-12-30T20:10:30.719Z",
+  "builtAtTime": "2026-12-30T20:25:59.731Z",
   "releases": [
     {
       "version": "2026.12.30",
@@ -28,7 +28,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Move the Money brief into the Up next side rail on the Dashboard",
             "Let people sign in to their own statement on their own device from the web build",
             "Show rent entries as three-line cards on the phone with no sideways swipe",
-            "Manage the people who owe you, their usernames and password resets from Settings → People"
+            "Manage the people who owe you, their usernames and password resets from Settings → People",
+            "Show only Date, Type, Amount and Balance on the people statement"
           ]
         }
       ]

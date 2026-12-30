@@ -703,11 +703,10 @@ export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
           {statement.lines.length === 0 ? (
             <Empty>No movements on this account yet.</Empty>
           ) : (
-            <Table head={['Date', 'Detail', 'Type', 'Amount', 'Balance']} numHead={[3, 4]}>
+            <Table head={['Date', 'Type', 'Amount', 'Balance']} numHead={[2, 3]}>
               {statement.lines.map((line) => (
                 <tr key={`${line.row}-${line.date}`}>
                   <td className="muted nowrap">{dateUk(line.date)}</td>
-                  <td>{line.comments || '—'}</td>
                   <td>{line.type === 'Income' ? 'Repaid' : 'Borrowed'}</td>
                   <td className="num">{gbp(line.amountPence)}</td>
                   <td className="num"><strong>{gbp(line.runningPence)}</strong></td>
