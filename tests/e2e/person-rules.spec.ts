@@ -53,6 +53,14 @@ test.beforeEach(async ({ page }) => {
 const pence = (text: string) => Math.round(Number(text.replace(/[^0-9.-]/g, '')) * 100);
 
 test('a Starling name rule sends a person’s payment to their account', async ({ page }) => {
+  // The balance stops at the recorded As-Of date. Move it to the demo's newest
+  // ledger row first, so the imported row does not also bring later demo rows in.
+  await page.keyboard.press('Control+k');
+  await page.locator('.palette-item').filter({ hasText: 'Settings' }).first().click();
+  await page.getByRole('button', { name: 'Budget', exact: true }).click();
+  await page.getByLabel('As-of date').fill('2026-11-25');
+  await page.getByRole('button', { name: /Dashboard/ }).click();
+
   const balanceValue = page.locator('.card').filter({ hasText: 'Everyday Current balance' }).locator('.kpi-value');
   const balanceBefore = pence(await balanceValue.innerText());
   await expect(page.locator('.people-owed-item[title="Alex Morgan"]')).toContainText('£60.00');

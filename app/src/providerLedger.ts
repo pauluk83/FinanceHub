@@ -64,6 +64,18 @@ export function quietPlanRows(rows: any[]): boolean[] {
 }
 
 /**
+ * The date bills count as paid through: today when the clock is ahead of the
+ * As-Of date, the same cutoff the engine uses for the Starling balance. A bill
+ * that came out while As-Of was still behind must tick on the sheet too.
+ */
+export function paidThroughDate(asOfDate: unknown, today: unknown = ''): string {
+  const iso = (value: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? '')) ? String(value) : '');
+  const asOf = iso(asOfDate);
+  const now = iso(today);
+  return now > asOf ? now : asOf;
+}
+
+/**
  * Mark the months that have arrived as paid, and leave later months blank.
  *
  * A month counts as paid once the payment's own date has been reached and the

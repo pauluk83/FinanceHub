@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.30",
-  "buildId": "3c134ddfcd1e",
+  "buildId": "f10854ced795",
   "builtAt": "2026-12-30",
-  "builtAtTime": "2026-12-30T09:52:00.300Z",
+  "builtAtTime": "2026-12-30T10:32:32.432Z",
   "releases": [
     {
       "version": "2026.12.30",
@@ -16,7 +16,8 @@ export const APP_CHANGELOG: AppChangelog = {
         {
           "title": "Changed",
           "items": [
-            "Make phone cards smaller so more fits on the screen"
+            "Make phone cards smaller so more fits on the screen",
+            "Move the As-Of date to today on every load and at midnight, fix Ovo bill months and Virgin and Water paid ticks, and clear CodeQL findings"
           ]
         }
       ]

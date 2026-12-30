@@ -1,7 +1,7 @@
 // Resolved by Vite and tsconfig: the private workbook when present, otherwise the
 // committed blank seed, so a clean checkout still typechecks and builds.
 import seed from '@workbook';
-import { advanceAsOfToLatestTransaction, buildEngine, latestTransactionDate, type Dataset } from '../../core/engine';
+import { advanceAsOfToToday, buildEngine, type Dataset } from '../../core/engine';
 import type { Theme } from './types';
 import { HOSTED_WEB } from './runtime';
 import { applyDataFixes } from './dataFixes';
@@ -452,19 +452,15 @@ function hydrateProviderPaid(state: AppState): AppState {
 }
 
 /**
- * One-time repair for budgets saved before the As-Of cutoff followed new
- * transactions. The marker records the latest transaction date already handled,
- * so a deliberately historical As-Of date survives a reload while genuinely
- * newer synced data can still move the cutoff forward.
+ * Move the As-Of date to today when the calendar has passed it.
+ *
+ * Runs on every load, so a budget opened after midnight starts the new day
+ * straight away instead of waiting for a transaction or a manual edit. The
+ * comparison uses today's local date and time; the date never moves backwards.
  */
-function ensureAsOfCoversTransactions(state: AppState): AppState {
-  const meta = (state.dataset.meta ?? {}) as { asOfAdvance?: string };
-  const today = todayIso();
-  const latest = latestTransactionDate(state.dataset, today);
-  if (!latest || (meta.asOfAdvance && latest <= meta.asOfAdvance)) return state;
+function ensureAsOfIsToday(state: AppState): AppState {
   const dataset = structuredClone(state.dataset);
-  advanceAsOfToLatestTransaction(dataset, today);
-  dataset.meta = { ...(state.dataset.meta ?? {}), asOfAdvance: latest };
+  if (!advanceAsOfToToday(dataset, todayIso())) return state;
   return { ...state, dataset };
 }
 
@@ -491,7 +487,7 @@ function decodeState(raw: string | null): AppState | null {
     if (!repaired) return null;
     const theme: Theme = isThemeChoice(parsed.theme) ? parsed.theme : DEFAULT_THEME;
     const base: AppState = { ...parsed, dataset: repaired.dataset, theme };
-    return normaliseHolidayYears(ensureAsOfCoversTransactions(healPlanYears(applyDataFixes(hydrateProviderPaid(hydrateRentMatched(hydrateParkXmasPlan(hydrateProviderDetails(base))))))));
+    return normaliseHolidayYears(ensureAsOfIsToday(healPlanYears(applyDataFixes(hydrateProviderPaid(hydrateRentMatched(hydrateParkXmasPlan(hydrateProviderDetails(base))))))));
   } catch {
     return null;
   }

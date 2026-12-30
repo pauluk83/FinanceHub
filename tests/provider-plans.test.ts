@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { PLAN_LAST_YEAR, PLAN_PROVIDERS, PURE_CREMATION_END_YEAR, alignMonthsToTemplate, blankYearBills, dropYearsAfter, endPureCremationPlan, extendProvidersToPlanYear, fillEmptyProviderYears, fillPlanYears, recordLiveYear, restorePureCremationBill, shapeRestartYear } from '../core/providerPlans.ts';
+import { PLAN_LAST_YEAR, PLAN_PROVIDERS, PURE_CREMATION_END_YEAR, alignMonthsToTemplate, blankYearBills, dropYearsAfter, endPureCremationPlan, extendProvidersToPlanYear, fillEmptyProviderYears, fillPlanYears, realignMonthsToBillEnd, recordLiveYear, restorePureCremationBill, shapeRestartYear } from '../core/providerPlans.ts';
 import { rowsForYear } from '../core/providerYears.ts';
 import { buildEngine } from '../core/engine.ts';
 
@@ -331,4 +331,31 @@ test('a plan that pays off in August gets a fresh opening balance line', () => {
   assert.deepEqual(rows2028.map((row: any) => row.status), Array(13).fill(''), 'a later year is blank from January');
 
   assert.equal(shapeRestartYear(provider, 2028, 2027), false, 'a second pass changes nothing');
+});
+
+test('Ovo months follow the month the bill is produced in 2026 and every later year', () => {
+  const ds = load();
+  extendProvidersToPlanYear(ds);
+  const ovo = ds.providers.ovo;
+  const spec = PLAN_PROVIDERS.ovo;
+  const close2026 = lastBalance(ovo.statement);
+  const close2027 = ovo.years['2027'].closingPence;
+
+  assert.equal(realignMonthsToBillEnd(ovo, spec, 2026), true);
+  assert.deepEqual(ovo.statement.map((row: any) => row.month), ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+  assert.equal(ovo.statement.find((row: any) => row.month === 'Dec').billPeriod, '17 Nov - 16 Dec', '17 Nov - 16 Dec sits in December');
+  assert.equal(ovo.statement.find((row: any) => row.month === 'Jan').billPeriod, '17 Dec - 16 Jan', '17 Dec - 16 Jan sits in January');
+  assert.equal(ovo.statement.find((row: any) => row.billPeriod === '17 Oct - 16 Nov').month, 'Nov', 'the 23 November statement is in November');
+  assert.equal(ovo.statement.find((row: any) => row.billPeriod === '17 Sep - 16 Oct').month, 'Oct');
+  assert.equal(ovo.statement.find((row: any) => row.billPeriod === '17 Sep - 16 Oct').billAmountPence, 68_192, 'the bill stays with its period');
+  assert.equal(ovo.statement.find((row: any) => row.billPeriod === '17 Sep - 16 Oct').month, 'Oct', 'the September period bill is in October');
+  assert.equal(lastBalance(ovo.statement), close2026, '2026 still closes on the same balance');
+
+  for (const year of [2027, 2028, 2040]) {
+    const rows = ovo.years[String(year)].rows;
+    assert.equal(rows.find((row: any) => row.month === 'Dec').billPeriod, '17 Nov - 16 Dec', `${year} December keeps its own period`);
+    assert.equal(rows.find((row: any) => row.month === 'Jan').billPeriod, '17 Dec - 16 Jan', `${year} January keeps its own period`);
+  }
+  assert.equal(ovo.years['2027'].closingPence, close2027, '2027 still closes on the same balance');
+  assert.equal(realignMonthsToBillEnd(ovo, spec, 2026), false, 'a second pass changes nothing');
 });

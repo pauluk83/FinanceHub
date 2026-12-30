@@ -1024,7 +1024,7 @@ test('first-run setup asks home, income, benefits, bank accounts and common bill
   assert.match(html, /How many bank accounts do you want to budget\?/);
   assert.match(html, /Which bills do you pay each month\?/);
   for (const bill of ['Gas', 'Electricity', 'Water', 'Broadband', 'Mobile phone', 'TV Licence', 'Contents insurance', 'Car insurance']) {
-    assert.match(html, new RegExp(bill.replace('&', '&amp;')));
+    assert.ok(html.includes(bill.replace(/&/g, '&amp;')), `${bill} is listed`);
   }
   assert.match(html, /How many Gas/);
   assert.match(html, /Monthly each for Gas/);

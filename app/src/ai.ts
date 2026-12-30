@@ -14,6 +14,7 @@ import { findTransferPartner } from '../../core/transfers.ts';
 import { applyProviderPayment, PAYMENT_PLANS } from '../../core/providerBillLink.ts';
 import { applyMonthlyPaymentChange } from '../../core/rent.ts';
 import { providerKeyForSheetName, sheetNameForProviderKey } from './billSheets.ts';
+import { randomId } from '../../core/ids.ts';
 
 /**
  * The shared half of FinanceHub's AI assistant.
@@ -451,11 +452,9 @@ function allowMatch(match: Record<string, unknown>, allowed: readonly string[], 
 }
 
 function uniqueId(prefix: string, used: Set<string>): string {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    const id = `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    if (!used.has(id)) return id;
-  }
-  return `${prefix}_${Date.now().toString(36)}`;
+  let id = randomId(prefix);
+  for (let attempt = 0; attempt < 100 && used.has(id); attempt += 1) id = randomId(prefix);
+  return id;
 }
 
 function nameTaken(

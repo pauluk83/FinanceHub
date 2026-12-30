@@ -10,6 +10,7 @@ import {
   blankCell,
   isPaidValue,
   markPaidRows,
+  paidThroughDate,
   PAID_MARK,
   monthRank,
   quietPlanRows,
@@ -329,6 +330,30 @@ test('a provider month ticks off on the bill\'s own due date', () => {
 
   const unpaid = markPaidRows([{ month: 'Nov', paymentPence: 0 }], 2026, '2026-11-30', { Nov: '2026-11-14' });
   assert.equal(unpaid[0].paid, '', 'a month with no payment never ticks');
+});
+
+test('a bill that came out after the As-Of date still ticks paid on today\'s clock', () => {
+  // As-Of is 24 December but today is the 30th, and the Virgin bill was due on
+  // the 27th. The engine marks it paid and takes it from Starling, so the sheet
+  // must tick it too instead of waiting for As-Of to move.
+  const asOf = '2026-12-24';
+  const rows = [{ month: 'Nov', paymentPence: 3739 }, { month: 'Dec', paymentPence: 3299 }];
+  const dueDates = { Nov: '2026-11-30', Dec: '2026-12-27' };
+  const stale = markPaidRows(rows, 2026, asOf, dueDates);
+  assert.equal(stale[1].paid, '', 'As-Of alone leaves December blank');
+  const paidThrough = paidThroughDate(asOf, '2026-12-30');
+  const marked = markPaidRows(rows, 2026, paidThrough, dueDates);
+  assert.equal(paidThrough, '2026-12-30');
+  assert.deepEqual(marked.map((row) => row.paid), [PAID_MARK, PAID_MARK]);
+  assert.equal(paidThroughDate('2026-12-30', '2026-12-24'), '2026-12-30', 'As-Of wins when it is later');
+  assert.equal(paidThroughDate('bad', ''), '', 'missing dates stay empty');
+});
+
+test('the Water December payment also ticks when today is past its due date', () => {
+  const rows = [{ month: 'Nov', paymentPence: 4400 }, { month: 'Dec', paymentPence: 4400 }];
+  const dueDates = { Nov: '2026-11-27', Dec: '2026-12-27' };
+  const marked = markPaidRows(rows, 2026, paidThroughDate('2026-12-24', '2026-12-30'), dueDates);
+  assert.deepEqual(marked.map((row) => row.paid), [PAID_MARK, PAID_MARK]);
 });
 
 test('an opening balance for a new plan sorts after August', () => {

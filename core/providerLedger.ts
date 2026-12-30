@@ -226,6 +226,23 @@ export function billPeriodMonths(period: unknown, fallback = 1): number {
   return Math.max(1, Math.min(24, months));
 }
 
+/** The month label a statement period ends in ("17 Nov - 16 Dec" gives "Dec"). */
+export function billPeriodEndMonth(period: unknown): string | null {
+  const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const text = String(period ?? '').trim();
+  const numeric = text.match(/^\d{1,2}\/\d{1,2}\/\d{2,4}\s*[-–]\s*\d{1,2}\/(\d{1,2})\/\d{2,4}$/);
+  if (numeric) {
+    const month = Number(numeric[1]);
+    return month >= 1 && month <= 12 ? labels[month - 1] : null;
+  }
+  const named = text.match(/^\d{1,2}\s+[A-Za-z]{3,9}(?:\s+\d{2,4})?\s*[-–]\s*\d{1,2}\s+([A-Za-z]{3,9})(?:\s+\d{2,4})?$/);
+  if (named) {
+    const index = MONTH_NAMES.indexOf(named[1].slice(0, 3).toLowerCase());
+    return index >= 0 ? labels[index] : null;
+  }
+  return null;
+}
+
 /** Total months of service covered by the billed rows, one row's period each. */
 export function billingMonthsFor(rows: any[]): number {
   return rows.reduce((total, row) => (

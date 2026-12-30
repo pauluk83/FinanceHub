@@ -277,7 +277,13 @@ def load_identity(data_dir, team_id):
     if not isinstance(certificate, (bytes, bytearray)):
         fail("The xtool signing identity has no certificate. Recreate it with xtool dev build.")
     certificate = bytes(certificate)
-    return key_pem, certificate, hashlib.sha1(certificate).hexdigest()
+    return key_pem, certificate, certificate_sha1(certificate)
+
+
+def certificate_sha1(der):
+    # Apple names certificates by their SHA-1 fingerprint in provisioning
+    # profiles; this is an identifier, not a security hash.
+    return hashlib.sha1(der, usedforsecurity=False).hexdigest()
 
 
 def certificate_pem(der):
@@ -509,7 +515,7 @@ def profile_problems(profile, udid, team_id, target_bundle, cert_sha1, moment):
     elif aware_utc(expiry) <= moment:
         problems.append(f"profile expired at {iso_z(aware_utc(expiry))}")
     certificates = profile.get("DeveloperCertificates") or []
-    fingerprints = [hashlib.sha1(item).hexdigest() for item in certificates]
+    fingerprints = [certificate_sha1(item) for item in certificates]
     if cert_sha1.lower() not in fingerprints:
         problems.append("profile does not include the xtool signing certificate")
     return problems

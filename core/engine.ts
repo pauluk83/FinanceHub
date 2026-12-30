@@ -1246,4 +1246,21 @@ export function advanceAsOfToLatestTransaction(ds: Dataset, today: string): bool
   return true;
 }
 
+/**
+ * Move the As-Of cutoff to today when today's date (and time) has passed it.
+ *
+ * `today` may be an ISO date or a full local date-time; only the date part is
+ * stored. The cutoff never moves backwards, and lockCutoff stays in step with
+ * the new date so a new month opens on the right cutoff.
+ */
+export function advanceAsOfToToday(ds: Dataset, today: string): boolean {
+  const through = String(today ?? '').slice(0, 10);
+  const asOf = String(ds.settings.asOfDate ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(through) || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return false;
+  if (through <= asOf) return false;
+  ds.settings.asOfDate = through;
+  ds.settings.lockCutoff = lockCutoffFor(through);
+  return true;
+}
+
 export type Engine = ReturnType<typeof buildEngine>;

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ViewProps } from '../types';
 import { Badge, Empty, Field, Section, Table } from '../components';
-import { dateUk, download, gbp, MONTHS, MONTH_LONG, parseMoney, toCsv } from '../format';
-import { PAID_MARK, appendRow, balanceAsOf, baselineFor, billedTotalPence, billingCadenceMonths, billingMonthsFor, blankCell, clearRowOrder, hasManualOrder, isOpeningRow, isPaidValue, markPaidRows, quietPlanRows, recalculate, remainingPaymentsFor, reorderRows, sortRows, usagePenceFor, type LedgerColumn, type LedgerConfig } from '../providerLedger';
+import { dateUk, download, gbp, MONTHS, MONTH_LONG, parseMoney, toCsv, todayIso } from '../format';
+import { PAID_MARK, appendRow, balanceAsOf, baselineFor, billedTotalPence, billingCadenceMonths, billingMonthsFor, blankCell, clearRowOrder, hasManualOrder, isOpeningRow, isPaidValue, markPaidRows, paidThroughDate, quietPlanRows, recalculate, remainingPaymentsFor, reorderRows, sortRows, usagePenceFor, type LedgerColumn, type LedgerConfig } from '../providerLedger';
 import { recalculateTelco, telcoRemainingMonths } from '../../../core/telco';
 import { paymentPlan, type PaymentPlan } from '../../../core/paymentPlan';
 import { applyProviderDueDay, providerBilling } from '../providerSetup';
@@ -94,7 +94,7 @@ export const CONFIG: Record<string, LedgerConfig> = {
     formula: 'cashflow',
     monthly: true,
     markPaidByDate: true,
-    note: 'Statement periods run 17th to 16th. Balance = previous + payment + credit − bill − refund. The bill is what the period used; a refund is money Ovo paid back for credit you held.',
+    note: 'Statement periods run 17th to 16th and sit in the month the bill is produced (17 Nov - 16 Dec is in Dec). Balance = previous + payment + credit − bill − refund. The bill is what the period used; a refund is money Ovo paid back for credit you held.',
     defaults: { month: 'Jan', billPeriod: '', billAmountPence: '0.00', creditPence: '0.00', refundPence: '0.00', paymentPence: '109.00' },
     columns: [
       { key: 'month', label: 'Month', edit: 'month' },
@@ -536,7 +536,8 @@ function LedgerEditor({ ds, provider, title, cfg, year, update, notify, autoPaym
   // The linked bills' own due dates tick a month off on its real day; a plan
   // without one falls back to the month itself.
   const dueDates = Object.fromEntries(Object.entries(autoPayments ?? {}).map(([month, auto]) => [month, auto.dueDate]));
-  const displayRows = cfg.markPaidByDate ? markPaidRows(effectiveRows, year, ds.settings.asOfDate, dueDates) : effectiveRows;
+  const paidThrough = paidThroughDate(ds.settings.asOfDate, todayIso());
+  const displayRows = cfg.markPaidByDate ? markPaidRows(effectiveRows, year, paidThrough, dueDates) : effectiveRows;
   // A plan that was paid off prints nothing for months nobody has filled in yet.
   const quietRows = cfg.quietUntilPaid ? quietPlanRows(displayRows) : [];
   const editable = cfg.columns.filter((c) => c.edit);

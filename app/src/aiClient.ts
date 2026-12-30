@@ -9,6 +9,7 @@
 import { parseAssistantReply, type AiReply } from './ai.ts';
 import { parseGuessReply, type Guess, type GuessRequest } from './aiImport.ts';
 import { getAuthClient } from './auth.ts';
+import { randomId } from '../../core/ids.ts';
 import { isNativeShell } from './nativeShell.ts';
 import { readPersistedValue, removePersistedValue, writePersistedValue } from './store.ts';
 import type { WorkspaceMode } from './types.ts';
@@ -36,11 +37,6 @@ interface Envelope<T> {
 
 const workspaceCache = new Map<string, string>();
 
-function randomId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-}
-
 /**
  * A stable, pseudonymous id for this workspace's camelRun agent. Cloud accounts
  * share one thread across their devices and prove their identity with the
@@ -58,7 +54,7 @@ export async function aiWorkspace(userId: string, mode: WorkspaceMode): Promise<
     workspaceCache.set(cacheKey, stored);
     return stored;
   }
-  const created = `local:${randomId()}`;
+  const created = `local:${randomId('')}`;
   await writePersistedValue(storageKey, created);
   workspaceCache.set(cacheKey, created);
   return created;

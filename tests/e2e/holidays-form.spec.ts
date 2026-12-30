@@ -31,8 +31,9 @@ async function expectInPane(locator: Locator, ratio = 1) {
 async function openHolidayDemo(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Take a look around' }).click();
+  // The tour opens with the demo; wait for it instead of racing isVisible().
   const skip = page.getByRole('button', { name: 'Skip the tour' });
-  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await skip.click({ timeout: 10_000 }).catch(() => { /* no tour on this run */ });
   await expect(page.getByText('Demo workspace.')).toBeVisible();
   await page.keyboard.press('Control+k');
   const item = page.locator('.palette-item').filter({ hasText: 'Holidays' }).first();

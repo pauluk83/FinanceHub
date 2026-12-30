@@ -9,8 +9,8 @@
  *
  * Pure: no I/O, no clock reads, integer pence only.
  */
-import type { Dataset } from './engine.ts';
-import type { LedgerSpec } from './providerLedger.ts';
+import { MONTHS, type Dataset } from './engine.ts';
+import { baselineFor, billPeriodEndMonth, recalculate, sortRows, type LedgerSpec } from './providerLedger.ts';
 import { carryForwardProviderYears } from './providerCarry.ts';
 
 /** Every year the provider sheets are kept up to. */
@@ -215,6 +215,53 @@ export function alignMonthsToTemplate(rows: any[], template: any[]): boolean {
     }
   });
   return changed;
+}
+
+/**
+ * Put every monthly statement row in the month its bill period ends in.
+ *
+ * Ovo issues a statement after its 17th-16th period closes, so 17 Nov - 16 Dec
+ * belongs to December and 17 Dec - 16 Jan to January. The imported sheet filed
+ * each row under the month the period started. Amounts stay with their period;
+ * only the month label and row order change, and the balances are re-chained
+ * so each year still closes on the same figure. Returns true when a row moved.
+ */
+export function realignMonthsToBillEnd(provider: any, spec: LedgerSpec, liveYear: number): boolean {
+  const statement = provider?.[spec.rowsKey];
+  const liveRows: any[] = Array.isArray(statement) ? statement : [];
+  const opening = liveRows.length > 0
+    ? baselineFor(spec, liveRows, provider?.ledgerOpeningPence)
+    : Number.isFinite(provider?.openingPence) ? Number(provider.openingPence) : 0;
+
+  const relabel = (rows: any[]): boolean => {
+    let moved = false;
+    for (const row of rows) {
+      if (!row || !(MONTHS as readonly string[]).includes(String(row.month ?? ''))) continue;
+      const end = billPeriodEndMonth(row.billPeriod);
+      if (!end || row.month === end) continue;
+      row.month = end;
+      moved = true;
+    }
+    return moved;
+  };
+
+  let changed = false;
+  if (liveRows.length > 0 && relabel(liveRows)) {
+    sortRows(liveRows, spec);
+    recalculate(spec, liveRows, opening);
+    changed = true;
+  }
+  for (const block of Object.values(provider?.years ?? {}) as any[]) {
+    if (!Array.isArray(block?.rows) || block.rows.length === 0) continue;
+    if (relabel(block.rows)) {
+      sortRows(block.rows, spec);
+      changed = true;
+    }
+  }
+  if (!changed) return false;
+
+  carryForwardProviderYears(provider, spec, liveYear, liveRows, opening);
+  return true;
 }
 
 /**

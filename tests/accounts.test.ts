@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { advanceAsOfToLatestTransaction, buildEngine, lockCutoffFor, type Dataset } from '../core/engine.ts';
+import { advanceAsOfToLatestTransaction, advanceAsOfToToday, buildEngine, lockCutoffFor, type Dataset } from '../core/engine.ts';
 import { PSEUDO_ACCOUNTS, accountsNeedingReview, classifyAccount, commentsMention, knownAccountNames, linkedAccountTransactions, linkedCommentSummary, unknownAccounts } from '../core/accounts.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -123,6 +123,25 @@ test('a later transaction advances the As-Of cutoff and includes today\'s Starli
   assert.equal(data.settings.asOfDate, '2026-11-10');
   assert.equal(data.settings.lockCutoff, '2026-11-01');
   assert.equal(buildEngine(data).starlingBalance(data.settings.asOfDate), 56177);
+});
+
+test('the As-Of date moves to today when the calendar passes it, and never backwards', () => {
+  const data = structuredClone(ds);
+  data.settings.asOfDate = '2026-12-24';
+  data.settings.lockCutoff = lockCutoffFor(data.settings.asOfDate);
+
+  assert.equal(advanceAsOfToToday(data, '2026-12-30T00:05:00'), true, 'a date-time after midnight moves the cutoff');
+  assert.equal(data.settings.asOfDate, '2026-12-30');
+  assert.equal(data.settings.lockCutoff, '2026-12-01', 'lock cutoff follows the new date');
+  assert.equal(advanceAsOfToToday(data, '2026-12-30T23:59:59'), false, 'same day changes nothing');
+  assert.equal(advanceAsOfToToday(data, '2026-12-29'), false, 'an earlier day never moves it back');
+  assert.equal(advanceAsOfToToday(data, 'not-a-date'), false);
+
+  const newYear = structuredClone(ds);
+  newYear.settings.asOfDate = '2026-12-31';
+  assert.equal(advanceAsOfToToday(newYear, '2027-01-01'), true);
+  assert.equal(newYear.settings.asOfDate, '2027-01-01');
+  assert.equal(newYear.settings.lockCutoff, '2026-12-01', 'the 1st of January keeps December as the lock cutoff');
 });
 
 test('a planned transaction after today does not move the As-Of cutoff', () => {

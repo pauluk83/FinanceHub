@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { buildEngine } from '../../core/engine';
+import { advanceAsOfToToday, buildEngine } from '../../core/engine';
 import { availableYears } from '../../core/yearRollover';
 import { syncBillTransactions } from '../../core/billTransactions';
 import { syncProviderPaymentsFromBills } from '../../core/providerBillLink';
@@ -852,6 +852,16 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     };
   }, []);
   const engine = useMemo(() => buildEngine(state.dataset, { today }), [state.dataset, today]);
+  // The clock can pass midnight while the app stays open. useToday checks the
+  // local date and time, so move the saved As-Of date forward with it and keep
+  // the balance, paid ticks and saved budget on the new day.
+  useEffect(() => {
+    if (demo) return;
+    setState((prev) => {
+      const dataset = structuredClone(prev.dataset);
+      return advanceAsOfToToday(dataset, today) ? { ...prev, dataset } : prev;
+    });
+  }, [today, demo]);
   const yearOptions = useMemo(() => availableYears(state.dataset), [state.dataset]);
   useEffect(() => {
     if (!yearOptions.includes(activeYear)) setActiveYear(state.dataset.settings.targetYear);

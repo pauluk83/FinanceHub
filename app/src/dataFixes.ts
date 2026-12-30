@@ -3,7 +3,7 @@ import type { AppState } from './store';
 import { withoutAppFeatureNotes, withoutAutomaticBudgetChanges, withoutLegacyAppUpdateNotes } from './budgetChangelog';
 import { rekeyHolidaysByStartYear } from '../../core/holidays';
 import { carryForwardProviderYears } from '../../core/providerCarry';
-import { alignMonthsToTemplate, blankYearBills, endPureCremationPlan, extendProvidersToPlanYear } from '../../core/providerPlans';
+import { alignMonthsToTemplate, blankYearBills, endPureCremationPlan, extendProvidersToPlanYear, realignMonthsToBillEnd } from '../../core/providerPlans';
 import { baselineFor, recalculate, recordBill, type LedgerSpec } from '../../core/providerLedger';
 import { newRuleId, suggestForTransaction } from '../../core/importRules';
 import { describeMerchant, applyMerchantRules } from '../../core/merchantNames';
@@ -825,6 +825,19 @@ const DATA_FIXES: { id: string; apply: (dataset: Dataset) => void }[] = [
     id: 'receipt-ids-2026-12-05',
     apply: (dataset) => {
       stripReceiptIds(dataset);
+    },
+  },
+  {
+    // Ovo issues a statement after each 17th-16th period closes, so 17 Nov -
+    // 16 Dec belongs to December and 17 Dec - 16 Jan to January. The sheet
+    // filed every row under the month the period started. Every year block is
+    // realigned too, so 2026 and all later years show the bill in the month it
+    // is produced; amounts stay with their period and the balances re-chain.
+    id: 'ovo-months-follow-bill-month-2026-12-30',
+    apply: (dataset) => {
+      const ovo = dataset.providers?.ovo as { year?: number; targetYear?: number } | undefined;
+      if (!ovo) return;
+      realignMonthsToBillEnd(ovo, OVO_SPEC, Number(ovo.year ?? dataset.settings.targetYear));
     },
   },
 ];
