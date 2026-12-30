@@ -14,7 +14,7 @@
  */
 import { buildEngine, type Dataset } from './engine.ts';
 import { plannedPayments, type IncomeScheme } from './incomePlan.ts';
-import { normaliseMerchant } from './importRules.ts';
+import { billPaymentMatches } from './billMatch.ts';
 
 const PIP = /personal independence|\bpip\b/i;
 const UC = /universal credit|\buc\b/i;
@@ -65,30 +65,6 @@ function paymentAmountMatches(plannedPence: number, rowPence: number | undefined
   if (rowPence === undefined || !Number.isFinite(rowPence)) return true;
   const tolerance = Math.max(100, Math.round(plannedPence * 0.1));
   return Math.abs(Math.abs(rowPence) - plannedPence) <= tolerance;
-}
-
-const words = (value: unknown) => String(value ?? '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-
-/**
- * A bill name must appear as whole words in the bank description. Spacing is
- * free, so "PURE GYM" and "PUREGYM" both match a bill named PureGym.
- */
-function billNameMatches(description: unknown, billName: string): boolean {
-  const descriptionWords = words(normaliseMerchant(String(description ?? '')));
-  const nameWords = words(billName);
-  if (descriptionWords.length === 0 || nameWords.length === 0) return false;
-  if (` ${descriptionWords.join(' ')} `.includes(` ${nameWords.join(' ')} `)) return true;
-  const compact = nameWords.join('');
-  if (compact.length < 4) return false;
-  for (let start = 0; start < descriptionWords.length; start += 1) {
-    let joined = '';
-    for (let end = start; end < descriptionWords.length && joined.length < compact.length; end += 1) {
-      joined += descriptionWords[end];
-      if (joined === compact) return true;
-      if (!compact.startsWith(joined)) break;
-    }
-  }
-  return false;
 }
 
 function nextMonth(year: number, month: number): [number, number] {
@@ -185,7 +161,7 @@ export function scheduleChecker(ds: Dataset): ScheduleChecker {
       if (!scheduled || scheduled.amountPence <= 0) continue;
       if (account && scheduled.account !== account) continue;
       if (amount !== null && amount < Math.ceil(scheduled.amountPence * BILL_PAYMENT_COVERAGE)) continue;
-      if (billNameMatches(row.description, name)) return true;
+      if (billPaymentMatches(ds, scheduled, String(row.description ?? ''))) return true;
     }
     return false;
   }

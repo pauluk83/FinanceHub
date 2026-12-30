@@ -11,6 +11,7 @@ and the build time.
 - Make phone cards smaller so more fits on the screen
 - Move the As-Of date to today on every load and at midnight, fix Ovo bill months and Virgin and Water paid ticks, and clear CodeQL findings
 - Clear the last CodeQL SHA-1 alert in the iPhone signing helper
+- Match real bank descriptions to scheduled bills so the Starling balance counts Rent, Park Xmas, Reassure Metlife and PureGym once
 
 ## [2026.12.27] — 27 December 2026
 

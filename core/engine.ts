@@ -22,6 +22,7 @@ import type { ImportRule } from './importRules.ts';
 import type { ImportBatch, StatementCheck } from './reconciliation.ts';
 import type { CsvProfile } from './csvMapping.ts';
 import type { Expiry } from './billTimeline.ts';
+import { billPaymentMatches } from './billMatch.ts';
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
@@ -485,10 +486,9 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
     const totals = new Map<string, number>();
     const nameWords = words(bill.name);
     if (nameWords.length === 0 || nameWords.some((word) => word.length < 2)) return totals;
-    const phrase = ` ${nameWords.join(' ')} `;
     const account = bill.account || primaryAccount;
     for (const row of loggedBillPaymentRows()) {
-      if (row.account !== account || !row.phrase.includes(phrase)) continue;
+      if (row.account !== account || !billPaymentMatches(ds, bill, row.description)) continue;
       if (row.date > upto) continue;
       const key = row.date.slice(0, 7);
       totals.set(key, (totals.get(key) ?? 0) + row.amountPence);
@@ -567,7 +567,7 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
    * Generated bill rows (`autoBill`) never qualify: they mirror the scheduled
    * bill, so treating them as a payment would cancel it instead.
    */
-  let loggedBillPaymentRowsCache: { account: string; date: string; phrase: string; amountPence: number }[] | null = null;
+  let loggedBillPaymentRowsCache: { account: string; date: string; description: string; amountPence: number }[] | null = null;
   function loggedBillPaymentRows() {
     if (loggedBillPaymentRowsCache) return loggedBillPaymentRowsCache;
     loggedBillPaymentRowsCache = ds.transactions
@@ -576,10 +576,10 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
       .map((t) => ({
         account: t.account,
         date: t.date,
-        phrase: ` ${words(t.comments).join(' ')} `,
+        description: String(t.comments ?? ''),
         amountPence: Math.abs(t.amountPence),
       }))
-      .filter((row) => row.phrase.trim().length > 0);
+      .filter((row) => row.description.trim().length > 0);
     return loggedBillPaymentRowsCache;
   }
 
@@ -619,21 +619,32 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
   function loggedBillDueDatesFor(billName: string, account: string): ReadonlySet<string> {
     if (!loggedBillDueDates) {
       loggedBillDueDates = new Map<string, Set<string>>();
-      for (const bill of ds.bills) {
-        const nameWords = words(bill.name);
-        if (nameWords.length === 0 || nameWords.some((word) => word.length < 2)) continue;
-        const phrase = ` ${nameWords.join(' ')} `;
-        const billAccount = bill.account || primaryAccount;
-        const dueDates = new Set<string>();
-        for (const row of loggedBillPaymentRows()) {
-          if (row.account !== billAccount || !row.phrase.includes(phrase)) continue;
+      // One payment settles one bill: when two bills could claim the same debit
+      // (Rent and Council Tax both paid to the council), the closest amount wins.
+      for (const row of loggedBillPaymentRows()) {
+        let best: { key: string; dueDate: string; difference: number } | null = null;
+        for (const bill of ds.bills) {
+          const nameWords = words(bill.name);
+          if (nameWords.length === 0 || nameWords.some((word) => word.length < 2)) continue;
+          const billAccount = bill.account || primaryAccount;
+          if (row.account !== billAccount) continue;
+          if (!billPaymentMatches(ds, bill, row.description)) continue;
           const dueDate = paymentDueDate(bill, row.date);
           const amount = billAmount(bill, yearOf(dueDate), monthIndexOf(dueDate));
           if (amount <= 0) continue;
           if (row.amountPence < Math.ceil(amount * BILL_PAYMENT_COVERAGE)) continue;
-          dueDates.add(dueDate);
+          const difference = Math.abs(row.amountPence - amount);
+          if (!best || difference < best.difference) {
+            best = { key: `${billAccount}|${bill.name}`, dueDate, difference };
+          }
         }
-        loggedBillDueDates.set(`${billAccount}|${bill.name}`, dueDates);
+        if (!best) continue;
+        let dueDates = loggedBillDueDates.get(best.key);
+        if (!dueDates) {
+          dueDates = new Set<string>();
+          loggedBillDueDates.set(best.key, dueDates);
+        }
+        dueDates.add(best.dueDate);
       }
     }
     return loggedBillDueDates.get(`${account}|${billName}`) ?? NO_DUE_DATES;

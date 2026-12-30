@@ -296,6 +296,46 @@ test('a bill paid slightly under its planned amount still settles once', () => {
   assert.equal(engine.scheduledBills(2026, 11).find((b) => b.name === 'PureGym')?.paidFromLog, true);
 });
 
+test('real bank descriptions settle their bills once and are not counted twice', () => {
+  const ds = dataset('2026-12-30');
+  const withSheet = (entry: Bill, linkedSheet: string) => ({ ...entry, linkedSheet });
+  ds.bills = [
+    withSheet(bill('Rent', 50_000, 27), 'Rent'),
+    withSheet(bill('Park Xmas', 5_000, 27), 'Park Xmas'),
+    bill('Reassure Metlife', 1_100, 27),
+    bill('PureGym', 950, 27),
+  ];
+  const planned = buildEngine(ds).starlingBalance('2026-12-30');
+  ds.transactions.push(
+    { row: 1, date: '2026-12-18', account: 'Starling', type: 'Expense', amountPence: 950, comments: 'Pure Gym (02920017843302)', status: '', budgetTreatment: '' },
+    { row: 2, date: '2026-12-27', account: 'Starling', type: 'Expense', amountPence: 50_000, comments: 'Swindon Borough Council (0026001200047)', status: '', budgetTreatment: '' },
+    { row: 3, date: '2026-12-27', account: 'Starling', type: 'Expense', amountPence: 5_000, comments: 'Park Christmas Savings Club (38446504)', status: '', budgetTreatment: '' },
+    { row: 4, date: '2026-12-29', account: 'Starling', type: 'Expense', amountPence: 1_100, comments: 'Metlife Europe Dac (A7KTV00000I6MLFMA3)', status: '', budgetTreatment: '' },
+  );
+  const engine = buildEngine(ds);
+  const scheduled = engine.scheduledBills(2026, 12);
+  for (const name of ['Rent', 'Park Xmas', 'Reassure Metlife', 'PureGym']) {
+    assert.equal(scheduled.find((entry) => entry.name === name)?.paidFromLog, true, `${name} is settled by the bank payment`);
+  }
+  assert.equal(engine.starlingBalance('2026-12-30'), planned, 'each payment replaces its scheduled bill, never doubles it');
+});
+
+test('one payment settles only one bill when two bills share the same payee', () => {
+  const ds = dataset('2026-12-30');
+  ds.bills = [
+    { ...bill('Rent', 50_000, 27), linkedSheet: 'Rent' },
+    { ...bill('Council Tax', 15_000, 27), linkedSheet: 'Council Tax' },
+  ];
+  ds.billChanges = [{ row: 1, bill: 'Council Tax', appliesFrom: '2026-12-01', appliesTo: '2026-12-31', amountOverridePence: 15_000, dueDateOverride: '', changeType: 'Test', note: '' }];
+  ds.transactions.push({
+    row: 1, date: '2026-12-27', account: 'Starling', type: 'Expense', amountPence: 50_000,
+    comments: 'Swindon Borough Council (0026001200047)', status: '', budgetTreatment: '',
+  });
+  const scheduled = buildEngine(ds).scheduledBills(2026, 12);
+  assert.equal(scheduled.find((entry) => entry.name === 'Rent')?.paidFromLog, true, 'the £500 payment settles Rent');
+  assert.equal(scheduled.find((entry) => entry.name === 'Council Tax')?.paidFromLog, false, 'the £150 council tax bill is still due');
+});
+
 test('a payment well under the plan leaves the bill in place', () => {
   const ds = dataset('2026-11-20');
   ds.bills = [bill('Rent', 50000, 15)];
