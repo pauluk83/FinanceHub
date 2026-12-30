@@ -2218,9 +2218,9 @@ body::before {
   .view-title { font-size: clamp(17px, 4.4vw, 20px); }
   /* A small side gutter keeps the card borders and shadows off the screen edge. */
   .content {
-    padding: 0 clamp(6px, 2vw, 12px) clamp(6px, 2vw, 12px);
-    padding-right: calc(clamp(6px, 2vw, 12px) + env(safe-area-inset-right));
-    padding-left: calc(clamp(6px, 2vw, 12px) + env(safe-area-inset-left));
+    padding: 0 clamp(4px, 1.5vw, 8px) clamp(4px, 1.5vw, 8px);
+    padding-right: calc(clamp(4px, 1.5vw, 8px) + env(safe-area-inset-right));
+    padding-left: calc(clamp(4px, 1.5vw, 8px) + env(safe-area-inset-left));
   }
   /* Overlays belong to the shell, not the layout viewport: at a larger text size
      the viewport can be wider than the shell, which left the menu, tour, update
@@ -2278,32 +2278,39 @@ body::before {
     border-color: color-mix(in srgb, var(--accent) 30%, transparent);
   }
   .mobile-tab-icon { font-size: var(--phone-icon); line-height: 1; }
-  .hero { padding: clamp(12px, 4vw, 20px) clamp(10px, 3.4vw, 18px); }
-  .hero h2 { font-size: clamp(21px, 6.2vw, 28px); }
+  .hero { padding: clamp(9px, 3vw, 14px) clamp(8px, 2.6vw, 12px); gap: 8px; }
+  .hero h2 { margin: 2px 0 8px; font-size: clamp(20px, 5.8vw, 26px); }
+  .hero-side { gap: 6px; padding-top: 8px; }
+  .hero-telemetry { gap: 6px; padding-top: 6px; margin-top: 0; }
   /* Cards reflow by available width instead of a fixed column count: one column
      on a small phone, two from roughly 360px, three on a large phone or small tablet. */
   .hero-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(clamp(118px, 38vw, 190px), 1fr)); }
-  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(132px, 42vw, 210px), 1fr)); gap: 8px; }
+  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(104px, 30vw, 160px), 1fr)); gap: 6px; }
   .grid.cols-2, .two-col { grid-template-columns: minmax(0, 1fr); }
   .metric-list { grid-template-columns: repeat(auto-fit, minmax(clamp(130px, 40vw, 200px), 1fr)); gap: 6px; padding: 8px; }
   /* Every section keeps the desktop structure but sheds the desktop spacing:
      tighter header, thinner cards and shorter list rows, so the phone shows the
      content instead of the gaps around it. */
-  .view { gap: 10px; }
-  .panel-head { padding: 10px 12px; gap: 8px; }
+  .view { gap: 6px; }
+  .panel-head { padding: 7px 9px; gap: 6px; }
   .panel-head h2 { font-size: var(--phone-small); }
-  .panel-head p { margin-top: 1px; font-size: 11px; line-height: 1.35; }
-  .card { padding: 11px 12px; }
-  .metric { padding: 8px 10px; }
-  .list-row { padding: 8px 12px; gap: 8px; }
-  .people-owed-grid { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 6px; padding: 6px 8px; }
+  .panel-head p { margin-top: 1px; font-size: 10.5px; line-height: 1.3; }
+  .card { padding: 8px 9px; }
+  .card-head { margin-bottom: 3px; gap: 6px; }
+  .card-title { font-size: 11px; }
+  .card-sub { margin-top: 1px; }
+  .kpi-value { font-size: clamp(17px, 5vw, 21px); }
+  .metric { padding: 6px 8px; }
+  .list-row { padding: 6px 9px; gap: 6px; }
+  .people-owed-grid { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 4px; padding: 4px 6px; }
   .people-owed-item { padding: 4px 7px; border-radius: 7px; }
   .people-owed-item .name, .people-owed-item .amount { font-size: clamp(11.5px, 3.1vw, 13px); }
   .toolbar { padding: 8px 10px; }
-  .donut-block { padding: 10px 12px; gap: 12px; }
-  .donut-foot { padding: 9px 12px 11px; }
-  .form-grid { gap: 8px; padding: 10px 12px; }
-  .inline-form { padding: 8px 10px; }
+  .donut-block { padding: 8px 9px; gap: 10px; }
+  .donut-wrap { width: clamp(96px, 28vw, 124px); }
+  .donut-foot { padding: 6px 9px 8px; }
+  .form-grid { gap: 6px; padding: 8px 9px; }
+  .inline-form { padding: 6px 8px; }
   .provider-setup-grid { gap: 8px; }
   .provider-card > summary { padding: 9px 11px; }
   .provider-card-body { gap: 8px; padding: 10px 11px 11px; }
@@ -2460,14 +2467,14 @@ body::before {
 
 @media (max-width: 720px) {
   .tx-table { display: none; }
-  .tx-cards { display: grid; gap: 6px; padding: 6px; }
+  .tx-cards { display: grid; gap: 4px; padding: 4px; }
   .tx-card {
     display: grid;
-    gap: 5px;
+    gap: 3px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--panel-2);
-    padding: 8px 9px;
+    padding: 6px 7px;
   }
   .tx-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .tx-card-comment { display: block; font-size: 0.95rem; line-height: 1.25; overflow-wrap: anywhere; }
@@ -2496,13 +2503,13 @@ body::before {
   .monthly-accounts-table, .monthly-people-table { display: none; }
   /* A phone screen holds more cards only when each one is tight: a short gap,
      thin padding and no stretched rows. */
-  .row-cards { display: grid; gap: 6px; padding: 6px; }
+  .row-cards { display: grid; gap: 4px; padding: 4px; }
   .row-card {
     display: grid;
-    gap: 5px;
-    padding: 8px 9px;
+    gap: 3px;
+    padding: 6px 7px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--panel-2);
   }
   .row-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -2512,14 +2519,14 @@ body::before {
   .row-card-amount .small { font-size: 10.5px; line-height: 1.2; font-weight: 500; }
   .row-card-amount.pos { color: var(--accent); }
   .row-card-amount.neg { color: var(--danger); }
-  .row-card-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 4px 6px; }
+  .row-card-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 3px 5px; }
   .row-card-fields > div { min-width: 0; }
   .row-card-fields input, .row-card-fields select { width: 100%; }
   .row-card .table-input { padding: 2px 4px; line-height: 1.25; }
   .row-card-fields .table-input:not(:focus) { border-color: var(--line); }
   .row-card .select { min-height: 30px; padding: 3px 6px; }
   .row-card-field-label { display: block; margin-bottom: 1px; color: var(--muted); font-size: 9.5px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.04em; }
-  .row-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; color: var(--muted); font-size: clamp(11.5px, 3.2vw, 13px); line-height: 1.3; }
+  .row-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 7px; color: var(--muted); font-size: clamp(11px, 3vw, 12.5px); line-height: 1.25; }
   .row-card-meta .badge { padding: 1px 6px; font-size: 10px; }
   .row-card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .row-card-actions .btn { flex: 1 1 auto; min-height: 32px; padding: 3px 8px; font-size: 12px; }
@@ -2528,8 +2535,8 @@ body::before {
   .row-card .bar { height: 5px; }
   /* Account cards: Opening and Target sit on one line with their labels beside
      the figures, and Active and Remove stay as compact row controls. */
-  .account-cards .row-card { gap: 4px; padding: 7px 8px; }
-  .account-cards .row-card-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+  .account-cards .row-card { gap: 3px; padding: 5px 7px; }
+  .account-cards .row-card-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; }
   .account-cards .row-card-fields > div { display: flex; align-items: center; gap: 4px; }
   .account-cards .row-card-field-label { flex: 0 0 auto; margin: 0; }
   .account-cards .row-card-fields input { flex: 1 1 auto; width: auto; min-width: 0; text-align: right; }
@@ -2537,12 +2544,12 @@ body::before {
   .people-cards .row-card-actions .btn { flex: 0 0 auto; margin-left: auto; }
   /* Monthly summary cards: one short line with a bar, or a single-line
      account or person row, so a month fits in far less scrolling. */
-  .breakdown-cards .row-card { gap: 4px; padding: 6px 8px; }
+  .breakdown-cards .row-card { gap: 3px; padding: 4px 7px; }
   .breakdown-cards .row-card header { align-items: baseline; }
   .breakdown-cards .row-card-name,
   .breakdown-cards .row-card-amount { font-size: clamp(12.5px, 3.4vw, 14px); }
   .breakdown-cards .row-card-name { font-weight: 600; }
-  .mini-cards .row-card { gap: 4px; padding: 6px 8px; }
+  .mini-cards .row-card { gap: 3px; padding: 4px 7px; }
   .mini-cards .row-card-name,
   .mini-cards .row-card-amount { font-size: clamp(12.5px, 3.4vw, 14px); }
   .palette-head { padding: 6px 8px; }
@@ -2561,10 +2568,10 @@ body::before {
   .table-wrap thead { display: none; }
   .table-wrap tr {
     display: block;
-    margin: 8px 6px;
-    padding: 6px 10px;
+    margin: 4px;
+    padding: 5px 8px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--panel-2);
   }
   .table-wrap td {
@@ -2572,8 +2579,8 @@ body::before {
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 2px 10px;
-    padding: 4px 0;
+    gap: 1px 8px;
+    padding: 3px 0;
     border: 0;
     text-align: right;
     white-space: normal;
@@ -2783,8 +2790,21 @@ body::before {
   .deck-side { position: static; }
 }
 @media (max-width: 720px) {
-  .verdict { flex-wrap: wrap; }
+  .hero-figures { gap: 0 10px; }
+  .hero-figure + .hero-figure { padding-left: 10px; }
+  .verdict { flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
+  .verdict-copy strong { font-size: 13.5px; }
+  .verdict-copy span { font-size: 11.5px; }
   .verdict-meter { flex: 1 1 100%; text-align: left; }
+  .deck-grid, .deck-main { gap: 8px; }
+  .deck-side { padding: 8px; gap: 8px; }
+  .money-brief-panel { margin-bottom: 0; }
+  .brief-list { padding: 6px 8px 8px; gap: 5px; }
+  .brief-item { padding: 6px 7px; gap: 7px; }
+  .brief-copy span { font-size: 11px; line-height: 1.35; }
+  .month-btn { padding: 5px 4px; }
+  .month-name { font-size: 10.5px; }
+  .month-net { font-size: 10px; }
 }
 
 /* The icon rail: the whole sidebar collapses to a glyph strip on wide screens.

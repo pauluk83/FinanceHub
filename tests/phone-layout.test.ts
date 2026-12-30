@@ -119,14 +119,17 @@ test('phone overlays fill the shell, not a wider layout viewport', () => {
 test('every phone section keeps compact spacing', () => {
   // The cards carry the content; the gaps around them do not need a desktop's
   // worth of space on a screen that shows one card at a time.
-  assert.match(phone, /\.view \{ gap: 10px; \}/);
-  assert.match(phone, /\.panel-head \{ padding: 10px 12px; gap: 8px; \}/);
-  assert.match(phone, /\.panel-head p \{ margin-top: 1px; font-size: 11px; line-height: 1.35; \}/);
-  assert.match(phone, /\.card \{ padding: 11px 12px; \}/);
+  assert.match(phone, /\.view \{ gap: 6px; \}/);
+  assert.match(phone, /\.panel-head \{ padding: 7px 9px; gap: 6px; \}/);
+  assert.match(phone, /\.panel-head p \{ margin-top: 1px; font-size: 10\.5px; line-height: 1\.3; \}/);
+  assert.match(phone, /\.card \{ padding: 8px 9px; \}/);
+  assert.match(phone, /\.card-head \{ margin-bottom: 3px; gap: 6px; \}/);
+  assert.match(phone, /\.kpi-value \{ font-size: clamp\(17px, 5vw, 21px\); \}/);
+  assert.match(phone, /\.kpi-grid \{[^}]*minmax\(clamp\(104px, 30vw, 160px\), 1fr\)\); gap: 6px; \}/);
   assert.match(phone, /\.metric-list \{[^}]*gap: 6px; padding: 8px; \}/);
-  assert.match(phone, /\.list-row \{ padding: 8px 12px; gap: 8px; \}/);
+  assert.match(phone, /\.list-row \{ padding: 6px 9px; gap: 6px; \}/);
   assert.match(phone, /\.btn \{ min-height: clamp\(32px, 8\.5vw, 40px\);/);
-  assert.match(ledgerCss, /\.table-wrap tr \{\s*display: block;\s*margin: 8px 6px;\s*padding: 6px 10px;/);
+  assert.match(ledgerCss, /\.table-wrap tr \{\s*display: block;\s*margin: 4px;\s*padding: 5px 8px;/);
 });
 
 test('a row wider than the phone pans sideways instead of clipping', () => {
@@ -153,11 +156,11 @@ test('a phone shows ledger cards and never the wide table', () => {
 
 test('people, bills, accounts and cards are one compact card per row on a phone', () => {
   assert.match(ledgerCss, /\.bills-table, \.accounts-table, \.cards-table, \.people-table,[\s\S]*?\.monthly-income-table, \.monthly-expense-table, \.monthly-bills-table,\s*\.monthly-accounts-table, \.monthly-people-table \{ display: none; \}/);
-  assert.match(ledgerCss, /\.row-cards \{ display: grid; gap: 6px; padding: 6px; \}/);
-  assert.match(ledgerCss, /\.row-card \{\s*display: grid;\s*gap: 5px;\s*padding: 8px 9px;/);
-  assert.match(ledgerCss, /\.row-card-fields \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(108px, 1fr\)\); gap: 4px 6px; \}/);
-  assert.match(ledgerCss, /\.tx-cards \{ display: grid; gap: 6px; padding: 6px; \}/);
-  assert.match(ledgerCss, /\.tx-card \{[\s\S]*?padding: 8px 9px;/);
+  assert.match(ledgerCss, /\.row-cards \{ display: grid; gap: 4px; padding: 4px; \}/);
+  assert.match(ledgerCss, /\.row-card \{\s*display: grid;\s*gap: 3px;\s*padding: 6px 7px;/);
+  assert.match(ledgerCss, /\.row-card-fields \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(100px, 1fr\)\); gap: 3px 5px; \}/);
+  assert.match(ledgerCss, /\.tx-cards \{ display: grid; gap: 4px; padding: 4px; \}/);
+  assert.match(ledgerCss, /\.tx-card \{[\s\S]*?padding: 6px 7px;/);
   const money = readFileSync(new URL('../app/src/views/money.tsx', import.meta.url), 'utf8');
   assert.match(money, /className="bills-table ledger-table-start"/);
   assert.match(money, /className="accounts-table ledger-table-start"/);
@@ -180,8 +183,8 @@ test('people, bills, accounts and cards are one compact card per row on a phone'
 
 test('compact phone cards keep labels beside their values and use tighter spacing', () => {
   assert.match(ledgerCss, /\.account-cards \.row-card-fields > div \{ display: flex; align-items: center; gap: 4px; \}/);
-  assert.match(ledgerCss, /\.breakdown-cards \.row-card \{ gap: 4px; padding: 6px 8px; \}/);
-  assert.match(ledgerCss, /\.mini-cards \.row-card \{ gap: 4px; padding: 6px 8px; \}/);
+  assert.match(ledgerCss, /\.breakdown-cards \.row-card \{ gap: 3px; padding: 4px 7px; \}/);
+  assert.match(ledgerCss, /\.mini-cards \.row-card \{ gap: 3px; padding: 4px 7px; \}/);
   assert.match(ledgerCss, /\.people-owed-item \{ padding: 4px 7px; border-radius: 7px; \}/);
   assert.match(ledgerCss, /\.row-card-fields \.table-input:not\(:focus\) \{ border-color: var\(--line\); \}/);
 });

@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.30] — 30 December 2026
+
+### Changed
+- Make phone cards smaller so more fits on the screen
+
 ## [2026.12.27] — 27 December 2026
 
 ### Changed
