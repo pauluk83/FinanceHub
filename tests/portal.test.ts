@@ -4,6 +4,7 @@ import {
   addPortalFeedback,
   createPersonPortal,
   deletePortalFeedback,
+  derivePortalProof,
   markAllFeedbackRead,
   normalisePortalUsername,
   PORTAL_FEEDBACK_MAX,
@@ -132,4 +133,5 @@ test('a created portal stores a hash and the scoped statement, never the passwor
   assert.equal(portal.statement.person, 'Alex');
   assert.equal(portal.statement.lines.length, 2);
   assert.equal(portal.statement.lines.some((line) => line.comments === 'Tickets'), false);
+  assert.equal(await derivePortalProof('a-long-password', portal.salt, portal.iterations), portal.hash, 'a stored hash can be re-derived as the cloud sign-in proof');
 });

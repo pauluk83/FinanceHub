@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.30",
-  "buildId": "99ee364a5afa",
+  "buildId": "dc1a56e717ed",
   "builtAt": "2026-12-30",
-  "builtAtTime": "2026-12-30T18:45:48.621Z",
+  "builtAtTime": "2026-12-30T19:45:28.196Z",
   "releases": [
     {
       "version": "2026.12.30",
@@ -25,7 +25,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Show Ovo yearly bill totals as cards in the payment plan review",
             "Make phone cards smaller on every page, including provider cards and yearly bill tiles",
             "Hide empty Savings and Debts cards on the Dashboard, and make phone cards smaller",
-            "Move the Money brief into the Up next side rail on the Dashboard"
+            "Move the Money brief into the Up next side rail on the Dashboard",
+            "Let people sign in to their own statement on their own device from the web build"
           ]
         }
       ]

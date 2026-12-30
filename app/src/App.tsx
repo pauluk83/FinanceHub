@@ -75,7 +75,7 @@ const DataHealthView = lazy(() => import('./views/health').then((m) => ({ defaul
 const NotificationsView = lazy(() => import('./views/notifications').then((m) => ({ default: m.NotificationsView })));
 const PeoplePortalPage = lazy(() => import('./views/peoplePortal').then((m) => ({ default: m.PeoplePortalPage })));
 const FeedbackDialog = lazy(() => import('./views/feedback').then((m) => ({ default: m.FeedbackDialog })));
-import { PORTAL_FEEDBACK_EVENT, readFeedbackForOwner, refreshPortalStatements, type PortalFeedback } from './portal';
+import { PORTAL_FEEDBACK_EVENT, readFeedbackForOwner, refreshCloudPortalStatements, refreshPortalStatements, type PortalFeedback } from './portal';
 import { authConfigured, emailNeedsVerification, endSession, getAuthClient, type Session } from './auth';
 import { registerCurrentDevice } from './devices';
 const LegalPage = lazy(() => import('./views/legal').then((m) => ({ default: m.LegalPage })));
@@ -932,6 +932,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
           setSaveError(null);
           setLastSavedAt(result.savedAt ?? new Date().toISOString());
           refreshPortalStatements(user.id, state.dataset);
+          if (!user.local) void refreshCloudPortalStatements(user.id, state.dataset);
         } else {
           setSaveError(result.message ?? 'Local storage is unavailable.');
         }

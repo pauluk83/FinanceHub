@@ -23,7 +23,7 @@ export const GUIDE_BASICS: GuideEntry[] = [
       'Choose Account · browser sync at onboarding to store the budget in your account and sync it between devices. Sign-in is required, and the browser keeps a cache so a brief disconnect does not stop you working.',
       'Choose Local · this device to keep everything on this computer. Nothing is uploaded; use Exit in the sidebar to leave the local workspace.',
       'Explore a sample budget opens a synthetic demo with invented figures. It lives only in the current tab and never touches an account or sync.',
-      'People sign-ins are separate: #people opens a read-only statement for one People account and lives only in this browser.',
+      'People sign-ins are separate: #people opens a read-only statement for one People account. In a signed-in workspace the person can sign in on their own device; in a local workspace the sign-in lives only in this browser.',
     ],
     notes: [
       'The sidebar footer shows the workspace type and whether changes are saved or synced.',
@@ -268,12 +268,12 @@ export const USER_GUIDE: GuideEntry[] = [
     steps: [
       'Add a person with their opening balance, then record money lent and repayments against them.',
       'Read the running balance to see what is still owed.',
-      'Use the People sign-ins section on People to give somebody a read-only statement at #people. Their page shows the budget owner, links to the main FinanceHub website, and includes a feedback box for corrections or suggestions.',
+      'Use the People sign-ins section on People to give somebody a read-only statement at #people. In a signed-in workspace the sign-in is stored in the cloud, so the person can open it on their own phone or computer. Their page shows the budget owner, links to the main FinanceHub website, and includes a feedback box for corrections or suggestions.',
     ],
     notes: [
       'People balances are included in Dashboard totals and month-end snapshots.',
-      'Renaming a person also updates their People sign-in record on this device.',
-      'Feedback left on a statement is stored only on this device. It appears in the topbar Feedback inbox, as a Dashboard notice until read, and in People sign-ins on the People page.',
+      'Renaming a person also updates their People sign-in record.',
+      'Feedback left on a statement appears in People sign-ins on the People page. In a local workspace it is stored only on this device and also shows in the topbar Feedback inbox.',
     ],
   },
   {
@@ -557,7 +557,7 @@ export const USER_GUIDE: GuideEntry[] = [
     summary: 'The single source of truth: accounts, people, cards, bills, provider logins, sync, backups and the sidebar layout.',
     steps: [
       'Use the Account, Budget, Bills, Data and App tabs to reach every group without scrolling through one long page.',
-      'Open the credential vault to store provider logins, and People sign-ins to create read-only #people access.',
+      'Open the credential vault to store provider logins, and People sign-ins to create read-only #people access that works on the person’s own device.',
       'In a local-only workspace, App lock sets a 4–8 digit PIN, a 1–30 minute idle window and a Lock button in the top bar. It applies to this device only and starts locked the next time the workspace opens.',
       'Set the budget year, As-of date, anchor date, theme and Menu layout.',
       'Export a JSON backup, restore the imported workbook, or manage sync and local data in Data & backups.',

@@ -18,6 +18,7 @@ and the build time.
 - Make phone cards smaller on every page, including provider cards and yearly bill tiles
 - Hide empty Savings and Debts cards on the Dashboard, and make phone cards smaller
 - Move the Money brief into the Up next side rail on the Dashboard
+- Let people sign in to their own statement on their own device from the web build
 
 ## [2026.12.27] — 27 December 2026
 

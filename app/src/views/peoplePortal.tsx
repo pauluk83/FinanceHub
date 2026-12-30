@@ -4,42 +4,49 @@ import { Badge, Empty, Field, Section, Table } from '../components';
 import { BrandMark } from '../brandMark';
 import { dateTimeUk, dateUk, gbp } from '../format';
 import {
+  addCloudPortalFeedback,
   addPortalFeedback,
+  authenticateCloudPersonPortal,
   authenticatePersonPortal,
+  clearPortalSession,
+  cloudPortalsConfigured,
   createPersonPortal,
+  deleteCloudFeedback,
+  deleteCloudPortal,
   deletePersonPortal,
   deletePortalFeedback,
+  isCloudPortalSession,
+  listCloudFeedback,
+  listCloudPortals,
   PORTAL_FEEDBACK_EVENT,
   PORTAL_FEEDBACK_MAX,
+  portalCloudError,
   portalPasswordProblem,
   portalStatementFromDataset,
   portalUsernameProblem,
   portalUsernameTaken,
+  publishCloudPortal,
   readAllPortals,
   readFeedbackForOwner,
   readPortalsForOwner,
+  refreshCloudPortalSession,
+  restorePortalSession,
+  savePortalSession,
   savePortalsForOwner,
+  syncCloudPortalsForOwner,
+  type CloudPortalRecord,
   type PersonPortal,
   type PortalFeedback,
+  type PortalSession,
+  type PortalStatement,
 } from '../portal';
 import { FINANCEHUB_URL, LEGAL_OWNER } from '../legal';
 import type { WorkspaceMode } from '../types';
 import { AuthFrame } from './login';
 
-const PORTAL_SESSION_KEY = 'financehub.people-portal-session.v1';
-
 function portalLink(): string {
+  if (typeof window === 'undefined' || !window.location?.href) return '#people';
   return `${window.location.href.split('#')[0]}#people`;
-}
-
-function restorePortalSession(): PersonPortal | null {
-  try {
-    const id = sessionStorage.getItem(PORTAL_SESSION_KEY);
-    if (!id) return null;
-    return readAllPortals().find((portal) => portal.id === id) ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /* ------------------------------------------------------------------ settings */
@@ -56,7 +63,9 @@ export function PeopleAccessSection({
   workspace: WorkspaceMode;
 }) {
   const demo = workspace === 'demo';
+  const cloud = workspace === 'account';
   const [portals, setPortals] = useState<PersonPortal[]>(() => readPortalsForOwner(userId));
+  const [cloudPortals, setCloudPortals] = useState<CloudPortalRecord[]>([]);
   const [person, setPerson] = useState(ds.people[0]?.shortName ?? '');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -64,15 +73,42 @@ export function PeopleAccessSection({
   const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [feedbackItems, setFeedbackItems] = useState<PortalFeedback[]>(() => readFeedbackForOwner(userId));
+  const [cloudError, setCloudError] = useState('');
+  const [localFeedback, setLocalFeedback] = useState<PortalFeedback[]>(() => readFeedbackForOwner(userId));
+  const [cloudFeedback, setCloudFeedback] = useState<PortalFeedback[]>([]);
 
   useEffect(() => {
     setPortals(readPortalsForOwner(userId));
-    setFeedbackItems(readFeedbackForOwner(userId));
+    setLocalFeedback(readFeedbackForOwner(userId));
   }, [userId, ds.people]);
 
+  // Cloud workspaces publish sign-ins so the person can open their statement on
+  // their own device. Local workspaces keep the original device-only behaviour.
   useEffect(() => {
-    const refresh = () => setFeedbackItems(readFeedbackForOwner(userId));
+    if (!cloud) {
+      setCloudPortals([]);
+      setCloudFeedback([]);
+      setCloudError('');
+      return;
+    }
+    let live = true;
+    void (async () => {
+      try {
+        const nextPortals = await syncCloudPortalsForOwner(userId, ds);
+        const nextFeedback = await listCloudFeedback(userId);
+        if (!live) return;
+        setCloudPortals(nextPortals);
+        setCloudFeedback(nextFeedback);
+        setCloudError('');
+      } catch (reason) {
+        if (live) setCloudError(portalCloudError(reason));
+      }
+    })();
+    return () => { live = false; };
+  }, [cloud, userId, ds]);
+
+  useEffect(() => {
+    const refresh = () => setLocalFeedback(readFeedbackForOwner(userId));
     window.addEventListener(PORTAL_FEEDBACK_EVENT, refresh);
     return () => window.removeEventListener(PORTAL_FEEDBACK_EVENT, refresh);
   }, [userId]);
@@ -83,7 +119,13 @@ export function PeopleAccessSection({
     }
   }, [ds.people, person]);
 
-  const existing = portals.find((portal) => portal.person === person);
+  const existingLocal = portals.find((portal) => portal.person === person);
+  const existingCloud = cloudPortals.find((portal) => portal.person === person);
+  const existingUsername = cloud ? existingCloud?.username : existingLocal?.username;
+  const shownPortals: Array<Pick<PersonPortal, 'id' | 'person' | 'username' | 'statement'>> = cloud ? cloudPortals : portals;
+  const feedbackItems = cloud
+    ? [...cloudFeedback, ...localFeedback.filter((item) => !cloudFeedback.some((entry) => entry.id === item.id))]
+    : localFeedback;
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
@@ -110,7 +152,7 @@ export function PeopleAccessSection({
       setError('The two passwords do not match.');
       return;
     }
-    if (portalUsernameTaken(username, existing?.id)) {
+    if (!cloud && portalUsernameTaken(username, existingLocal?.id)) {
       setError('That username is already used by another people sign-in on this device.');
       return;
     }
@@ -123,26 +165,46 @@ export function PeopleAccessSection({
     setBusy(true);
     try {
       const portal = await createPersonPortal({ ownerId: userId, person, username, password, statement });
+      if (cloud) {
+        // Publish first: if the cloud rejects the username or is not set up,
+        // the existing sign-in stays unchanged.
+        await publishCloudPortal(portal, statement);
+      }
       const next = [...readPortalsForOwner(userId).filter((entry) => entry.person !== person), portal];
       savePortalsForOwner(userId, next);
       setPortals(next);
+      if (cloud) {
+        const nextPortals = await listCloudPortals(userId);
+        setCloudPortals(nextPortals);
+        setCloudError('');
+      }
       setUsername('');
       setPassword('');
       setConfirmation('');
       setReveal(false);
-      notify(existing ? `Sign-in replaced for ${person}` : `People sign-in created for ${person}`);
+      notify(existingUsername ? `Sign-in replaced for ${person}` : `People sign-in created for ${person}`);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The people sign-in could not be created.');
+      const message = cloud ? portalCloudError(reason) : (reason instanceof Error ? reason.message : 'The people sign-in could not be created.');
+      if (cloud) setCloudError(message);
+      else setError(message);
     } finally {
       setBusy(false);
     }
   };
 
-  const remove = (portal: PersonPortal) => {
+  const remove = async (portal: { id: string; person: string; username: string }) => {
     if (!confirm(`Remove the sign-in for ${portal.person}? @${portal.username} will no longer open their statement.`)) return;
-    deletePersonPortal(userId, portal.id);
-    setPortals(readPortalsForOwner(userId));
-    notify(`Sign-in removed for ${portal.person}`);
+    try {
+      if (cloud) {
+        await deleteCloudPortal(userId, portal.id);
+        setCloudPortals(await listCloudPortals(userId));
+      }
+      deletePersonPortal(userId, portal.id);
+      setPortals(readPortalsForOwner(userId));
+      notify(`Sign-in removed for ${portal.person}`);
+    } catch (reason) {
+      setCloudError(portalCloudError(reason));
+    }
   };
 
   const copyLink = async () => {
@@ -155,12 +217,29 @@ export function PeopleAccessSection({
     }
   };
 
-  const refreshFeedback = () => setFeedbackItems(readFeedbackForOwner(userId));
+  const refreshFeedback = () => {
+    setLocalFeedback(readFeedbackForOwner(userId));
+    if (!cloud) return;
+    void listCloudFeedback(userId)
+      .then((items) => {
+        setCloudFeedback(items);
+        setCloudError('');
+      })
+      .catch((reason) => setCloudError(portalCloudError(reason)));
+  };
 
-  const dismissFeedback = (id: string) => {
-    deletePortalFeedback(userId, id);
-    refreshFeedback();
-    notify('Feedback dismissed');
+  const dismissFeedback = async (id: string) => {
+    try {
+      if (cloud && cloudFeedback.some((item) => item.id === id)) {
+        await deleteCloudFeedback(userId, id);
+        setCloudFeedback((items) => items.filter((item) => item.id !== id));
+      }
+      deletePortalFeedback(userId, id);
+      setLocalFeedback(readFeedbackForOwner(userId));
+      notify('Feedback dismissed');
+    } catch (reason) {
+      setCloudError(portalCloudError(reason));
+    }
   };
 
   const open = () => {
@@ -171,15 +250,24 @@ export function PeopleAccessSection({
     <Section
       title="People sign-ins"
       sub="Give someone a username and password for a read-only view of their own People account and statement"
-      actions={<Badge tone={portals.length ? 'green' : 'neutral'}>{portals.length ? `${portals.length} set up` : 'None set up'}</Badge>}
+      actions={<Badge tone={shownPortals.length ? 'green' : 'neutral'}>{shownPortals.length ? `${shownPortals.length} set up` : 'None set up'}</Badge>}
     >
       <div style={{ padding: 16, display: 'grid', gap: 14 }}>
-        <div className="notice warn">
-          <strong>This is a local, read-only view — not a cloud account.</strong>{' '}
-          The sign-in and the person’s statement snapshot are stored only in this browser/device for this
-          workspace. It is a convenience view, not a security boundary: anyone who can open this browser can
-          still open FinanceHub itself. Use a separate browser profile or device for someone else’s access.
-        </div>
+        {cloud ? (
+          <div className="notice info">
+            <strong>Works on the person’s own device.</strong>{' '}
+            The person signs in at <code className="portal-link">{portalLink()}</code> with the username and
+            password you create here. They see only their own statement. The password itself is never stored.
+          </div>
+        ) : (
+          <div className="notice warn">
+            <strong>This is a local, read-only view — not a cloud account.</strong>{' '}
+            The sign-in and the person’s statement snapshot are stored only in this browser/device for this
+            workspace. It is a convenience view, not a security boundary: anyone who can open this browser can
+            still open FinanceHub itself. Use a separate browser profile or device for someone else’s access.
+          </div>
+        )}
+        {cloudError && <div className="notice danger" role="alert">{cloudError}</div>}
 
         {demo ? (
           <div className="notice info">
@@ -210,7 +298,7 @@ export function PeopleAccessSection({
                   maxLength={80}
                 />
               </Field>
-              <Field label="Password" hint="At least 8 characters; stored only as a salted hash">
+              <Field label="Password" hint={cloud ? 'At least 8 characters; the password is never stored' : 'At least 8 characters; stored only as a salted hash'}>
                 <div className="portal-secret">
                   <input
                     className="input"
@@ -237,9 +325,9 @@ export function PeopleAccessSection({
               </Field>
             </div>
 
-            {existing && (
+            {existingUsername && (
               <div className="muted small">
-                {person} already has a sign-in as <strong>{existing.username}</strong>. Creating again replaces
+                {person} already has a sign-in as <strong>{existingUsername}</strong>. Creating again replaces
                 that username and password, and blocks the old ones.
               </div>
             )}
@@ -247,7 +335,7 @@ export function PeopleAccessSection({
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <button className="btn primary" type="submit" disabled={busy}>
-                {busy ? 'Creating…' : existing ? 'Replace sign-in' : 'Create sign-in'}
+                {busy ? 'Creating…' : existingUsername ? 'Replace sign-in' : 'Create sign-in'}
               </button>
               <button className="btn ghost" type="button" onClick={open}>Open people sign-in</button>
               <button className="btn ghost" type="button" onClick={() => void copyLink()}>Copy link</button>
@@ -255,10 +343,10 @@ export function PeopleAccessSection({
           </form>
         )}
 
-        {portals.length > 0 && (
+        {shownPortals.length > 0 && (
           <div>
             <Table head={['Person', 'Username', 'Statement updated', 'Owed now', '']} numHead={[3]}>
-              {portals.map((portal) => (
+              {shownPortals.map((portal) => (
                 <tr key={portal.id}>
                   <td>
                     <strong>{portal.person}</strong>
@@ -270,14 +358,16 @@ export function PeopleAccessSection({
                   <td>
                     <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                       <button className="btn ghost sm" onClick={open}>Open</button>
-                      <button className="btn ghost sm" onClick={() => remove(portal)}>Remove</button>
+                      <button className="btn ghost sm" onClick={() => void remove(portal)}>Remove</button>
                     </div>
                   </td>
                 </tr>
               ))}
             </Table>
             <div className="muted small" style={{ padding: '10px 16px 0' }}>
-              Share this link on the device where you created the sign-in:{' '}
+              {cloud
+                ? 'Send this link to the person — it works on their phone or computer, signed in or not: '
+                : 'Share this link on the device where you created the sign-in: '}
               <code className="portal-link">{portalLink()}</code>
             </div>
           </div>
@@ -287,7 +377,7 @@ export function PeopleAccessSection({
           <div className="portal-inbox-head">
             <div>
               <h3>Feedback &amp; suggestions</h3>
-              <p>Notes left from a person’s statement page. Stored only on this device.</p>
+              <p>{cloud ? 'Notes sent from a person’s statement page.' : 'Notes left from a person’s statement page. Stored only on this device.'}</p>
             </div>
             <div className="portal-inbox-actions">
               <Badge tone={feedbackItems.length ? 'blue' : 'neutral'}>
@@ -307,7 +397,7 @@ export function PeopleAccessSection({
                     <span>{dateTimeUk(item.createdAt)}</span>
                   </div>
                   <p>{item.message}</p>
-                  <button className="btn ghost sm" type="button" onClick={() => dismissFeedback(item.id)}>
+                  <button className="btn ghost sm" type="button" onClick={() => void dismissFeedback(item.id)}>
                     Dismiss
                   </button>
                 </article>
@@ -317,8 +407,9 @@ export function PeopleAccessSection({
         </div>
 
         <div className="muted small">
-          Statements refresh automatically each time this workspace saves. Passwords are hashed with PBKDF2
-          (SHA-256, 600,000 iterations) and never stored in plain text, backups or the budget.
+          {cloud
+            ? 'Statements refresh automatically each time this workspace saves. The password is never stored or sent: the browser derives a proof, and only a salted hash of that proof is kept in the cloud database.'
+            : 'Statements refresh automatically each time this workspace saves. Passwords are hashed with PBKDF2 (SHA-256, 600,000 iterations) and never stored in plain text, backups or the budget.'}
         </div>
       </div>
     </Section>
@@ -328,33 +419,46 @@ export function PeopleAccessSection({
 /* -------------------------------------------------------------------- portal */
 
 export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
-  const [portal, setPortal] = useState<PersonPortal | null>(restorePortalSession);
+  const [portal, setPortal] = useState<PortalSession | null>(restorePortalSession);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackNotice, setFeedbackNotice] = useState('');
   const [feedbackError, setFeedbackError] = useState('');
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
 
   const signIn = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
+    setNotice('');
     setBusy(true);
     try {
+      let cloudFailure = '';
+      if (await cloudPortalsConfigured()) {
+        try {
+          const foundCloud = await authenticateCloudPersonPortal(username, password);
+          if (foundCloud) {
+            setPortal(foundCloud);
+            savePortalSession(foundCloud);
+            setPassword('');
+            return;
+          }
+        } catch (reason) {
+          cloudFailure = portalCloudError(reason);
+        }
+      }
       const found = await authenticatePersonPortal(username, password);
       if (!found) {
-        setError('That username and password do not match a people sign-in on this device.');
+        setError(cloudFailure || 'That username and password do not match a people sign-in on this device.');
         return;
       }
       setPortal(found);
+      savePortalSession(found);
       setPassword('');
-      try {
-        sessionStorage.setItem(PORTAL_SESSION_KEY, found.id);
-      } catch {
-        /* the session lasts only for this page view */
-      }
     } catch {
       setError('This browser could not check the password.');
     } finally {
@@ -363,22 +467,31 @@ export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
   };
 
   const signOut = () => {
-    try {
-      sessionStorage.removeItem(PORTAL_SESSION_KEY);
-    } catch {
-      /* nothing else is stored */
-    }
+    clearPortalSession();
     setPortal(null);
     setUsername('');
     setPassword('');
     setError('');
+    setNotice('');
     setFeedbackMessage('');
     setFeedbackNotice('');
     setFeedbackError('');
   };
 
-  const refresh = () => {
+  const refresh = async () => {
     if (!portal) return;
+    setNotice('');
+    if (isCloudPortalSession(portal)) {
+      try {
+        const latest = await refreshCloudPortalSession(portal);
+        setPortal(latest);
+        savePortalSession(latest);
+        setNotice('Statement refreshed.');
+      } catch (reason) {
+        setNotice(portalCloudError(reason));
+      }
+      return;
+    }
     const latest = readAllPortals().find((entry) => entry.id === portal.id);
     if (latest) setPortal(latest);
   };
@@ -441,8 +554,8 @@ export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
 
         <p className="auth-security">
           <span>
-            Read-only. Only your own People statement is opened; your password is checked in this browser and
-            is never sent anywhere.
+            Read-only. Only your own People statement is opened. Your password is never stored; sign-in uses
+            a derived proof checked by FinanceHub’s server, or on this device for a local sign-in.
           </span>
         </p>
 
@@ -458,18 +571,26 @@ export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
     );
   }
 
-  const statement = portal.statement;
+  const statement: PortalStatement = portal.statement;
+  const cloudSession = isCloudPortalSession(portal);
 
-  const sendFeedback = (event: FormEvent) => {
+  const sendFeedback = async (event: FormEvent) => {
     event.preventDefault();
     setFeedbackNotice('');
     setFeedbackError('');
+    setFeedbackBusy(true);
     try {
-      addPortalFeedback({ ownerId: portal.ownerId, person: portal.person, message: feedbackMessage });
+      if (isCloudPortalSession(portal)) {
+        await addCloudPortalFeedback(portal, feedbackMessage);
+      } else {
+        addPortalFeedback({ ownerId: portal.ownerId, person: portal.person, message: feedbackMessage });
+      }
       setFeedbackMessage('');
       setFeedbackNotice('Thanks — your feedback is saved for the budget owner.');
     } catch (reason) {
       setFeedbackError(reason instanceof Error ? reason.message : 'Your feedback could not be saved.');
+    } finally {
+      setFeedbackBusy(false);
     }
   };
 
@@ -485,12 +606,13 @@ export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
         </div>
         <div className="portal-top-actions">
           <Badge tone="blue">Read-only</Badge>
-          <button className="btn ghost sm" onClick={refresh}>Refresh</button>
+          <button className="btn ghost sm" onClick={() => void refresh()}>Refresh</button>
           <button className="btn ghost sm" onClick={signOut}>Sign out</button>
         </div>
       </header>
 
       <main className="portal-body">
+        {notice && <div className="notice info" role="status">{notice}</div>}
         <div className="portal-intro">
           <span className="eyebrow">Your account</span>
           <h1>{statement.fullName}</h1>
@@ -544,7 +666,7 @@ export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
           title="Feedback & suggestions"
           sub="Send a correction, question or suggestion to the budget owner"
         >
-          <form className="portal-feedback" onSubmit={sendFeedback}>
+          <form className="portal-feedback" onSubmit={(event) => void sendFeedback(event)}>
             <Field label="Your message" hint="Do not include passwords or bank details.">
               <textarea
                 className="input portal-textarea"
@@ -560,10 +682,12 @@ export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
               />
             </Field>
             <div className="portal-feedback-actions">
-              <button className="btn primary" type="submit" disabled={feedbackMessage.trim().length < 3}>
-                Send feedback
+              <button className="btn primary" type="submit" disabled={feedbackBusy || feedbackMessage.trim().length < 3}>
+                {feedbackBusy ? 'Sending…' : 'Send feedback'}
               </button>
-              <span className="muted small">Stored on this device for the budget owner to review.</span>
+              <span className="muted small">
+                {cloudSession ? 'Sent to the budget owner.' : 'Stored on this device for the budget owner to review.'}
+              </span>
             </div>
             {feedbackError && <div className="notice danger" role="alert">{feedbackError}</div>}
             {feedbackNotice && <div className="notice info" role="status">{feedbackNotice}</div>}

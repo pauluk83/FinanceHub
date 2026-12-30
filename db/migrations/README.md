@@ -47,6 +47,10 @@ order:
 6. `postgres/0006_push_subscriptions.sql` — `public.push_subscriptions` and
    `public.push_deliveries` for web push: one owner-scoped row per browser
    subscription and one dedupe row per delivered alert.
+7. `postgres/0007_people_portals.sql` — `public.people_portals` and
+   `public.people_portal_feedback` for People statement sign-ins that work on the
+   person's own device, with owner-only RLS and anonymous sign-in functions that
+   return only the one matching statement snapshot.
 
 The runner in `db/migrations.ts` only manages SQLite; Postgres migrations are
 deliberately explicit because they also carry policies and functions that need a

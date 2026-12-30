@@ -210,6 +210,23 @@ been delivered to a real device, because deployment needs the CLI session.
 7. Record the subscription table and the Edge Function in the processor register (Supabase,
    P1) and the DPIA data map before relying on push beyond private use.
 
+## 9a. People statement sign-ins — SQL apply (needed for own-device sign-in)
+
+Added 30 December 2026. The People page creates a username and password for one person,
+and that person signs in at <https://financehub-uk.pages.dev/#people> on their own device.
+The code ships in the app; the database objects are applied once by hand:
+
+1. Supabase → SQL Editor → run all of `db/migrations/postgres/0007_people_portals.sql`
+   (safe to re-run). It creates `people_portals`, `people_portal_feedback`, owner-only RLS
+   and the `financehub_portal_*` functions.
+2. In the signed-in web app open **People → People sign-ins**, create or keep a sign-in,
+   then open `#people` in a private browser window and sign in with that username and
+   password to check the statement shows on a separate device.
+3. Check a second account cannot read another owner's rows, and that a signed-out visitor
+   can only call the sign-in functions and gets `null` for a wrong password.
+4. Passwords are never stored: the browser sends a PBKDF2 proof and Supabase stores only
+   SHA-256(proof) as the verifier.
+
 ## 10. Beta testers — three owner gates (blocks inviting anyone)
 
 Added 23 November 2026. The runbook, the verified auth configuration and the dated acceptance
