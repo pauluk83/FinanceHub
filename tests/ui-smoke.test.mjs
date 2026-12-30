@@ -445,6 +445,8 @@ test('the dashboard shows bill and income countdowns', async () => {
         pip: [{ month: 'Nov', year2026: { date: '2026-11-20', amountPence: 18_000 }, year2027: { date: '', amountPence: 0 }, year2028: { date: '', amountPence: 0 } }],
         uc: [{ month: 'Nov', year2026: { date: '2026-11-25', amountPence: 12_000 }, year2027: { date: '', amountPence: 0 }, year2028: { date: '', amountPence: 0 } }],
       },
+      savings: [{ id: 's1', name: 'Rainy day', balancePence: 20_000, active: true }],
+      debts: [{ id: 'd1', name: 'Card', balancePence: 50_000, monthlyPaymentPence: 0, active: true }],
     },
   });
   const html = render(Dashboard, props(ds, { engine: buildEngine(ds) }));
@@ -467,6 +469,16 @@ test('the dashboard shows bill and income countdowns', async () => {
   assert.match(html, /Savings/);
   assert.match(html, /Debts/);
   assert.equal((html.match(/card-link/g) ?? []).length, 2, 'both tiles link somewhere');
+});
+
+test('the dashboard hides the Savings and Debts tiles when the budget lists none', async () => {
+  const { Dashboard } = await server.ssrLoadModule('/src/views/overview.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const ds = dataset();
+  const html = render(Dashboard, props(ds, { engine: buildEngine(ds) }));
+
+  assert.equal(html.includes('card-title">Savings<'), false, 'the empty Savings tile is hidden');
+  assert.equal(html.includes('card-title">Debts<'), false, 'the empty Debts tile is hidden');
 });
 
 test('an income date that has gone reads as passed', async () => {

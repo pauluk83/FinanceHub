@@ -263,14 +263,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
 
       <div className="deck-grid">
         <div className="deck-main">
-      <Section
-        className="money-brief-panel"
-        title="Money brief"
-        sub="What matters now, before you ask"
-        actions={<button className="btn ghost sm" type="button" onClick={() => go('assistant')}>Ask the assistant</button>}
-      >
-        <MoneyBriefList items={moneyBrief.items} limit={3} onOpen={(nextView) => go(nextView)} />
-      </Section>
       <div className="kpi-cluster">
         <div className="kpi-cluster-head"><span>Cash on hand</span></div>
         <div className="kpi-grid">
@@ -562,6 +554,14 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
             <span>Up next</span>
             <span className="deck-side-count">{dueNext.length === 0 ? 'clear' : `${dueNext.length} due`}</span>
           </div>
+          <Section
+            className="money-brief-panel"
+            title="Money brief"
+            sub="What matters now, before you ask"
+            actions={<button className="btn ghost sm" type="button" onClick={() => go('assistant')}>Ask the assistant</button>}
+          >
+            <MoneyBriefList items={moneyBrief.items} limit={3} onOpen={(nextView) => go(nextView)} />
+          </Section>
           <SavingsPlanCard ds={ds} engine={engine} year={year} month={month} go={go} />
           <IncomeAndHolidayCards ds={ds} engine={engine} year={year} />
           <section className="panel due-next">

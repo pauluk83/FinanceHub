@@ -17,6 +17,7 @@ and the build time.
 - Show Ovo yearly bill totals as cards in the payment plan review
 - Make phone cards smaller on every page, including provider cards and yearly bill tiles
 - Hide empty Savings and Debts cards on the Dashboard, and make phone cards smaller
+- Move the Money brief into the Up next side rail on the Dashboard
 
 ## [2026.12.27] — 27 December 2026
 
