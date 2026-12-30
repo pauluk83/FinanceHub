@@ -219,7 +219,7 @@ The code ships in the app; the database objects are applied once by hand:
 1. Supabase → SQL Editor → run all of `db/migrations/postgres/0007_people_portals.sql`
    (safe to re-run). It creates `people_portals`, `people_portal_feedback`, owner-only RLS
    and the `financehub_portal_*` functions.
-2. In the signed-in web app open **People → People sign-ins**, create or keep a sign-in,
+2. In the signed-in web app open **Settings → People** or **People → People sign-ins**, create or keep a sign-in,
    then open `#people` in a private browser window and sign in with that username and
    password to check the statement shows on a separate device.
 3. Check a second account cannot read another owner's rows, and that a signed-out visitor

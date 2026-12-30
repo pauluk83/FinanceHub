@@ -697,13 +697,13 @@ test('every provider page carries the due date card that writes the linked bill'
   assert.match(emptyPair, /No Rent login is stored yet/);
 });
 
-test('settings keeps only its own controls, not record or sign-in editors', async () => {
+test('settings keeps its own controls and manages people sign-ins in their own pane', async () => {
   const { SettingsView } = await server.ssrLoadModule('/src/views/tools/index.ts');
   const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
   const html = render(SettingsView, props(dataset(), { engine: buildEngine(dataset()) }));
 
   assert.doesNotMatch(html, /Open Accounts/);
-  assert.doesNotMatch(html, /People sign-ins/);
+  assert.match(html, /People sign-ins/);
   assert.doesNotMatch(html, /Add account/);
   assert.doesNotMatch(html, /Add person/);
   assert.doesNotMatch(html, /Add card/);

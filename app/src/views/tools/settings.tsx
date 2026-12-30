@@ -16,6 +16,7 @@ import { AiSettings } from '../aiSettings';
 import { AccountSecuritySection } from '../accountSecurity';
 import { AppLockSection, WindowsHelloSection } from '../appLock';
 import { NativeLockSection } from '../nativeLock';
+import { PeopleAccessSection } from '../peoplePortal';
 import { isNativeShell } from '../../nativeShell';
 import { EncryptedBackupSection } from '../backup';
 import { YearRolloverSection } from './yearRollover';
@@ -23,10 +24,11 @@ import { UpdateCheckSection } from './updateCheck';
 import { CredentialVault } from './credentialVault';
 import { LOCALES, locale as currentLocale, setLocale, t, type Locale } from '../../i18n';
 
-type SettingsPane = 'account' | 'ai' | 'budget' | 'data' | 'app';
+type SettingsPane = 'account' | 'people' | 'ai' | 'budget' | 'data' | 'app';
 
 const SETTINGS_PANES: { id: SettingsPane; label: string; summary: string }[] = [
   { id: 'account', label: 'Account', summary: 'Session, passkeys, app lock, sync conflicts and the provider vault.' },
+  { id: 'people', label: 'People', summary: 'People who owe you, their statement usernames and password resets.' },
   { id: 'ai', label: 'AI', summary: 'The FinanceHub agent hosted on camelRun, and its connection.' },
   { id: 'budget', label: 'Budget', summary: 'Year rollover plus the core dates, account and currency every screen reads.' },
   { id: 'data', label: 'Data', summary: 'Backups, duplicate review, onboarding and reset.' },
@@ -281,6 +283,10 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
       </Section>
 
       <CredentialVault ds={ds} update={update} notify={notify} vault={vault} vaultSession={vaultSession} setVault={setVault} setVaultSession={setVaultSession} windowsHello={windowsHello} />
+      </div>
+
+      <div className="settings-pane" hidden={settingsPane !== 'people'}>
+      <PeopleAccessSection ds={ds} userId={userId} notify={notify} workspace={workspace} />
       </div>
 
       <div className="settings-pane" hidden={settingsPane !== 'ai'}>

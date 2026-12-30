@@ -268,7 +268,7 @@ export const USER_GUIDE: GuideEntry[] = [
     steps: [
       'Add a person with their opening balance, then record money lent and repayments against them.',
       'Read the running balance to see what is still owed.',
-      'Use the People sign-ins section on People to give somebody a read-only statement at #people. In a signed-in workspace the sign-in is stored in the cloud, so the person can open it on their own phone or computer. Their page shows the budget owner, links to the main FinanceHub website, and includes a feedback box for corrections or suggestions.',
+      'Use the People sign-ins section on People, or Settings → People, to give somebody a read-only statement at #people. The table lists the people who owe you, their username and whether a sign-in exists. Passwords are never stored and cannot be shown: choose the person and create the sign-in again to reset a password. In a signed-in workspace the sign-in is stored in the cloud, so the person can open it on their own phone or computer. Their page shows the budget owner, links to the main FinanceHub website, and includes a feedback box for corrections or suggestions.',
     ],
     notes: [
       'People balances are included in Dashboard totals and month-end snapshots.',
@@ -556,8 +556,8 @@ export const USER_GUIDE: GuideEntry[] = [
     title: 'Settings',
     summary: 'The single source of truth: accounts, people, cards, bills, provider logins, sync, backups and the sidebar layout.',
     steps: [
-      'Use the Account, Budget, Bills, Data and App tabs to reach every group without scrolling through one long page.',
-      'Open the credential vault to store provider logins, and People sign-ins to create read-only #people access that works on the person’s own device.',
+      'Use the Account, People, AI, Budget, Data and App tabs to reach every group without scrolling through one long page.',
+      'Open the credential vault to store provider logins, and People sign-ins under the People tab to create read-only #people access that works on the person’s own device.',
       'In a local-only workspace, App lock sets a 4–8 digit PIN, a 1–30 minute idle window and a Lock button in the top bar. It applies to this device only and starts locked the next time the workspace opens.',
       'Set the budget year, As-of date, anchor date, theme and Menu layout.',
       'Export a JSON backup, restore the imported workbook, or manage sync and local data in Data & backups.',

@@ -123,6 +123,36 @@ export function PeopleAccessSection({
   const existingCloud = cloudPortals.find((portal) => portal.person === person);
   const existingUsername = cloud ? existingCloud?.username : existingLocal?.username;
   const shownPortals: Array<Pick<PersonPortal, 'id' | 'person' | 'username' | 'statement'>> = cloud ? cloudPortals : portals;
+  type PeopleRow = {
+    person: string;
+    fullName: string;
+    portal?: Pick<PersonPortal, 'id' | 'person' | 'username' | 'statement'>;
+    owed: number;
+    updatedAt: string;
+  };
+  const peopleRows: PeopleRow[] = ds.people
+    .map((entry) => {
+      const portal = shownPortals.find((item) => item.person === entry.shortName);
+      const statement = portal?.statement ?? portalStatementFromDataset(ds, entry.shortName);
+      return {
+        person: entry.shortName,
+        fullName: entry.fullName || entry.shortName,
+        portal,
+        owed: statement?.closingPence ?? 0,
+        updatedAt: portal?.statement.updatedAt ?? '',
+      };
+    })
+    .filter((row) => row.portal || row.owed > 0);
+  for (const portal of shownPortals) {
+    if (ds.people.some((entry) => entry.shortName === portal.person)) continue;
+    peopleRows.push({
+      person: portal.person,
+      fullName: portal.statement.fullName,
+      portal,
+      owed: portal.statement.closingPence,
+      updatedAt: portal.statement.updatedAt,
+    });
+  }
   const feedbackItems = cloud
     ? [...cloudFeedback, ...localFeedback.filter((item) => !cloudFeedback.some((entry) => entry.id === item.id))]
     : localFeedback;
@@ -246,10 +276,21 @@ export function PeopleAccessSection({
     window.location.hash = '#people';
   };
 
+  const choose = (name: string) => {
+    setPerson(name);
+    setError('');
+    const existing = shownPortals.find((portal) => portal.person === name);
+    setUsername(existing?.username ?? '');
+    setPassword('');
+    setConfirmation('');
+    setReveal(false);
+    document.getElementById('people-portal-username')?.focus();
+  };
+
   return (
     <Section
       title="People sign-ins"
-      sub="Give someone a username and password for a read-only view of their own People account and statement"
+      sub="Manage the people who owe you: give each person a username and password for a read-only view of their own People account and statement"
       actions={<Badge tone={shownPortals.length ? 'green' : 'neutral'}>{shownPortals.length ? `${shownPortals.length} set up` : 'None set up'}</Badge>}
     >
       <div style={{ padding: 16, display: 'grid', gap: 14 }}>
@@ -289,6 +330,7 @@ export function PeopleAccessSection({
               </Field>
               <Field label="Username" hint="An email address or a user ID — no spaces">
                 <input
+                  id="people-portal-username"
                   className="input"
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
@@ -343,27 +385,40 @@ export function PeopleAccessSection({
           </form>
         )}
 
-        {shownPortals.length > 0 && (
+        {peopleRows.length > 0 && (
           <div>
-            <Table head={['Person', 'Username', 'Statement updated', 'Owed now', '']} numHead={[3]}>
-              {shownPortals.map((portal) => (
-                <tr key={portal.id}>
-                  <td>
-                    <strong>{portal.person}</strong>
-                    <div className="muted small">{portal.statement.fullName}</div>
-                  </td>
-                  <td className="muted">{portal.username}</td>
-                  <td className="muted nowrap">{dateTimeUk(portal.statement.updatedAt)}</td>
-                  <td className="num">{gbp(portal.statement.closingPence)}</td>
-                  <td>
-                    <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                      <button className="btn ghost sm" onClick={open}>Open</button>
-                      <button className="btn ghost sm" onClick={() => void remove(portal)}>Remove</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+            <Table head={['Person', 'Owed now', 'Username', 'Statement updated', '']} numHead={[1]}>
+              {peopleRows.map((row) => {
+                const portal = row.portal;
+                return (
+                  <tr key={row.person}>
+                    <td>
+                      <strong>{row.person}</strong>
+                      <div className="muted small">{row.fullName}</div>
+                    </td>
+                    <td className="num">{gbp(row.owed)}</td>
+                    <td className="muted">{portal ? portal.username : 'No sign-in yet'}</td>
+                    <td className="muted nowrap">{portal && row.updatedAt ? dateTimeUk(row.updatedAt) : '—'}</td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                        {portal ? (
+                          <>
+                            <button className="btn ghost sm" onClick={() => choose(row.person)}>Reset password</button>
+                            <button className="btn ghost sm" onClick={() => void remove(portal)}>Remove</button>
+                          </>
+                        ) : (
+                          <button className="btn ghost sm" onClick={() => choose(row.person)}>Create sign-in</button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </Table>
+            <div className="muted small" style={{ padding: '10px 16px 0' }}>
+              Passwords are never stored and cannot be shown here. Choose the person above to reset their
+              password; the old password stops working.
+            </div>
             <div className="muted small" style={{ padding: '10px 16px 0' }}>
               {cloud
                 ? 'Send this link to the person — it works on their phone or computer, signed in or not: '
