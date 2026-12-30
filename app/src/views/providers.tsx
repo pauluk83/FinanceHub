@@ -559,6 +559,7 @@ function LedgerEditor({ ds, provider, title, cfg, year, update, notify, autoPaym
   };
   const [draft, setDraft] = useState<Record<string, string>>(() => ({ ...cfg.defaults }));
   const tableWrapRef = useRef<HTMLDivElement>(null);
+  const rentCardsRef = useRef<HTMLDivElement>(null);
   const nearestScrollKey = useRef('');
 
   // The rent ledger spans several years, so open on the entry closest to the
@@ -567,10 +568,20 @@ function LedgerEditor({ ds, provider, title, cfg, year, update, notify, autoPaym
     if (provider !== 'rent') return;
     const key = `${provider}|${ds.settings.asOfDate}`;
     if (nearestScrollKey.current === key) return;
-    const wrap = tableWrapRef.current;
-    if (!wrap) return;
     const index = nearestDateRowIndex(displayRows, ds.settings.asOfDate);
     if (index < 0) return;
+    // A phone shows the compact rent cards instead of the table.
+    const cards = rentCardsRef.current;
+    const card = cards && cards.offsetParent !== null
+      ? cards.querySelectorAll('.rent-card')[index] as HTMLElement | undefined
+      : undefined;
+    if (card) {
+      card.scrollIntoView({ block: 'center' });
+      nearestScrollKey.current = key;
+      return;
+    }
+    const wrap = tableWrapRef.current;
+    if (!wrap) return;
     const target = wrap.querySelectorAll('tbody tr')[index] as HTMLElement | undefined;
     if (!target) return;
     const head = wrap.querySelector('thead') as HTMLElement | null;
@@ -738,7 +749,79 @@ function LedgerEditor({ ds, provider, title, cfg, year, update, notify, autoPaym
         ))}
         <button className="btn primary" onClick={add}>Add entry</button>
       </div>
-      <Table head={[...cfg.columns.map((c) => c.label), '']} className="ledger-table-start statement-list" wrapRef={tableWrapRef}>
+      {provider === 'rent' && (
+        <div className="rent-cards" ref={rentCardsRef}>
+          {displayRows.map((row, index) => {
+            const amountColumn = cfg.columns.find((c) => c.key === 'amountPence');
+            const amountShown = amountColumn ? blankCell(amountColumn, row.amountPence, year, monthOf(row)) : false;
+            const rowLabel = row.date || index + 1;
+            return (
+              <article key={`${row.date ?? 'row'}-${index}`} className="rent-card">
+                <div className="rent-card-line rent-card-main">
+                  <CellInput
+                    label={`Date ${rowLabel}`}
+                    kind="date"
+                    value={String(row.date ?? '')}
+                    onCommit={(next) => patch(index, 'date', next)}
+                  />
+                  <CellInput
+                    label={`Ref ${rowLabel}`}
+                    kind="text"
+                    value={String(row.ref ?? '')}
+                    onCommit={(next) => patch(index, 'ref', next)}
+                  />
+                  <select
+                    className="table-input"
+                    aria-label={`Description ${rowLabel}`}
+                    value={String(row.description ?? '')}
+                    onChange={(e) => patch(index, 'description', e.target.value)}
+                  >
+                    {!row.description && <option value="">Select…</option>}
+                    {withCurrentOption(['Rent Charge', 'Payment', 'Rent Free Week', 'Adjustment'], row.description).map((option) => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="rent-card-line rent-card-figures">
+                  <label className="rent-card-field">
+                    <span className="rent-card-label">Amount</span>
+                    <CellInput
+                      label={`Amount ${rowLabel}`}
+                      kind="money"
+                      value={amountShown ? '' : penceInput(row.amountPence)}
+                      onCommit={(next) => patch(index, 'amountPence', next)}
+                    />
+                  </label>
+                  <label className="rent-card-field">
+                    <span className="rent-card-label">Balance</span>
+                    <CellInput
+                      label={`Balance ${rowLabel}`}
+                      kind="money"
+                      value={penceInput(row.balancePence)}
+                      onCommit={(next) => patch(index, 'balancePence', next)}
+                    />
+                  </label>
+                  <div className="rent-card-field rent-card-match">
+                    <span className="rent-card-label">Matched</span>
+                    <input
+                      type="checkbox"
+                      aria-label={`Matched ${rowLabel}`}
+                      checked={isMatched(row.matched)}
+                      onChange={(e) => patch(index, 'matched', e.target.checked ? '✓ Yes' : '')}
+                    />
+                  </div>
+                </div>
+                <div className="rent-card-line rent-card-actions">
+                  <button className="btn ghost sm" type="button" title="Move up" aria-label={`Move ${dateUk(row.date)} up`} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
+                  <button className="btn ghost sm" type="button" title="Move down" aria-label={`Move ${dateUk(row.date)} down`} disabled={index === displayRows.length - 1} onClick={() => move(index, 1)}>↓</button>
+                  <button className="btn ghost sm" type="button" onClick={() => remove(index)}>Remove</button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      <Table head={[...cfg.columns.map((c) => c.label), '']} className={`ledger-table-start statement-list${provider === 'rent' ? ' rent-ledger-table' : ''}`} wrapRef={tableWrapRef}>
         {displayRows.map((row, index) => {
           const shown = (column: LedgerColumn, value: unknown) => {
             if (!column.money) return false;

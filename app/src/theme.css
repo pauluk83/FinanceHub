@@ -2563,6 +2563,50 @@ body::before {
   .palette-head { padding: 6px 8px; }
 }
 
+/* ------------------------------------------------ phone rent ledger */
+
+/* The rent ledger is three short lines per entry on a phone: date, ref and
+   description; then amount, balance and matched; then up, down and remove.
+   Every field stays inside the card, so nothing needs a sideways swipe. */
+.rent-cards { display: none; }
+
+@media (max-width: 720px) {
+  .table-wrap.rent-ledger-table { display: none; }
+  .rent-cards { display: grid; gap: 4px; padding: 4px; }
+  .rent-card {
+    display: grid;
+    gap: 4px;
+    padding: 6px 7px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel-2);
+  }
+  .rent-card-line { display: grid; gap: 4px; align-items: end; min-width: 0; }
+  .rent-card-main { grid-template-columns: minmax(0, 0.95fr) minmax(0, 0.8fr) minmax(0, 1.15fr); }
+  .rent-card-figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rent-card-field { display: grid; gap: 1px; min-width: 0; }
+  .rent-card-label {
+    color: var(--muted);
+    font-size: 9.5px;
+    line-height: 1.2;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .rent-card-main .table-input,
+  .rent-card-main select,
+  .rent-card-field .table-input {
+    width: 100%;
+    min-width: 0 !important;
+    padding: 2px 4px;
+    line-height: 1.25;
+  }
+  .rent-card-match { grid-auto-flow: column; justify-content: start; align-items: center; gap: 5px; align-self: end; min-height: 34px; }
+  .rent-card-match input { width: 18px; height: 18px; margin: 0; }
+  .rent-card-actions { display: flex; align-items: center; gap: 4px; }
+  .rent-card-actions .btn { min-height: 32px; padding: 3px 8px; font-size: 12px; }
+  .rent-card-actions .btn:last-child { margin-left: auto; }
+}
+
 /* -------------------------------------------------- phone tables */
 
 /* A phone cannot pan a wide table to reach a column that sits off-screen, so

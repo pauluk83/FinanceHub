@@ -19,6 +19,7 @@ and the build time.
 - Hide empty Savings and Debts cards on the Dashboard, and make phone cards smaller
 - Move the Money brief into the Up next side rail on the Dashboard
 - Let people sign in to their own statement on their own device from the web build
+- Show rent entries as three-line cards on the phone with no sideways swipe
 
 ## [2026.12.27] — 27 December 2026
 

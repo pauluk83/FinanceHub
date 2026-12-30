@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.30",
-  "buildId": "dc1a56e717ed",
+  "buildId": "74ebd624df75",
   "builtAt": "2026-12-30",
-  "builtAtTime": "2026-12-30T19:45:28.196Z",
+  "builtAtTime": "2026-12-30T19:52:00.636Z",
   "releases": [
     {
       "version": "2026.12.30",
@@ -26,7 +26,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Make phone cards smaller on every page, including provider cards and yearly bill tiles",
             "Hide empty Savings and Debts cards on the Dashboard, and make phone cards smaller",
             "Move the Money brief into the Up next side rail on the Dashboard",
-            "Let people sign in to their own statement on their own device from the web build"
+            "Let people sign in to their own statement on their own device from the web build",
+            "Show rent entries as three-line cards on the phone with no sideways swipe"
           ]
         }
       ]
