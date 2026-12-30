@@ -954,6 +954,39 @@ test('a hosted sign-out clears the cached budget only once it is synced', async 
   assert.deepEqual(hostedKeysToClear(keys, 'not json'), []);
 });
 
+test('the Ovo payment plan review adds a card for every year of bills', async () => {
+  const { ProviderView } = await server.ssrLoadModule('/src/views/providers.tsx');
+  const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');
+  const ovo = {
+    accountName: 'OVO Energy',
+    targetYear: 2026,
+    monthlyPaymentPence: 10_900,
+    ledgerOpeningPence: 0,
+    statement: [
+      { month: 'Jan', billPeriod: '17 Jan - 16 Feb', billAmountPence: 11_256, usagePence: 11_256, paymentPence: 10_900, balancePence: -356 },
+    ],
+    years: {
+      '2027': { year: 2027, openingPence: 0, closingPence: 0, rows: [
+        { month: 'Jan', billPeriod: '17 Jan - 16 Feb', billAmountPence: 12_000, paymentPence: 10_900, balancePence: -1_100 },
+      ] },
+      '2028': { year: 2028, openingPence: 0, closingPence: 0, rows: [
+        { month: 'Jan', billPeriod: '17 Jan - 16 Feb', billAmountPence: 13_000, paymentPence: 10_900, balancePence: -2_100 },
+      ] },
+    },
+  };
+  const ds = dataset({ dataset: { providers: { ovo } } });
+  const html = render(ProviderView, {
+    ...props(ds, { engine: buildEngine(ds) }),
+    provider: 'ovo',
+    title: 'Ovo',
+    subtitle: 'Energy',
+  });
+  assert.match(html, /Payment plan review/);
+  assert.match(html, /Yearly bill 2026/);
+  assert.match(html, /Yearly bill 2027/);
+  assert.match(html, /Yearly bill 2028/);
+});
+
 test('the Virgin page keeps only the contract and ledger', async () => {
   const { ProviderView } = await server.ssrLoadModule('/src/views/providers.tsx');
   const { buildEngine } = await server.ssrLoadModule('/../core/engine.ts');

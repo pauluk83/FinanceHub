@@ -329,7 +329,7 @@ function UsageBalanceChart({ points, title }: { points: UsagePoint[]; title: str
  * Turns recorded usage and the current balance into a monthly payment. Read-only:
  * it explains the figure but never changes a bill, a payment or a balance.
  */
-function PaymentPlanReview({ plan, currentPaymentPence, balancePence, latestLabel, billedMonths, settleMonths, onSettleMonthsChange, onApply, yearlyBillPence, year }: {
+function PaymentPlanReview({ plan, currentPaymentPence, balancePence, latestLabel, billedMonths, settleMonths, onSettleMonthsChange, onApply, yearlyBillPence, yearlyBills, year }: {
   plan: PaymentPlan;
   currentPaymentPence: number;
   balancePence: number;
@@ -340,8 +340,13 @@ function PaymentPlanReview({ plan, currentPaymentPence, balancePence, latestLabe
   onApply: (amountPence: number) => void;
   /** Every bill on the year's sheet added up; shown when the sheet has any. */
   yearlyBillPence?: number;
+  /** Every year's bill total, one card each. */
+  yearlyBills?: readonly { year: number; billPence: number }[];
   year?: number;
 }) {
+  const yearCards = yearlyBills ?? (typeof yearlyBillPence === 'number' && typeof year === 'number'
+    ? [{ year, billPence: yearlyBillPence }]
+    : []);
   const [amount, setAmount] = useState(() => (plan.recommendedPence / 100).toFixed(2));
   useEffect(() => setAmount((plan.recommendedPence / 100).toFixed(2)), [plan.recommendedPence]);
   const typedPence = Math.max(0, parseMoney(amount));
@@ -391,9 +396,9 @@ function PaymentPlanReview({ plan, currentPaymentPence, balancePence, latestLabe
     >
       <div className="metric-list" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
         <div className="metric"><span>Average usage</span><strong>{gbp(plan.monthlyUsagePence)}</strong></div>
-        {typeof yearlyBillPence === 'number' && (
-          <div className="metric"><span>Yearly bill {year}</span><strong>{gbp(yearlyBillPence)}</strong></div>
-        )}
+        {yearCards.map((entry) => (
+          <div className="metric" key={entry.year}><span>Yearly bill {entry.year}</span><strong>{gbp(entry.billPence)}</strong></div>
+        ))}
         <div className="metric"><span>{latestLabel}</span><strong>{gbp(balancePence)}</strong></div>
         <div className="metric"><span>Usage-only payment</span><strong>{gbp(plan.monthlyUsagePence)}</strong></div>
         <div className="metric"><span>Recommended payment</span><strong className="pos">{gbp(plan.recommendedPence)}</strong></div>
@@ -1430,6 +1435,20 @@ export function ProviderView({ ds, engine, year, provider, title, subtitle, go, 
   };
   const monthly = p.monthlyPaymentPence ?? contract?.tiers?.[0]?.amountPence ?? displayRows[displayRows.length - 1]?.paymentPence ?? 0;
   const billedThisYear = billedTotalPence(displayRows);
+  const ovoYearlyBills = provider === 'ovo'
+    ? (() => {
+      const years = new Set<number>();
+      const targetYear = Number(p.targetYear ?? year);
+      if (Number.isInteger(targetYear)) years.add(targetYear);
+      for (const key of Object.keys(p.years ?? {})) {
+        if (/^\d{4}$/.test(key)) years.add(Number(key));
+      }
+      return [...years].sort((a, b) => a - b).map((entryYear) => ({
+        year: entryYear,
+        billPence: billedTotalPence(rowsForYear(p, cfg.rowsKey, entryYear)?.rows ?? []),
+      }));
+    })()
+    : undefined;
   const accountDetails = providerAccountDetails(provider, p);
   // Both savings plans count their own remaining payments from the balance the
   // latest plan has reached, so a stored workbook figure cannot go stale.
@@ -1650,6 +1669,7 @@ export function ProviderView({ ds, engine, year, provider, title, subtitle, go, 
           onApply={applyPlan}
           year={year}
           yearlyBillPence={provider === 'water' ? billedThisYear : undefined}
+          yearlyBills={ovoYearlyBills}
         />
       )}
       {editableYear ? (

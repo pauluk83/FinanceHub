@@ -14,6 +14,7 @@ and the build time.
 - Match real bank descriptions to scheduled bills so the Starling balance counts Rent, Park Xmas, Reassure Metlife and PureGym once
 - Count bills that start mid-month and keep separate equal payments to different people
 - Flag saved payments as duplicates on import while keeping separate equal payments
+- Show Ovo yearly bill totals as cards in the payment plan review
 
 ## [2026.12.27] — 27 December 2026
 
