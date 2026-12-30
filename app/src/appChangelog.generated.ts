@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.30",
-  "buildId": "b9c951586753",
+  "buildId": "7187a4367aa3",
   "builtAt": "2026-12-30",
-  "builtAtTime": "2026-12-30T12:30:15.038Z",
+  "builtAtTime": "2026-12-30T18:36:45.279Z",
   "releases": [
     {
       "version": "2026.12.30",
@@ -22,7 +22,9 @@ export const APP_CHANGELOG: AppChangelog = {
             "Match real bank descriptions to scheduled bills so the Starling balance counts Rent, Park Xmas, Reassure Metlife and PureGym once",
             "Count bills that start mid-month and keep separate equal payments to different people",
             "Flag saved payments as duplicates on import while keeping separate equal payments",
-            "Show Ovo yearly bill totals as cards in the payment plan review"
+            "Show Ovo yearly bill totals as cards in the payment plan review",
+            "Make phone cards smaller on every page, including provider cards and yearly bill tiles",
+            "Hide empty Savings and Debts cards on the Dashboard, and make phone cards smaller"
           ]
         }
       ]

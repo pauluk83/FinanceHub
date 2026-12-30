@@ -119,15 +119,18 @@ test('phone overlays fill the shell, not a wider layout viewport', () => {
 test('every phone section keeps compact spacing', () => {
   // The cards carry the content; the gaps around them do not need a desktop's
   // worth of space on a screen that shows one card at a time.
-  assert.match(phone, /\.view \{ gap: 6px; \}/);
-  assert.match(phone, /\.panel-head \{ padding: 7px 9px; gap: 6px; \}/);
-  assert.match(phone, /\.panel-head p \{ margin-top: 1px; font-size: 10\.5px; line-height: 1\.3; \}/);
-  assert.match(phone, /\.card \{ padding: 8px 9px; \}/);
-  assert.match(phone, /\.card-head \{ margin-bottom: 3px; gap: 6px; \}/);
-  assert.match(phone, /\.kpi-value \{ font-size: clamp\(17px, 5vw, 21px\); \}/);
-  assert.match(phone, /\.kpi-grid \{[^}]*minmax\(clamp\(104px, 30vw, 160px\), 1fr\)\); gap: 6px; \}/);
-  assert.match(phone, /\.metric-list \{[^}]*gap: 6px; padding: 8px; \}/);
-  assert.match(phone, /\.list-row \{ padding: 6px 9px; gap: 6px; \}/);
+  assert.match(phone, /\.view \{ gap: 5px; \}/);
+  assert.match(phone, /\.panel-head \{ padding: 6px 8px; gap: 5px; \}/);
+  assert.match(phone, /\.panel-head p \{ margin-top: 1px; font-size: 10px; line-height: 1\.25; \}/);
+  assert.match(phone, /\.card \{ padding: 6px 7px; \}/);
+  assert.match(phone, /\.card-head \{ margin-bottom: 2px; gap: 5px; \}/);
+  assert.match(phone, /\.kpi-value \{ font-size: clamp\(15px, 4\.4vw, 19px\); \}/);
+  assert.match(phone, /\.kpi-grid \{[^}]*minmax\(clamp\(92px, 27vw, 150px\), 1fr\)\); gap: 4px; \}/);
+  assert.match(phone, /\.metric-list \{[^}]*gap: 4px; padding: 5px 6px; \}/);
+  assert.match(phone, /\.metric \{ padding: 4px 6px; \}/);
+  assert.match(phone, /\.list-row \{ padding: 5px 8px; gap: 5px; \}/);
+  assert.match(phone, /\.provider-card > summary \{ padding: 6px 8px; gap: 6px; \}/);
+  assert.match(phone, /\.provider-card-body \{ gap: 6px; padding: 7px 8px 8px; \}/);
   assert.match(phone, /\.btn \{ min-height: clamp\(32px, 8\.5vw, 40px\);/);
   assert.match(ledgerCss, /\.table-wrap tr \{\s*display: block;\s*margin: 4px;\s*padding: 5px 8px;/);
 });

@@ -12,6 +12,20 @@ test('the Excel workbook escapes text and keeps numeric cells numeric', () => {
   assert.match(xml, /ss:Type="String">Name</);
 });
 
+test('a statement sheet is a plain list with no grid boxes', () => {
+  const xml = buildExcelWorkbook([
+    { name: 'Statement', plainList: true, rows: [['Date', 'Description', 'Amount'], ['2026-12-01', 'Tesco', -12.34]] },
+  ]);
+  assert.match(xml, /<DoNotDisplayGridlines\/>/);
+  assert.match(xml, /ss:StyleID="plainHeader"/);
+  assert.match(xml, /<Cell ss:StyleID="plain">/);
+  assert.match(xml, /<Column ss:AutoFitWidth="0" ss:Width="\d+"\/>/);
+  assert.doesNotMatch(xml, /<Cell ss:StyleID="header">/);
+  const plain = buildExcelWorkbook([{ name: 'Summary', rows: [['Field', 'Value']] }]);
+  assert.doesNotMatch(plain, /DoNotDisplayGridlines/);
+  assert.match(plain, /<Cell ss:StyleID="header">/);
+});
+
 test('the print report escapes content and includes the table', () => {
   const html = buildPrintReport({
     title: 'Statement <2026>',

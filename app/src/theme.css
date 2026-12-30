@@ -667,7 +667,7 @@
      fill and a specular edge keep the depth without blurring the whole page. */
   :root[data-theme='glass'] .row-card,
   :root[data-theme='glass'] .tx-card,
-  :root[data-theme='glass'] .table-wrap tr {
+  :root[data-theme='glass'] .table-wrap:not(.statement-list) tr {
     border-color: rgba(255, 255, 255, 0.16);
     border-radius: 20px;
     background-color: rgba(5, 11, 20, 0.40);
@@ -2284,24 +2284,25 @@ body::before {
   .hero-telemetry { gap: 6px; padding-top: 6px; margin-top: 0; }
   /* Cards reflow by available width instead of a fixed column count: one column
      on a small phone, two from roughly 360px, three on a large phone or small tablet. */
-  .hero-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(clamp(118px, 38vw, 190px), 1fr)); }
-  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(104px, 30vw, 160px), 1fr)); gap: 6px; }
+  .hero-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(clamp(96px, 28vw, 170px), 1fr)); }
+  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(92px, 27vw, 150px), 1fr)); gap: 4px; }
   .grid.cols-2, .two-col { grid-template-columns: minmax(0, 1fr); }
-  .metric-list { grid-template-columns: repeat(auto-fit, minmax(clamp(130px, 40vw, 200px), 1fr)); gap: 6px; padding: 8px; }
+  .metric-list { grid-template-columns: repeat(auto-fit, minmax(clamp(94px, 28vw, 170px), 1fr)); gap: 4px; padding: 5px 6px; }
   /* Every section keeps the desktop structure but sheds the desktop spacing:
      tighter header, thinner cards and shorter list rows, so the phone shows the
      content instead of the gaps around it. */
-  .view { gap: 6px; }
-  .panel-head { padding: 7px 9px; gap: 6px; }
+  .view { gap: 5px; }
+  .panel-head { padding: 6px 8px; gap: 5px; }
   .panel-head h2 { font-size: var(--phone-small); }
-  .panel-head p { margin-top: 1px; font-size: 10.5px; line-height: 1.3; }
-  .card { padding: 8px 9px; }
-  .card-head { margin-bottom: 3px; gap: 6px; }
-  .card-title { font-size: 11px; }
-  .card-sub { margin-top: 1px; }
-  .kpi-value { font-size: clamp(17px, 5vw, 21px); }
-  .metric { padding: 6px 8px; }
-  .list-row { padding: 6px 9px; gap: 6px; }
+  .panel-head p { margin-top: 1px; font-size: 10px; line-height: 1.25; }
+  .card { padding: 6px 7px; }
+  .card-head { margin-bottom: 2px; gap: 5px; }
+  .card-title { font-size: 10px; }
+  .card-sub { margin-top: 0; font-size: 10.5px; line-height: 1.2; }
+  .kpi-value { font-size: clamp(15px, 4.4vw, 19px); }
+  .metric { padding: 4px 6px; }
+  .notice { padding: 6px 8px; font-size: 11.5px; line-height: 1.35; }
+  .list-row { padding: 5px 8px; gap: 5px; }
   .people-owed-grid { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 4px; padding: 4px 6px; }
   .people-owed-item { padding: 4px 7px; border-radius: 7px; }
   .people-owed-item .name, .people-owed-item .amount { font-size: clamp(11.5px, 3.1vw, 13px); }
@@ -2311,9 +2312,16 @@ body::before {
   .donut-foot { padding: 6px 9px 8px; }
   .form-grid { gap: 6px; padding: 8px 9px; }
   .inline-form { padding: 6px 8px; }
-  .provider-setup-grid { gap: 8px; }
-  .provider-card > summary { padding: 9px 11px; }
-  .provider-card-body { gap: 8px; padding: 10px 11px 11px; }
+  .provider-setup-grid { gap: 5px; }
+  .provider-card > summary { padding: 6px 8px; gap: 6px; }
+  .provider-card-id { gap: 7px; }
+  .provider-card-id strong { font-size: 12px; }
+  .provider-card-logo { width: 28px; height: 24px; border-radius: 6px; font-size: 13px; }
+  .provider-card-logo img { max-width: 24px; max-height: 18px; }
+  .provider-card-body { gap: 6px; padding: 7px 8px 8px; }
+  .provider-brand { gap: 8px; padding: 7px 9px; }
+  .provider-brand img { width: 34px; height: 34px; padding: 3px; }
+  .provider-brand strong { font-size: 13px; }
   .calendar-day { min-height: clamp(52px, 16vw, 84px); padding: clamp(2px, 1.2vw, 5px); }
   .calendar-chip { display: none; }
   .calendar-day.has-events::after {
@@ -2604,13 +2612,56 @@ body::before {
   .table-wrap td input, .table-wrap td select, .table-wrap td textarea { width: 100%; min-width: 0; }
   .table-wrap td .btn { white-space: normal; }
 
+  /* A statement is a list, not a card per entry: one row per line with a thin
+     divider, like a bank statement. The table scrolls sideways only if its
+     columns cannot fit. */
+  .table-wrap.statement-list { overflow-x: auto; }
+  .table-wrap.statement-list table { display: table; width: 100%; }
+  .table-wrap.statement-list tbody { display: table-row-group; }
+  .table-wrap.statement-list thead { display: table-header-group; }
+  .table-wrap.statement-list tr {
+    display: table-row;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .table-wrap.statement-list td {
+    display: table-cell;
+    padding: 5px 6px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
+  .table-wrap.statement-list td + td { border-top: 0; }
+  .table-wrap.statement-list td::before { content: none; }
+  .table-wrap.statement-list td.num { text-align: right; white-space: nowrap; }
+  .table-wrap.statement-list td:not([data-label]) { justify-content: flex-start; }
+  .table-wrap.statement-list th { position: static; padding: 5px 6px; font-size: 10.5px; }
+
   /* A metric row set four-across for a desktop gets two columns here: the inline
      column counts are overridden so a tile never becomes narrower than its own
      figure, which is what pushed the Statements and Forecast panels sideways. */
-  .metric-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)) !important; }
-  .metric { min-width: 0; }
-  .metric span { overflow-wrap: break-word; }
-  .metric strong { white-space: normal; }
+  .metric-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(94px, 28vw, 170px)), 1fr)) !important; gap: 4px; padding: 5px 6px; }
+  .metric { min-width: 0; padding: 4px 6px; border-radius: 10px; }
+  :root[data-theme='glass'] .metric { border-radius: 12px; }
+  .metric span { overflow-wrap: break-word; font-size: 10px; line-height: 1.15; }
+  .metric strong { white-space: normal; font-size: clamp(13px, 3.7vw, 15.5px); line-height: 1.2; }
+  .metric .metric-address { font-size: 10.5px; line-height: 1.15; }
+  .metric .detail-input { min-height: 26px; margin-top: 3px; font-size: 11px; }
+  .account-logo-card { min-height: 36px; gap: 6px; }
+  .account-logo-card img { width: 26px; height: 26px; }
+  .provider-link img { width: 24px; height: 24px; }
+  .provider-link.park-xmas-link img, .provider-link.ovo-link img { height: 24px; max-width: 80px; }
+  .provider-link.o2-link img { height: 24px; max-width: 40px; }
+  .provider-link.virgin-link img { height: 21px; max-width: 92px; }
+  .credential-value { gap: 5px; }
+  .credential-secret { letter-spacing: 0.06em; }
 
   /* The guide book is one column of cards; a wide child (the contents grid)
      must not stretch the column past the screen. */

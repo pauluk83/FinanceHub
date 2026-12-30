@@ -129,6 +129,13 @@ export function Transactions({ ds, engine, year, month, setMonth, update, notify
       .filter((person) => person.trackOwed === false)
       .map((person) => person.shortName),
   );
+  const personNames = useMemo(() => new Set(ds.people.map((p) => p.shortName)), [ds.people]);
+  // A row on a person's account is a loan unless the owner typed a description.
+  const descriptionOf = (t: { account: string; comments?: string | null }) => {
+    const typed = String(t.comments ?? '').trim();
+    if (typed) return typed;
+    return personNames.has(t.account) ? 'Loan' : '';
+  };
   const editingRow = editing !== null ? ds.transactions.find((t) => t.row === editing) : undefined;
   const mappingRequired = Boolean(editingRow && kindOf(editingRow.account) === 'unknown' && form.account === editingRow.account);
   const formAccounts = form.type === 'Transfer'
@@ -144,7 +151,7 @@ export function Transactions({ ds, engine, year, month, setMonth, update, notify
     .filter((t) => {
       if (account !== 'All' && t.account !== account && !(linkedTo && commentsMention(t.comments, linkedTo))) return false;
       if (monthKey && !t.date.startsWith(monthKey)) return false;
-      if (q && !`${t.comments} ${t.account} ${t.type} ${t.amountPence} ${t.category ?? ''} ${tagsText(t.tags)}`.toLowerCase().includes(q.toLowerCase())) return false;
+      if (q && !`${descriptionOf(t)} ${t.comments} ${t.account} ${t.type} ${t.amountPence} ${t.category ?? ''} ${tagsText(t.tags)}`.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), [ds.transactions, account, linkedTo, monthKey, q]);
@@ -224,7 +231,7 @@ export function Transactions({ ds, engine, year, month, setMonth, update, notify
         t.account,
         t.type,
         gbp(t.amountPence),
-        t.comments,
+        descriptionOf(t),
         t.category ?? '',
         tagsText(t.tags),
       ]),
@@ -765,7 +772,7 @@ export function Transactions({ ds, engine, year, month, setMonth, update, notify
             <article key={`card-${t.row}`} className="tx-card">
               <header>
                 <div style={{ minWidth: 0 }}>
-                  <strong className="tx-card-comment">{t.comments || '—'}</strong>
+                  <strong className="tx-card-comment">{descriptionOf(t) || '—'}</strong>
                   <div className="muted tx-card-sub">{dateUk(t.date)} · {t.account}</div>
                 </div>
                 <div className={`tx-card-amount ${t.type === 'Income' ? 'pos' : 'neg'}`}>
@@ -809,7 +816,7 @@ export function Transactions({ ds, engine, year, month, setMonth, update, notify
               </td>
               <td><Badge tone={t.type === 'Income' ? 'green' : 'neutral'}>{t.type}</Badge></td>
               <td className={`num ${t.type === 'Income' ? 'amount pos' : 'amount neg'}`}>{t.type === 'Income' ? '+' : '−'}{gbp(t.amountPence)}</td>
-              <td className="muted">{t.comments || '—'}</td>
+              <td className="muted">{descriptionOf(t) || '—'}</td>
               <td>{t.category ? <Badge tone="blue">{t.category}</Badge> : <span className="faint">—</span>}</td>
               <td className="muted small">{(t.tags ?? []).length ? t.tags!.join(', ') : '—'}</td>
               <td>{t.budgetTreatment ? <Badge tone={t.budgetTreatment === 'Transfer' ? 'blue' : 'violet'}>{t.budgetTreatment}</Badge> : <span className="faint">Normal</span>}</td>

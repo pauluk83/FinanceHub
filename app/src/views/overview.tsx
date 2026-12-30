@@ -281,13 +281,15 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
             sub={`As of ${dateUk(balanceThrough)}`}
             tone={starlingLive < 0 ? 'neg' : 'pos'}
           />
-          <Card
-            title="Savings"
-            value={gbp(savingsTotal)}
-            sub={savingsAccounts.length === 0 ? 'No savings accounts yet' : `${savingsAccounts.length} savings ${savingsAccounts.length === 1 ? 'account' : 'accounts'}`}
-            tone={savingsTotal > 0 ? 'pos' : 'neutral'}
-            onClick={() => go('savings')}
-          />
+          {savingsAccounts.length > 0 && (
+            <Card
+              title="Savings"
+              value={gbp(savingsTotal)}
+              sub={`${savingsAccounts.length} savings ${savingsAccounts.length === 1 ? 'account' : 'accounts'}`}
+              tone={savingsTotal > 0 ? 'pos' : 'neutral'}
+              onClick={() => go('savings')}
+            />
+          )}
         </div>
       </div>
       <div className="kpi-cluster">
@@ -295,13 +297,15 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
         <div className="kpi-grid">
           <Card title="Total owed" value={gbp(d.totalOwedPence)} sub="People accounts, opening + lent − repaid" />
           <Card title="Card balance" value={gbp(d.cardBalancePence)} sub={`${pct(d.cardUtilisation)} of ${gbp(d.cardLimitPence)}`} tone={d.cardBalancePence > 0 ? 'warn' : 'neutral'} />
-          <Card
-            title="Debts"
-            value={gbp(debtsTotal)}
-            sub={debts.length === 0 ? 'No debts recorded' : `${gbp(debtsMonthly)} a month`}
-            tone={debtsTotal > 0 ? 'warn' : 'neutral'}
-            onClick={() => go('debts')}
-          />
+          {debts.length > 0 && (
+            <Card
+              title="Debts"
+              value={gbp(debtsTotal)}
+              sub={`${gbp(debtsMonthly)} a month`}
+              tone={debtsTotal > 0 ? 'warn' : 'neutral'}
+              onClick={() => go('debts')}
+            />
+          )}
           <Card title="Bills this month" value={gbp(d.billsTotalPence)} sub={`${d.bills.length} scheduled bills`} />
         </div>
       </div>

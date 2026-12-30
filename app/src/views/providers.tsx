@@ -738,7 +738,7 @@ function LedgerEditor({ ds, provider, title, cfg, year, update, notify, autoPaym
         ))}
         <button className="btn primary" onClick={add}>Add entry</button>
       </div>
-      <Table head={[...cfg.columns.map((c) => c.label), '']} className="ledger-table-start" wrapRef={tableWrapRef}>
+      <Table head={[...cfg.columns.map((c) => c.label), '']} className="ledger-table-start statement-list" wrapRef={tableWrapRef}>
         {displayRows.map((row, index) => {
           const shown = (column: LedgerColumn, value: unknown) => {
             if (!column.money) return false;
@@ -811,7 +811,7 @@ function ArchivedLedger({ title, cfg, rows, year }: { title: string; cfg: Ledger
       title={`${title} ${year} ${cfg.rowsKey === 'entries' ? 'ledger' : 'statement'}`}
       sub={`Imported ${year} block — read-only. Roll the target year to ${year} to edit it.`}
     >
-      <Table head={cfg.columns.map((column) => column.label)}>
+      <Table head={cfg.columns.map((column) => column.label)} className="statement-list">
         {rows.map((row, index) => (
           <tr key={`${row.month ?? row.date ?? 'row'}-${index}`}>
             {cfg.columns.map((column) => {
@@ -1708,10 +1708,13 @@ export function Statements({ ds, engine, year, availableYears, go, notify }: Vie
   const lent = st.lines.filter((l) => l.type === 'Expense');
   const primaryAccount = ds.settings.primaryAccount || ds.accounts[0]?.name || '';
   const anchorAdjusted = account === primaryAccount;
+  const isPerson = ds.people.some((p) => p.shortName === account);
+  // A row on a person's account is a loan unless a description was entered.
+  const descriptionOf = (l: { comments?: string | null }) => String(l.comments ?? '').trim() || (isPerson ? 'Loan' : '');
 
   const statementRows = st.lines.map((l) => [
     l.date,
-    l.comments,
+    descriptionOf(l),
     l.type === 'Income' ? (l.amountPence / 100).toFixed(2) : '',
     l.type === 'Expense' ? (l.amountPence / 100).toFixed(2) : '',
     (l.runningPence / 100).toFixed(2),
@@ -1724,7 +1727,7 @@ export function Statements({ ds, engine, year, availableYears, go, notify }: Vie
   const exportExcel = () => {
     download(
       `statement-${safeAccount}-${reportYear}.xls`,
-      buildExcelWorkbook([{ name: 'Statement', rows: [['Date', 'Description', 'Repaid', 'Lent', 'Balance'], ...statementRows] }]),
+      buildExcelWorkbook([{ name: 'Statement', plainList: true, rows: [['Date', 'Description', 'Repaid', 'Lent', 'Balance'], ...statementRows] }]),
       'application/vnd.ms-excel',
     );
     notify(`Excel statement exported for ${account}`);
@@ -1742,7 +1745,7 @@ export function Statements({ ds, engine, year, availableYears, go, notify }: Vie
       head: ['Date', 'Description', 'Repaid', 'Lent', 'Balance'],
       rows: st.lines.map((l) => [
         l.date,
-        l.comments,
+        descriptionOf(l) || '—',
         l.type === 'Income' ? gbp(l.amountPence) : '',
         l.type === 'Expense' ? gbp(l.amountPence) : '',
         gbp(l.runningPence),
@@ -1782,11 +1785,11 @@ export function Statements({ ds, engine, year, availableYears, go, notify }: Vie
           <div className="metric"><span>Total lent</span><strong className="amount neg">{gbp(st.totalLentPence)}</strong></div>
           <div className="metric"><span>Closing balance</span><strong>{gbp(st.closingPence)}</strong></div>
         </div>
-        <Table head={['Date', 'Description', 'Repaid', 'Lent', 'Balance']} numHead={[2, 3, 4]}>
+        <Table head={['Date', 'Description', 'Repaid', 'Lent', 'Balance']} numHead={[2, 3, 4]} className="statement-list">
           {st.lines.map((l) => (
             <tr key={l.row}>
               <td className="muted nowrap">{dateUk(l.date)}</td>
-              <td>{l.comments || '—'}</td>
+              <td>{descriptionOf(l) || '—'}</td>
               <td className="num amount pos">{l.type === 'Income' ? gbp(l.amountPence) : ''}</td>
               <td className="num amount neg">{l.type === 'Expense' ? gbp(l.amountPence) : ''}</td>
               <td className="num"><strong>{gbp(l.runningPence)}</strong></td>

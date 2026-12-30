@@ -118,7 +118,7 @@ export function providerDisputePack(
     summary,
     sheets: [
       { name: 'Summary', rows: [['Field', 'Value'], ...summary.map(([key, value]) => [key, value])] },
-      { name: 'Statement', rows: sheetRows },
+      { name: 'Statement', plainList: true, rows: sheetRows },
     ],
     print: {
       title: `Provider dispute pack — ${label}`,

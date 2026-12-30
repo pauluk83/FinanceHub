@@ -15,6 +15,8 @@ and the build time.
 - Count bills that start mid-month and keep separate equal payments to different people
 - Flag saved payments as duplicates on import while keeping separate equal payments
 - Show Ovo yearly bill totals as cards in the payment plan review
+- Make phone cards smaller on every page, including provider cards and yearly bill tiles
+- Hide empty Savings and Debts cards on the Dashboard, and make phone cards smaller
 
 ## [2026.12.27] — 27 December 2026
 

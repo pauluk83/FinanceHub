@@ -3,6 +3,8 @@ export type ExportCell = string | number | boolean | null | undefined;
 export interface ExportSheet {
   name: string;
   rows: ExportCell[][];
+  /** A statement is a plain list: no grid boxes around each entry, thin header rule. */
+  plainList?: boolean;
 }
 
 export interface PrintReport {
@@ -27,13 +29,26 @@ function safeSheetName(name: string, index: number): string {
   return cleaned || `Sheet${index + 1}`;
 }
 
-function cellXml(value: ExportCell, header: boolean): string {
+function cellXml(value: ExportCell, styleId: string): string {
+  const style = styleId ? ` ss:StyleID="${styleId}"` : '';
   if (value === null || value === undefined || value === '') {
-    return `<Cell${header ? ' ss:StyleID="header"' : ''}/>`;
+    return `<Cell${style}/>`;
   }
   const numeric = typeof value === 'number' && Number.isFinite(value);
   const text = numeric ? String(value) : typeof value === 'boolean' ? (value ? 'TRUE' : 'FALSE') : String(value);
-  return `<Cell${header ? ' ss:StyleID="header"' : ''}><Data ss:Type="${numeric ? 'Number' : 'String'}">${escapeXml(text)}</Data></Cell>`;
+  return `<Cell${style}><Data ss:Type="${numeric ? 'Number' : 'String'}">${escapeXml(text)}</Data></Cell>`;
+}
+
+/** Column widths that fit the longest text, so a plain list reads without boxes. */
+function plainColumns(rows: ExportCell[][]): string {
+  const width: number[] = [];
+  for (const row of rows) {
+    row.forEach((cell, index) => {
+      const length = String(cell ?? '').length;
+      width[index] = Math.max(width[index] ?? 0, length);
+    });
+  }
+  return width.map((length) => `<Column ss:AutoFitWidth="0" ss:Width="${Math.min(320, Math.max(48, length * 7 + 8))}"/>`).join('');
 }
 
 /**
@@ -42,10 +57,16 @@ function cellXml(value: ExportCell, header: boolean): string {
  */
 export function buildExcelWorkbook(sheets: ExportSheet[]): string {
   const worksheets = sheets.map((sheet, index) => {
-    const rows = sheet.rows.map((row, rowIndex) => (
-      `<Row>${row.map((cell) => cellXml(cell, rowIndex === 0)).join('')}</Row>`
-    )).join('');
-    return `<Worksheet ss:Name="${escapeXml(safeSheetName(sheet.name, index))}"><Table>${rows}</Table></Worksheet>`;
+    const headStyle = sheet.plainList ? 'plainHeader' : 'header';
+    const rows = sheet.rows.map((row, rowIndex) => {
+      const style = rowIndex === 0 ? headStyle : sheet.plainList ? 'plain' : '';
+      return `<Row>${row.map((cell) => cellXml(cell, style)).join('')}</Row>`;
+    }).join('');
+    const columns = sheet.plainList ? plainColumns(sheet.rows) : '';
+    const view = sheet.plainList
+      ? '<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><DoNotDisplayGridlines/></WorksheetOptions>'
+      : '';
+    return `<Worksheet ss:Name="${escapeXml(safeSheetName(sheet.name, index))}"><Table>${columns}${rows}</Table>${view}</Worksheet>`;
   }).join('');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -56,6 +77,8 @@ export function buildExcelWorkbook(sheets: ExportSheet[]): string {
   xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
   <Styles>
     <Style ss:ID="header"><Font ss:Bold="1"/></Style>
+    <Style ss:ID="plainHeader"><Font ss:Bold="1"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
+    <Style ss:ID="plain"><Borders/></Style>
   </Styles>
   ${worksheets}
 </Workbook>`;
