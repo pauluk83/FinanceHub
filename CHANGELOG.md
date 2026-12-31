@@ -14,6 +14,7 @@ and the build time.
 - Remove spending caps and habits from Reports, Savings, Dashboard and alerts, and remove the savings-plan goals and caps from the assistant.
 - Remove the remaining unused spending-cap type, dataset field, templates check and compliance references.
 - Fix the Starling balance: keep Dan record only after the People toggle and count a separate PureGym payment on top of the £9.50 bill
+- Add Shrink database file to remove older restore points and compact the local database
 
 ## [2026.12.30] — 30 December 2026
 

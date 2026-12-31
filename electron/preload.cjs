@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('financeHubDesktop', {
     getItem: (key) => call('secure-storage:get', storageKey(key)),
     setItem: (key, value) => call('secure-storage:set', storageKey(key), value),
     removeItem: (key) => call('secure-storage:remove', storageKey(key)),
+    compact: () => call('secure-storage:compact'),
   },
   onBeforeClose: (callback) => {
     const listener = () => callback();

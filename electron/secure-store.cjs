@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
 const { safeStorage } = require('electron');
 
@@ -16,6 +17,14 @@ function assertKey(key) {
  * safeStorage (Windows DPAPI, macOS Keychain, or the OS keyring on Linux).
  * This is deliberately not a plaintext JSON/localStorage store.
  */
+function fileSize(file) {
+  try {
+    return fs.statSync(file).size;
+  } catch {
+    return 0;
+  }
+}
+
 function createSecureStore(filePath) {
   const db = new DatabaseSync(filePath);
   db.exec(`
@@ -99,6 +108,23 @@ function createSecureStore(filePath) {
         values[row.key] = await decryptValue(value.subarray(PREFIX.length), row.key);
       }
       return values;
+    },
+
+    /**
+     * Rebuild the SQLite file to reclaim free pages. VACUUM writes a compact
+     * copy; the WAL checkpoint then truncates the journal so the file shrinks
+     * on disk. Returns the file size before and after, including the journal.
+     */
+    compact() {
+      const measure = () => fileSize(filePath) + fileSize(`${filePath}-wal`);
+      const beforeBytes = measure();
+      db.exec('VACUUM');
+      try {
+        db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+      } catch {
+        /* the rebuilt file is already in place */
+      }
+      return { beforeBytes, afterBytes: measure() };
     },
 
     close() {

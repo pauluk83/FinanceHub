@@ -1,9 +1,9 @@
 import type { EncryptedBackup } from './backupArchive';
 import { readPersistedValue, writePersistedValue } from './store';
-import { MAX_AUTOMATIC_RESTORE_POINTS, MAX_RESTORE_POINTS, pruneRestorePoints } from '../../core/backupRetention';
+import { MAX_AUTOMATIC_RESTORE_POINTS, MAX_RESTORE_POINTS, pruneRestorePoints, trimRestorePoints } from '../../core/backupRetention';
 import { randomId } from '../../core/ids.ts';
 
-export { MAX_AUTOMATIC_RESTORE_POINTS, MAX_RESTORE_POINTS, pruneRestorePoints };
+export { MAX_AUTOMATIC_RESTORE_POINTS, MAX_RESTORE_POINTS, pruneRestorePoints, trimRestorePoints };
 
 export interface RestorePointMeta {
   id: string;
@@ -74,6 +74,28 @@ export async function saveRestorePoint(ownerId: string, backup: EncryptedBackup,
 export async function removeRestorePoint(ownerId: string, id: string): Promise<boolean> {
   const points = parsePoints(await readPersistedValue(keyFor(ownerId)));
   return writePersistedValue(keyFor(ownerId), JSON.stringify(points.filter((entry) => entry.id !== id)));
+}
+
+export interface TrimRestorePointsResult {
+  removed: number;
+  kept: number;
+  freedBytes: number;
+}
+
+/**
+ * Remove older restore points, keeping the newest `keep` points. Saves the
+ * shortened list in one write so a failed trim leaves every point in place.
+ */
+export async function trimStoredRestorePoints(ownerId: string, keep = 1): Promise<TrimRestorePointsResult | null> {
+  const points = parsePoints(await readPersistedValue(keyFor(ownerId)));
+  const kept = trimRestorePoints(points, keep);
+  if (kept.length === points.length) return { removed: 0, kept: kept.length, freedBytes: 0 };
+  if (!(await writePersistedValue(keyFor(ownerId), JSON.stringify(kept)))) return null;
+  const keptIds = new Set(kept.map((entry) => entry.id));
+  const freedBytes = points
+    .filter((entry) => !keptIds.has(entry.id))
+    .reduce((total, entry) => total + entry.bytes, 0);
+  return { removed: points.length - kept.length, kept: kept.length, freedBytes };
 }
 
 export async function markBackupExported(ownerId: string, at = new Date().toISOString()): Promise<boolean> {

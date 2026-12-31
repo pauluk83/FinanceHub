@@ -32,3 +32,14 @@ export function pruneRestorePoints<T extends PrunablePoint>(
   ];
   return kept.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
+
+/**
+ * Keep only the newest points, of either kind, so the local database can be
+ * compacted. The default keeps one point: the newest restore point.
+ */
+export function trimRestorePoints<T extends PrunablePoint>(points: readonly T[], keep = 1): T[] {
+  const limit = Math.max(0, Math.floor(keep));
+  return [...points]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
+}

@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.31",
-  "buildId": "ba4bf24299f6",
+  "buildId": "febfdd5d602e",
   "builtAt": "2026-12-31",
-  "builtAtTime": "2026-12-31T01:33:12.590Z",
+  "builtAtTime": "2026-12-31T02:20:07.064Z",
   "releases": [
     {
       "version": "2026.12.31",
@@ -21,7 +21,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Remove the savings-plan goals (Starling buffer, emergency fund and holiday pots) and the emergency-fund habit; keep the spending caps and habits.",
             "Remove spending caps and habits from Reports, Savings, Dashboard and alerts, and remove the savings-plan goals and caps from the assistant.",
             "Remove the remaining unused spending-cap type, dataset field, templates check and compliance references.",
-            "Fix the Starling balance: keep Dan record only after the People toggle and count a separate PureGym payment on top of the £9.50 bill"
+            "Fix the Starling balance: keep Dan record only after the People toggle and count a separate PureGym payment on top of the £9.50 bill",
+            "Add Shrink database file to remove older restore points and compact the local database"
           ]
         }
       ]

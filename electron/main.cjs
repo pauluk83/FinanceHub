@@ -454,6 +454,10 @@ function registerSecureStorage() {
     secureStore.remove(requireKey(key));
     return null;
   }));
+  ipcMain.handle('secure-storage:compact', (event) => reply(event, async () => {
+    if (!secureStore) throw new Error('Secure local storage is unavailable');
+    return secureStore.compact();
+  }));
 }
 
 /**

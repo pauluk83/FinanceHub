@@ -31,6 +31,7 @@ import {
   readRestorePoint,
   removeRestorePoint,
   saveRestorePoint,
+  trimStoredRestorePoints,
   type RestorePointMeta,
 } from '../backupStore';
 
@@ -49,6 +50,8 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [points, setPoints] = useState<RestorePointMeta[]>([]);
+  const [shrinkBusy, setShrinkBusy] = useState(false);
+  const compactDatabase = typeof window !== 'undefined' ? window.financeHubDesktop?.secureStorage.compact : undefined;
   useEffect(() => {
     let live = true;
     void listRestorePoints(userId).then((next) => { if (live) setPoints(next); });
@@ -58,6 +61,31 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
   const manualCount = points.length - automaticCount;
 
   const refresh = () => setVersion((value) => value + 1);
+
+  const shrinkDatabase = async () => {
+    if (!compactDatabase) return;
+    const removable = Math.max(0, points.length - 1);
+    const keepNote = removable > 0
+      ? `Removes ${removable} older restore point${removable === 1 ? '' : 's'} and keeps the newest one.`
+      : 'Keeps the newest restore point.';
+    if (!confirm(`Shrink the database file?\n\n${keepNote} The database file is then compacted to free unused space.`)) return;
+    setShrinkBusy(true);
+    try {
+      const trimmed = await trimStoredRestorePoints(userId);
+      if (trimmed === null) {
+        notify('The old restore points could not be removed');
+        return;
+      }
+      const result = await compactDatabase();
+      refresh();
+      const mb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      notify(`Removed ${trimmed.removed} restore point${trimmed.removed === 1 ? '' : 's'}; database file ${mb(result.beforeBytes)} → ${mb(result.afterBytes)}`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'The database file could not be compacted');
+    } finally {
+      setShrinkBusy(false);
+    }
+  };
 
   const applyRestored = (restored: Dataset, source: string) => {
     if (!confirm(`Restore ${source}? Every budget record on this device will be replaced.\n\nA plain safety copy of the current budget will download first.`)) return false;
@@ -388,6 +416,16 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
             </tr>
           ))}
         </Table>
+      )}
+      {compactDatabase && (
+        <div className="toolbar" style={{ borderBottom: 0 }}>
+          <button className="btn" type="button" disabled={busy || shrinkBusy} onClick={() => void shrinkDatabase()}>
+            {shrinkBusy ? 'Shrinking…' : 'Shrink database file'}
+          </button>
+          <span className="muted small">
+            Removes older restore points, keeps the newest one, and compacts the database file on this device.
+          </span>
+        </div>
       )}
     </Section>
 

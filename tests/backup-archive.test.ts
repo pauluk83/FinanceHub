@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decryptBackup, encryptBackup, MIN_BACKUP_PASSPHRASE } from '../app/src/backupArchive.ts';
-import { pruneRestorePoints, MAX_AUTOMATIC_RESTORE_POINTS, MAX_RESTORE_POINTS } from '../core/backupRetention.ts';
+import { pruneRestorePoints, trimRestorePoints, MAX_AUTOMATIC_RESTORE_POINTS, MAX_RESTORE_POINTS } from '../core/backupRetention.ts';
 
 test('an encrypted backup round-trips and rejects the wrong passphrase', async () => {
   const source = { settings: { targetYear: 2026 }, transactions: [{ row: 1 }] };
@@ -58,6 +58,19 @@ test('the two pools keep their own limits when mixed', () => {
   for (let index = 1; index < kept.length; index += 1) {
     assert.ok(kept[index - 1].createdAt >= kept[index].createdAt, 'points stay newest first');
   }
+});
+
+test('trimming for a compact database keeps only the newest restore point', () => {
+  const points = [
+    { id: 'old-auto', createdAt: '2026-11-01T00:00:00.000Z', automatic: true },
+    { id: 'old-manual', createdAt: '2026-11-02T00:00:00.000Z' },
+    { id: 'new-auto', createdAt: '2026-11-03T00:00:00.000Z', automatic: true },
+  ];
+  const kept = trimRestorePoints(points);
+  assert.deepEqual(kept.map((point) => point.id), ['new-auto']);
+  assert.equal(points.length, 3, 'the input list is not changed');
+  assert.deepEqual(trimRestorePoints(points, 2).map((point) => point.id), ['new-auto', 'old-manual']);
+  assert.deepEqual(trimRestorePoints([]), []);
 });
 
 test('a smaller automatic limit leaves the manual pool untouched', () => {
