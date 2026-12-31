@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.31",
-  "buildId": "6ab05c815c55",
+  "buildId": "ba4bf24299f6",
   "builtAt": "2026-12-31",
-  "builtAtTime": "2026-12-31T01:22:51.036Z",
+  "builtAtTime": "2026-12-31T01:33:12.590Z",
   "releases": [
     {
       "version": "2026.12.31",
@@ -20,7 +20,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Add the People owed-or-record option so a new person can count as owed to you or be record only, like Dan, and still link to the transaction log and every other account list.",
             "Remove the savings-plan goals (Starling buffer, emergency fund and holiday pots) and the emergency-fund habit; keep the spending caps and habits.",
             "Remove spending caps and habits from Reports, Savings, Dashboard and alerts, and remove the savings-plan goals and caps from the assistant.",
-            "Remove the remaining unused spending-cap type, dataset field, templates check and compliance references."
+            "Remove the remaining unused spending-cap type, dataset field, templates check and compliance references.",
+            "Fix the Starling balance: keep Dan record only after the People toggle and count a separate PureGym payment on top of the £9.50 bill"
           ]
         }
       ]

@@ -828,6 +828,14 @@ const DATA_FIXES: { id: string; apply: (dataset: Dataset) => void }[] = [
     },
   },
   {
+    // Dan is record only again after the People toggle marked him as owed.
+    id: 'dan-record-only-2026-12-31',
+    apply: (dataset) => {
+      const dan = dataset.people.find((person) => person.shortName === 'Dan');
+      if (dan) dan.trackOwed = false;
+    },
+  },
+  {
     // Ovo issues a statement after each 17th-16th period closes, so 17 Nov -
     // 16 Dec belongs to December and 17 Dec - 16 Jan to January. The sheet
     // filed every row under the month the period started. Every year block is

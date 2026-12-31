@@ -306,6 +306,25 @@ test('a bill paid slightly under its planned amount still settles once', () => {
   assert.equal(engine.scheduledBills(2026, 11).find((b) => b.name === 'PureGym')?.paidFromLog, true);
 });
 
+test('a separate smaller payment that names the bill does not cancel it', () => {
+  const ds = dataset('2026-12-31');
+  ds.bills = [bill('PureGym', 950, 18)];
+  const planned = buildEngine(ds).starlingBalance('2026-12-31');
+  ds.transactions.push({
+    row: 1,
+    date: '2026-12-31',
+    account: 'Starling',
+    type: 'Expense',
+    amountPence: 796,
+    comments: 'PureGym',
+    status: '',
+    budgetTreatment: '',
+  });
+  const engine = buildEngine(ds);
+  assert.equal(engine.starlingBalance('2026-12-31'), planned - 796, 'the £9.50 bill stays and the £7.96 payment is extra');
+  assert.equal(engine.scheduledBills(2026, 12).find((b) => b.name === 'PureGym')?.paidFromLog, false);
+});
+
 test('real bank descriptions settle their bills once and are not counted twice', () => {
   const ds = dataset('2026-12-30');
   const withSheet = (entry: Bill, linkedSheet: string) => ({ ...entry, linkedSheet });

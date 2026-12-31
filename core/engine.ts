@@ -599,14 +599,14 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
    * Every due date already settled from the log, per bill account and name.
    *
    * A payment only settles a bill when the description names it in full as a run
-   * of whole words ("O2 Bill" for O2, "Council Tax") and it covers at least four
-   * fifths of that month's planned amount. The plan is a guess, so a bill paid
+   * of whole words ("O2 Bill" for O2, "Council Tax") and it is no more than £1
+   * below that month's planned amount. The plan is a guess, so a bill paid
    * slightly under it (PureGym planned at £9.50, paid £8.50) still settles once;
-   * a stray word in an unrelated purchase, or a token charge that happens to name
-   * a large bill, stays well short and cannot silently cancel it.
+   * a separate lower payment that happens to name the same payee (a second
+   * PureGym charge of £7.96 after the £9.50 bill) cannot cancel the bill.
    */
   const NO_DUE_DATES: ReadonlySet<string> = new Set<string>();
-  const BILL_PAYMENT_COVERAGE = 0.8;
+  const BILL_PAYMENT_SHORTFALL_PENCE = 100;
   let loggedBillDueDates: Map<string, Set<string>> | null = null;
   function loggedBillDueDatesFor(billName: string, account: string): ReadonlySet<string> {
     if (!loggedBillDueDates) {
@@ -624,7 +624,7 @@ export function buildEngine(ds: Dataset, options: EngineOptions = {}) {
           const dueDate = paymentDueDate(bill, row.date);
           const amount = billAmount(bill, yearOf(dueDate), monthIndexOf(dueDate));
           if (amount <= 0) continue;
-          if (row.amountPence < Math.ceil(amount * BILL_PAYMENT_COVERAGE)) continue;
+          if (row.amountPence < amount - BILL_PAYMENT_SHORTFALL_PENCE) continue;
           const difference = Math.abs(row.amountPence - amount);
           if (!best || difference < best.difference) {
             best = { key: `${billAccount}|${bill.name}`, dueDate, difference };
