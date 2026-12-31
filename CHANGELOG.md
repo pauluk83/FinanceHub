@@ -12,6 +12,7 @@ and the build time.
 - Add the People owed-or-record option so a new person can count as owed to you or be record only, like Dan, and still link to the transaction log and every other account list.
 - Remove the savings-plan goals (Starling buffer, emergency fund and holiday pots) and the emergency-fund habit; keep the spending caps and habits.
 - Remove spending caps and habits from Reports, Savings, Dashboard and alerts, and remove the savings-plan goals and caps from the assistant.
+- Remove the remaining unused spending-cap type, dataset field, templates check and compliance references.
 
 ## [2026.12.30] — 30 December 2026
 

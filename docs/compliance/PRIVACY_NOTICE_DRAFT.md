@@ -111,10 +111,9 @@ passphrase, the saved logins cannot be recovered.
 
 If you use the AI assistant or **Guess with AI** on Import, FinanceHub sends your question, a
 snapshot of your whole budget (settings, accounts, people, cards, bills, bill changes,
-transactions, PIP/UC and regular income, savings, debts, assets, spending caps, category
-targets, categories, expiries, holidays, month locks, provider records, plus safe-to-spend,
-12-month forecast, dashboard and savings-plan figures; files attached to holidays are left
-out), the local money brief when the assistant writes its automatic summary, and, for import
+transactions, PIP/UC and regular income, savings, debts, assets, category targets,
+categories, expiries, holidays, month locks, provider records, plus safe-to-spend,
+12-month forecast and dashboard figures; files attached to holidays are left out), the local money brief when the assistant writes its automatic summary, and, for import
 guesses, merchant names, amounts and the account list to **camelRun** (camelAI), which hosts
 the app's AI agent. The request goes through
 FinanceHub's own Cloudflare Pages function; the camelRun tenant key stays on that server

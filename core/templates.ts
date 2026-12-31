@@ -261,7 +261,7 @@ const hasKeys = (value: unknown): boolean => Boolean(
 export function starterBuildBlocked(ds: Dataset): boolean {
   return ds.accounts.length > 0 || ds.transactions.length > 0 || ds.people.length > 0 || ds.cards.length > 0
     || hasRows(ds.billChanges) || hasRows(ds.importBatches) || hasRows(ds.importRules) || hasRows(ds.csvProfiles)
-    || hasRows(ds.debts) || hasRows(ds.assets) || hasRows(ds.spendingCaps) || hasRows(ds.recurringDismissed)
+    || hasRows(ds.debts) || hasRows(ds.assets) || hasRows(ds.recurringDismissed)
     || hasRows(ds.incomeSchedules?.pip) || hasRows(ds.incomeSchedules?.uc)
     || hasKeys(ds.providers) || hasKeys(ds.monthLocks) || hasKeys(ds.holidays)
     || hasRows(ds.changelog) || hasRows(ds.audit) || (ds.reference !== undefined && ds.reference !== null);
