@@ -17,6 +17,7 @@ and the build time.
 - Add Shrink database file to remove older restore points and compact the local database
 - People and account statements keep every money column on the iPhone PDF; the description stays left-aligned and long text wraps
 - Leave inactive people out of every account list: the transaction account filter and editor, the People sign-in list, statements, import, rules and the month end close balances
+- Remove the Language section from Settings and move About & legal to the bottom of the App settings
 
 ## [2026.12.30] — 30 December 2026
 

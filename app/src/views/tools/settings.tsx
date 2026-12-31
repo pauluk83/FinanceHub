@@ -22,7 +22,6 @@ import { EncryptedBackupSection } from '../backup';
 import { YearRolloverSection } from './yearRollover';
 import { UpdateCheckSection } from './updateCheck';
 import { CredentialVault } from './credentialVault';
-import { LOCALES, locale as currentLocale, setLocale, t, type Locale } from '../../i18n';
 
 type SettingsPane = 'account' | 'people' | 'ai' | 'budget' | 'data' | 'app';
 
@@ -408,6 +407,15 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
 
       <div className="settings-pane" hidden={settingsPane !== 'app'}>
       <UpdateCheckSection notify={notify} />
+
+      <MenuLayoutSection
+        ds={ds}
+        update={update}
+        notify={notify}
+        bridgeMode={bridgeMode}
+        setBridgeMode={setBridgeMode}
+      />
+
       <Section title="About & legal" sub="Ownership, copyright, trademark and the documents that govern your use of FinanceHub">
         <div style={{ padding: 16, display: 'grid', gap: 10 }}>
           <div><strong>FinanceHub™</strong> <span className="muted small">· version {LEGAL_VERSION}</span></div>
@@ -430,31 +438,6 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
           </div>
         </div>
       </Section>
-
-      <Section title={t('language.title')} sub={t('language.hint')}>
-        <div className="inline-form">
-          <Field label={t('language.label')}>
-            <select
-              className="select"
-              aria-label={t('language.label')}
-              value={currentLocale()}
-              onChange={(e) => setLocale(e.target.value as Locale)}
-            >
-              {LOCALES.map((entry) => (
-                <option key={entry.id} value={entry.id}>{entry.label}</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-      </Section>
-
-      <MenuLayoutSection
-        ds={ds}
-        update={update}
-        notify={notify}
-        bridgeMode={bridgeMode}
-        setBridgeMode={setBridgeMode}
-      />
       </div>
     </>
   );
