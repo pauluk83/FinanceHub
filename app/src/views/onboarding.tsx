@@ -31,7 +31,7 @@ function GuidedSetupView({ ds, engine, update, notify, go, setMonth, workspace, 
     opening: '0',
   });
   const [acct, setAcct] = useState({ name: '', target: '', opening: '' });
-  const [person, setPerson] = useState({ short: '', full: '', opening: '' });
+  const [person, setPerson] = useState({ short: '', full: '', opening: '', owes: true });
   const [bill, setBill] = useState({ name: '', amount: '', due: '27', method: 'Direct Debit', sheet: '' });
   const rentProvider = ds.providers.rent;
   const [rentForm, setRentForm] = useState({
@@ -133,9 +133,16 @@ function GuidedSetupView({ ds, engine, update, notify, go, setMonth, workspace, 
     if (ds.people.some((p) => p.shortName === short) || ds.accounts.some((a) => a.name === short) || ds.cards.some((c) => c.name === short)) {
       return notify('That name is already in use');
     }
-    update((d) => d.people.push({ shortName: short, fullName: person.full.trim() || short, openingPence: parseMoney(person.opening), sortOrder: d.people.length + 1, active: true }));
-    setPerson({ short: '', full: '', opening: '' });
-    notify(`${short} added`);
+    update((d) => d.people.push({
+      shortName: short,
+      fullName: person.full.trim() || short,
+      openingPence: parseMoney(person.opening),
+      sortOrder: d.people.length + 1,
+      active: true,
+      ...(person.owes ? {} : { trackOwed: false }),
+    }));
+    setPerson({ short: '', full: '', opening: '', owes: true });
+    notify(person.owes ? `${short} added — counts as owed to you` : `${short} added — record only, like Dan`);
   };
 
   const addBill = () => {
@@ -379,14 +386,14 @@ function GuidedSetupView({ ds, engine, update, notify, go, setMonth, workspace, 
         </Section>
       </div>
 
-      <Section title="3. People you lend to" sub="Optional — owed is opening + lent − repaid">
-        <Table head={['Person', 'Opening', 'Owed', '']}>
+      <Section title="3. People you lend to" sub="Optional — owed is opening + lent − repaid. Choose whether each person’s balance counts as owed or is record only, like Dan.">
+        <Table head={['Person', 'Opening', 'Owed', 'Counts as']}>
           {engine.owedByPerson(ds.settings.asOfDate).map((p) => (
             <tr key={p.shortName}>
               <td><strong>{p.shortName}</strong><div className="muted small">{p.fullName}</div></td>
               <td className="num">{gbp(p.openingPence)}</td>
               <td className="num">{gbp(p.balancePence)}</td>
-              <td />
+              <td>{p.trackOwed === false ? <Badge tone="neutral">Record only</Badge> : <Badge tone="green">Owed to me</Badge>}</td>
             </tr>
           ))}
         </Table>
@@ -395,6 +402,12 @@ function GuidedSetupView({ ds, engine, update, notify, go, setMonth, workspace, 
           <Field label="Short name"><input className="input" value={person.short} onChange={(e) => setPerson({ ...person, short: e.target.value })} /></Field>
           <Field label="Full name"><input className="input" value={person.full} onChange={(e) => setPerson({ ...person, full: e.target.value })} /></Field>
           <Field label="Opening £"><input className="input" inputMode="decimal" value={person.opening} onChange={(e) => setPerson({ ...person, opening: e.target.value })} /></Field>
+          <Field label="Balance counts as">
+            <select className="select" value={person.owes ? 'owed' : 'record'} onChange={(e) => setPerson({ ...person, owes: e.target.value === 'owed' })}>
+              <option value="owed">Owed to me</option>
+              <option value="record">Record only (like Dan)</option>
+            </select>
+          </Field>
           <button className="btn primary" onClick={addPerson}>Add person</button>
         </div>
       </Section>

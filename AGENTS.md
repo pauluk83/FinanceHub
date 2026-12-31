@@ -65,8 +65,8 @@ A release is not complete until all three are updated:
 - **Windows app:** the installer built by the release command and attached by the tagged
   `Release` workflow.
 - **iPhone app:** the xtool app rebuilt from the same hosted web build, packaged as
-  `release/ios/FinanceHub-<version>.ipa`, hashed, and installed when the phone is connected
-  and trusted.
+  `release/ios/FinanceHub-<version>.ipa`, and hashed. The owner installs the IPA with
+  Sideloadly. Do not run an automatic install.
 
 The release command builds web and Windows and copies the hosted build into the iPhone app.
 The app itself is a separate xtool build, but it is required. After the release command:
@@ -80,11 +80,8 @@ cd ios/FinanceHub && xtool dev build
 npm run ios:package -- --skip-bundle --skip-build
 ```
 
-Install it on the phone when connected and trusted:
-
-```bash
-npm run ios:install -- --skip-bundle --skip-build
-```
+Do not run `npm run ios:install` automatically. The owner installs the packaged IPA with
+Sideloadly. Report the IPA path and SHA-256 to the owner.
 
 Sign the packaged IPA for AppsOnAir OTA, or re-sign it when the 7-day development profile
 expires:
@@ -100,9 +97,9 @@ The target UDID is remembered in `release/ios/signing-target.json`. It needs the
 login, signing identity and anisette server in WSL. If the xtool login has expired, run
 `xtool auth login -u <Apple ID> -m password` in WSL first and enter the 2FA code.
 
-If the phone is not connected or trusted, stop at the install and report the IPA path and
-hash; say the phone was not updated. Never claim the phone has the new build until the
-install succeeds. If you deployed the web outside `npm run release`, copy it first with
+After packaging, stop and report the IPA path and hash for Sideloadly. Do not try to
+install it on the phone. Never claim the phone has the new build unless the owner says the
+Sideloadly install succeeded. If you deployed the web outside `npm run release`, copy it first with
 `npm run bundle:ios -- --skip-build`. The iOS web bundle and the IPA are gitignored;
 `bundle:ios` stamps `Info.plist` from `package.json`, and `ios:package` refuses to package a
 stale app.
@@ -140,7 +137,7 @@ stale app.
 The owner wants every completed release build published, not left only on this machine:
 
 1. Build with `npm run release -- "..."`; set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the deploy, or use `--no-deploy` when they are unavailable.
-2. Build the iPhone app from the same release: the release copied the hosted bundle into the app; run `xtool dev build` in WSL, then `npm run ios:package -- --skip-bundle --skip-build` from the Windows shell and, if the phone is connected and trusted, `npm run ios:install -- --skip-bundle --skip-build`.
+2. Build the iPhone app from the same release: the release copied the hosted bundle into the app; run `xtool dev build` in WSL, then `npm run ios:package -- --skip-bundle --skip-build` from the Windows shell. Do not run `npm run ios:install`; give the IPA path and SHA-256 to the owner for Sideloadly.
 3. Run `npm run release:check`. It must pass before committing or tagging; it fails on a missing, mismatched or stale iPhone IPA.
 4. Commit the release output (exclude unrelated untracked files).
 5. Create `v<version>` after the commit, then push `main` and the tag with `npm run release:push`; it reruns `release:check` and refuses to push on failure. Wait for the `Release` workflow to attach the installer.
@@ -152,7 +149,7 @@ The owner wants every completed release build published, not left only on this m
 - `npm test` — the full suite, including changelog/version coherence.
 - `npx tsc -p app/tsconfig.json --noEmit` — typecheck.
 - `npm run release:check` — release coherence, live parity against `https://financehub-uk.pages.dev/` (set `HOSTED_ORIGIN` when a custom domain is attached), and the current iPhone web bundle plus the IPA and its provenance sidecar.
-- For the iPhone, `npm run ios:package -- --skip-bundle --skip-build` writes `release/ios/FinanceHub-<version>.ipa` and `FinanceHub-<version>.ipa.json`; it verifies the built app's `CFBundleShortVersionString` and bundled `web/index.html` asset before packaging. Record the IPA's SHA-256. Install it on the phone when available; otherwise report the path/hash and that the phone was not updated. For AppsOnAir, `npm run ios:sign` writes `release/ios/FinanceHub-<version>-signed.ipa` and its `.signed.ipa.json` sidecar after verifying the profile, CodeResources and CMS signature. Re-run it when the 7-day profile expires.
+- For the iPhone, `npm run ios:package -- --skip-bundle --skip-build` writes `release/ios/FinanceHub-<version>.ipa` and `FinanceHub-<version>.ipa.json`; it verifies the built app's `CFBundleShortVersionString` and bundled `web/index.html` asset before packaging. Record the IPA's SHA-256 and report the path/hash for Sideloadly. Do not run an automatic install. For AppsOnAir, `npm run ios:sign` writes `release/ios/FinanceHub-<version>-signed.ipa` and its `.signed.ipa.json` sidecar after verifying the profile, CodeResources and CMS signature. Re-run it when the 7-day profile expires.
 - After deploying, load `https://financehub-uk.pages.dev/` and the `#app-changelog` page
   and confirm the version and build id match the local build and the installer link opens
   the latest GitHub release.

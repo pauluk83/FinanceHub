@@ -1135,7 +1135,7 @@ export function Cards({ ds, engine, year, month, update, notify }: ViewProps) {
 export function People({ ds, engine, year, month, update, notify, userId, workspace }: ViewProps) {
   const asOf = engine.throughFor(year, month);
   const people = engine.owedByPerson(asOf);
-  const [person, setPerson] = useState({ short: '', full: '', opening: '' });
+  const [person, setPerson] = useState({ short: '', full: '', opening: '', owes: true });
   const nameInUse = (name: string, old?: string) =>
     ds.accounts.some((a) => a.name === name && a.name !== old)
     || ds.people.some((p) => p.shortName === name && p.shortName !== old)
@@ -1143,10 +1143,27 @@ export function People({ ds, engine, year, month, update, notify, userId, worksp
   const addPerson = () => {
     const short = person.short.trim();
     if (!short) return notify('Give the person a short name');
-    if (ds.people.some((p) => p.shortName === short)) return notify('That person already exists');
-    update((d) => d.people.push({ shortName: short, fullName: person.full.trim() || short, openingPence: parseMoney(person.opening), sortOrder: d.people.length + 1, active: true }));
-    setPerson({ short: '', full: '', opening: '' });
-    notify(`${short} added everywhere`);
+    if (nameInUse(short)) return notify('That name is already used by an account, person or card');
+    update((d) => d.people.push({
+      shortName: short,
+      fullName: person.full.trim() || short,
+      openingPence: parseMoney(person.opening),
+      sortOrder: d.people.length + 1,
+      active: true,
+      ...(person.owes ? {} : { trackOwed: false }),
+    }));
+    setPerson({ short: '', full: '', opening: '', owes: true });
+    notify(person.owes
+      ? `${short} added as a People account — amounts on it count as owed to you`
+      : `${short} added as a record-only People account — amounts on it do not count as owed`);
+  };
+  const setTrackOwed = (name: string, value: boolean) => {
+    update((d) => {
+      const record = d.people.find((x) => x.shortName === name);
+      if (!record) return;
+      record.trackOwed = value;
+    });
+    notify(value ? `${name} now counts as owed to you` : `${name} is now record only — no amount owed`);
   };
   const renamePerson = (oldName: string, newName: string) => {
     if (nameInUse(newName, oldName)) return notify('That name is already used by an account, person or card');
@@ -1174,8 +1191,8 @@ export function People({ ds, engine, year, month, update, notify, userId, worksp
   });
   return (
     <>
-    <Section title="People accounts" sub="Owed = opening + lent − repaid. Edit names in place; removing someone keeps their ledger rows but stops counting them as owed.">
-      <Table className="people-table ledger-table-start" head={['Person', 'Full name', 'Opening', 'Lent', 'Repaid', 'Owed', 'Active', '']} numHead={[2, 3, 4, 5]}>
+    <Section title="People accounts" sub="Owed = opening + lent − repaid. Each person is also an account in the transaction log. Choose whether their balance counts as owed to you or is record only, like Dan.">
+      <Table className="people-table ledger-table-start" head={['Person', 'Full name', 'Opening', 'Lent', 'Repaid', 'Owed', 'Owed to me', 'Active', '']} numHead={[2, 3, 4, 5]}>
         {personRows.map(({ p, owed, lent, repaid, owing }) => {
           return (
             <tr key={p.shortName}>
@@ -1187,6 +1204,15 @@ export function People({ ds, engine, year, month, update, notify, userId, worksp
               <td className="num">
                 <strong>{gbpBlank(owing)}</strong>
                 {owed?.trackOwed === false && <div className="muted small">No amount owed</div>}
+              </td>
+              <td>
+                <input
+                  type="checkbox"
+                  aria-label={`${p.shortName} owed to me`}
+                  title="Count this balance as owed to me"
+                  checked={p.trackOwed !== false}
+                  onChange={(e) => setTrackOwed(p.shortName, e.target.checked)}
+                />
               </td>
               <td><input type="checkbox" aria-label={`${p.shortName} active`} checked={p.active} onChange={(e) => update((d) => { d.people.find((x) => x.shortName === p.shortName)!.active = e.target.checked; })} /></td>
               <td><button className="btn ghost sm" onClick={() => removePerson(p.shortName)}>Remove</button></td>
@@ -1227,6 +1253,10 @@ export function People({ ds, engine, year, month, update, notify, userId, worksp
               )}
               <div className="row-card-actions">
                 <label className="row-card-check">
+                  <input type="checkbox" aria-label={`${p.shortName} owed to me`} checked={p.trackOwed !== false} onChange={(e) => setTrackOwed(p.shortName, e.target.checked)} />
+                  Owed to me
+                </label>
+                <label className="row-card-check">
                   <input type="checkbox" aria-label={`${p.shortName} active`} checked={p.active} onChange={(e) => update((d) => { d.people.find((x) => x.shortName === p.shortName)!.active = e.target.checked; })} />
                   Active
                 </label>
@@ -1241,7 +1271,16 @@ export function People({ ds, engine, year, month, update, notify, userId, worksp
         <Field label="Short name"><input className="input" value={person.short} onChange={(e) => setPerson({ ...person, short: e.target.value })} /></Field>
         <Field label="Full name"><input className="input" value={person.full} onChange={(e) => setPerson({ ...person, full: e.target.value })} /></Field>
         <Field label="Opening £"><input className="input" inputMode="decimal" value={person.opening} onChange={(e) => setPerson({ ...person, opening: e.target.value })} /></Field>
+        <Field label="Balance counts as" hint={person.owes ? 'Added to what people owe you' : 'Kept for records only, like Dan' }>
+          <select className="select" value={person.owes ? 'owed' : 'record'} onChange={(e) => setPerson({ ...person, owes: e.target.value === 'owed' })}>
+            <option value="owed">Owed to me</option>
+            <option value="record">Record only (like Dan)</option>
+          </select>
+        </Field>
         <button className="btn primary" onClick={addPerson}>Add person</button>
+      </div>
+      <div className="muted small" style={{ padding: '10px 16px 0' }}>
+        The person is added as an account for the transaction log, rules, imports and statements. Choose “Owed to me” to include the balance in People who owe me, or “Record only” to keep the ledger without counting it as owed.
       </div>
     </Section>
     <PeopleAccessSection ds={ds} userId={userId} notify={notify} workspace={workspace} />

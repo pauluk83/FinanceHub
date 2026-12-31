@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.31",
-  "buildId": "740811a75459",
+  "buildId": "2ab725c9be19",
   "builtAt": "2026-12-31",
-  "builtAtTime": "2026-12-31T00:03:42.632Z",
+  "builtAtTime": "2026-12-31T00:54:52.948Z",
   "releases": [
     {
       "version": "2026.12.31",
@@ -16,7 +16,8 @@ export const APP_CHANGELOG: AppChangelog = {
         {
           "title": "Changed",
           "items": [
-            "Remove extra text from the people statement, and show compact provider cards for every bill on iPhone"
+            "Remove extra text from the people statement, and show compact provider cards for every bill on iPhone",
+            "Add the People owed-or-record option so a new person can count as owed to you or be record only, like Dan, and still link to the transaction log and every other account list."
           ]
         }
       ]

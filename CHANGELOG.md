@@ -9,6 +9,7 @@ and the build time.
 
 ### Changed
 - Remove extra text from the people statement, and show compact provider cards for every bill on iPhone
+- Add the People owed-or-record option so a new person can count as owed to you or be record only, like Dan, and still link to the transaction log and every other account list.
 
 ## [2026.12.30] — 30 December 2026
 

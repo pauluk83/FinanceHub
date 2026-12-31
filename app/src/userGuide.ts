@@ -266,12 +266,13 @@ export const USER_GUIDE: GuideEntry[] = [
     title: 'People',
     summary: 'Money you lent, repayments received and what is still owed to you.',
     steps: [
-      'Add a person with their opening balance, then record money lent and repayments against them.',
+      'Add a person with their opening balance, then record money lent and repayments against them. A person is also an account in the transaction log, rules, imports and statements.',
+      'Choose whether the person’s balance counts as owed to you or is record only, like Dan. You can change this later with the Owed to me checkbox on People.',
       'Read the running balance to see what is still owed.',
       'Use the People sign-ins section on People, or Settings → People, to give somebody a read-only statement at #people. The table lists the people who owe you, their username and whether a sign-in exists. Passwords are never stored and cannot be shown: choose the person and create the sign-in again to reset a password. In a signed-in workspace the sign-in is stored in the cloud, so the person can open it on their own phone or computer. Their page shows the budget owner, links to the main FinanceHub website, and includes a feedback box for corrections or suggestions.',
     ],
     notes: [
-      'People balances are included in Dashboard totals and month-end snapshots.',
+      'People balances that count as owed are included in Dashboard totals and month-end snapshots. Record-only people keep their ledger rows but add nothing to what is owed.',
       'Renaming a person also updates their People sign-in record.',
       'Feedback left on a statement appears in People sign-ins on the People page. In a local workspace it is stored only on this device and also shows in the topbar Feedback inbox.',
     ],
