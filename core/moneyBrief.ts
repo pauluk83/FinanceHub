@@ -7,8 +7,6 @@
 import type { Dataset, Engine } from './engine.ts';
 import { safeToSpend, type SafeToSpend } from './calendar.ts';
 import { buildForecast } from './forecast.ts';
-import { capProgress } from './caps.ts';
-import { savingsPlan } from './savingsPlan.ts';
 
 export type MoneyBriefTone = 'good' | 'info' | 'warn' | 'danger';
 
@@ -149,21 +147,6 @@ export function buildMoneyBrief(
     addQuestion('Which bills should I add first?');
   }
 
-  const capAlert = capProgress(ds, year, month).find((cap) => cap.ratio >= 0.8);
-  if (capAlert) {
-    const over = capAlert.ratio > 1;
-    items.push({
-      id: `cap-${capAlert.id}`,
-      tone: over ? 'danger' : 'warn',
-      title: over ? `${capAlert.label} cap passed` : `${capAlert.label} cap at ${Math.round(capAlert.ratio * 100)}%`,
-      detail: over
-        ? `${money(capAlert.spentPence)} spent of ${money(capAlert.amountPence)} — ${money(capAlert.spentPence - capAlert.amountPence)} over.`
-        : `${money(capAlert.spentPence)} of ${money(capAlert.amountPence)} used; ${money(capAlert.remainingPence)} left this month.`,
-      view: 'reports',
-    });
-    addQuestion(`How can I stay under my ${capAlert.label} cap?`);
-  }
-
   if (hasAccounts || activeBills.length > 0 || hasIncomeSchedule) {
     const forecast = buildForecast(ds, engine, { through: today });
     if (forecast.monthsNegative > 0) {
@@ -193,21 +176,6 @@ export function buildMoneyBrief(
         view: 'forecast',
       });
       addQuestion('How does my 12-month forecast look?');
-    }
-  }
-
-  if (items.length < 4 && hasAccounts) {
-    const plan = savingsPlan(ds, engine, year, month, today);
-    const action = plan.actions[0];
-    if (action) {
-      items.push({
-        id: 'next-move',
-        tone: 'info',
-        title: `Next money move: ${action.title}`,
-        detail: action.detail,
-        view: action.view,
-      });
-      addQuestion('What is the one change that saves the most money this month?');
     }
   }
 

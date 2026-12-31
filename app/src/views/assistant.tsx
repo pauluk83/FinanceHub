@@ -66,7 +66,6 @@ function moneyBriefSignature(ds: Dataset, brief: MoneyBrief): string {
     bills: ds.bills.length,
     transactions: ds.transactions.length,
     income: [(ds.incomeSchedules?.pip ?? []).length, (ds.incomeSchedules?.uc ?? []).length],
-    caps: ds.spendingCaps ?? null,
     items: brief.items.map((item) => [item.id, item.title, item.detail]),
   });
 }

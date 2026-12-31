@@ -1,32 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { ViewProps } from '../types';
 import type { SavingsAccount } from '../../../core/engine';
-import { Badge, Bar, Empty, Field, Section, Table } from '../components';
+import { Badge, Empty, Field, Section, Table } from '../components';
 import { gbp, parseMoney } from '../format';
 import { randomId } from '../../../core/ids.ts';
-import { planQuestion, savingsPlan } from '../../../core/savingsPlan';
-import { setPlanQuestion } from '../planQuestion';
 
 const TYPES = ['Cash ISA', 'Stocks and shares ISA', 'Easy access savings', 'Fixed-rate savings', 'Regular saver', 'Premium bonds', 'Other'];
 const BLANK = { name: '', provider: '', type: TYPES[2], sortCode: '', accountNumber: '', balance: '', target: '', targetDate: '', monthly: '', contributionDay: '1', interest: '', notes: '' };
 
-const HABIT_BADGE: Record<string, { tone: string; label: string }> = {
-  done: { tone: 'green', label: 'Done' },
-  on: { tone: 'green', label: 'On track' },
-  close: { tone: 'amber', label: 'Close' },
-  over: { tone: 'red', label: 'Over' },
-};
-
 /** Savings and ISA accounts with balances, account details, targets and regular contributions. */
-export function Savings({ ds, engine, year, month, update, notify, go }: ViewProps) {
+export function Savings({ ds, update, notify }: ViewProps) {
   const accounts = ds.savings ?? [];
   const [form, setForm] = useState({ ...BLANK });
   const [editing, setEditing] = useState<string | null>(null);
 
   const totalSaved = accounts.reduce((sum, account) => sum + (account.balancePence || 0), 0);
   const monthly = accounts.reduce((sum, account) => sum + (account.monthlyContributionPence || 0), 0);
-  const plan = useMemo(() => savingsPlan(ds, engine, year, month), [ds, engine, year, month]);
-  const behind = plan.totalHabits - plan.doneHabits;
 
   const reset = () => {
     setForm({ ...BLANK });
@@ -92,91 +81,8 @@ export function Savings({ ds, engine, year, month, update, notify, go }: ViewPro
     notify(`${account.name} removed`);
   };
 
-  const askAi = () => {
-    setPlanQuestion(planQuestion(plan));
-    go('assistant');
-    notify('Your plan is in the assistant — press Send');
-  };
-
   return (
     <>
-      <Section
-        title="Savings plan"
-        sub={`How ${month === 0 ? 'this month' : 'the month'} is going: pots, caps and the next action. It marks itself off and never moves money.`}
-        actions={
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <Badge tone={behind === 0 ? 'green' : behind < 3 ? 'amber' : 'red'}>{plan.doneHabits}/{plan.totalHabits} habits met</Badge>
-            <button className="btn ghost sm" type="button" onClick={askAi}>Ask the AI what to do</button>
-          </div>
-        }
-      >
-        <div className="metric-list" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-          <div className="metric"><span>Habits met</span><strong>{plan.doneHabits}/{plan.totalHabits}</strong></div>
-          <div className="metric"><span>Set aside this month</span><strong>{gbp(plan.setAsidePence)}</strong></div>
-          <div className="metric"><span>Still over</span><strong>{plan.habits.filter((entry) => entry.state === 'over').length}</strong></div>
-          <div className="metric"><span>Actions</span><strong>{plan.actions.length}</strong></div>
-        </div>
-
-        <Table head={['Pot', 'Now', 'Target', 'Left', 'Progress', 'This month']} numHead={[1, 2, 3]}>
-          {plan.pots.map((entry) => (
-            <tr key={entry.id}>
-              <td>
-                <strong>{entry.name}</strong>
-                <div className="muted small">{entry.why}</div>
-              </td>
-              <td className="num">{gbp(entry.balancePence)}</td>
-              <td className="num">{entry.targetPence > 0 ? gbp(entry.targetPence) : '—'}</td>
-              <td className="num">{entry.targetPence > 0 ? gbp(entry.remainingPence) : '—'}</td>
-              <td style={{ minWidth: 120 }}>
-                {entry.targetPence > 0 ? (
-                  <>
-                    <Bar value={entry.progress} tone={entry.done ? 'green' : entry.progress >= 0.5 ? 'accent' : 'amber'} />
-                    <div className="muted small">{Math.round(entry.progress * 100)}% held</div>
-                  </>
-                ) : <span className="muted small">No target</span>}
-              </td>
-              <td className="num">{entry.monthlyPence > 0 ? gbp(entry.monthlyPence) : '—'}</td>
-            </tr>
-          ))}
-        </Table>
-        {plan.pots.length === 0 && <Empty>Add an account with a target and the plan shows a pot here.</Empty>}
-
-        <Table head={['Habit', 'Spent', 'Cap', 'Left', 'State', 'What to do']} numHead={[1, 2, 3]}>
-          {plan.habits.map((entry) => {
-            const badge = HABIT_BADGE[entry.state];
-            return (
-              <tr key={entry.id}>
-                <td>
-                  <strong>{entry.label}</strong>
-                  <div className="muted small">{entry.rule}</div>
-                </td>
-                <td className="num"><span className={entry.state === 'over' ? 'amount neg' : ''}>{gbp(entry.spentPence)}</span></td>
-                <td className="num">{entry.id === 'savings' ? '£0.00' : gbp(entry.limitPence)}</td>
-                <td className="num">
-                  {entry.id === 'savings' ? '—' : <span className={entry.remainingPence < 0 ? 'amount neg' : ''}>{gbp(entry.remainingPence)}</span>}
-                </td>
-                <td><Badge tone={badge.tone}>{badge.label}</Badge></td>
-                <td className="muted small">{entry.advice}</td>
-              </tr>
-            );
-          })}
-        </Table>
-        <div className="notice info" style={{ margin: 16 }}>
-          A habit reads the same cap the Reports page shows. Change a figure in Reports → Monthly caps and this table follows.
-        </div>
-
-        {plan.actions.length > 0 && (
-          <ol className="plan-actions" style={{ margin: '0 16px 16px', paddingLeft: 20, lineHeight: 1.7 }}>
-            {plan.actions.map((entry) => (
-              <li key={entry.id}>
-                <strong>{entry.title}</strong> — {entry.detail}{' '}
-                <button className="btn ghost sm" type="button" onClick={() => go(entry.view)}>Open</button>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Section>
-
       <Section
         title="Savings"
         sub="Savings and ISA accounts: balances, account details, targets and regular contributions"

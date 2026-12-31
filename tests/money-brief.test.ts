@@ -94,30 +94,6 @@ test('a shortfall becomes the first brief point in plain words', () => {
   assert.equal(brief.safe.availablePence, -15_000);
 });
 
-test('a spending cap near its limit appears in the brief', () => {
-  const ds = dataset();
-  ds.spendingCaps = [{ id: 'food', label: 'Food', amountPence: 10_000 }];
-  ds.transactions = [{
-    row: 1,
-    date: '2026-11-05',
-    account: 'Current',
-    type: 'Expense',
-    amountPence: 9_000,
-    comments: 'Tesco',
-    status: '',
-    budgetTreatment: '',
-    category: 'Food',
-  }];
-  const brief = buildMoneyBrief(ds, buildEngine(ds), '2026-11-10');
-  const cap = brief.items.find((item) => item.id === 'cap-food');
-
-  assert.ok(cap);
-  assert.equal(cap.tone, 'warn');
-  assert.match(cap.title, /Food cap at 90%/);
-  assert.match(cap.detail, /£90\.00 of £100\.00 used; £10\.00 left this month/);
-  assert.ok(brief.questions.includes('How can I stay under my Food cap?'));
-});
-
 test('an empty budget gets setup prompts instead of invented figures', () => {
   const ds = dataset();
   ds.accounts = [];
@@ -133,19 +109,13 @@ test('an empty budget gets setup prompts instead of invented figures', () => {
   assert.ok(brief.questions.length > 0);
 });
 
-test('the brief uses today for caps and the forecast even when the As-of date is older', () => {
+test('the brief uses today for the forecast even when the As-of date is older', () => {
   const ds = dataset();
   ds.settings.asOfDate = '2026-10-31';
   ds.settings.lockCutoff = '2026-10-01';
   ds.settings.anchorDate = '2026-10-31';
-  ds.spendingCaps = [{ id: 'food', label: 'Food', amountPence: 10_000 }];
-  ds.transactions = [{
-    row: 1, date: '2026-11-05', account: 'Current', type: 'Expense', amountPence: 9_000,
-    comments: 'Tesco', status: '', budgetTreatment: '', category: 'Food',
-  }];
-
   const brief = buildMoneyBrief(ds, buildEngine(ds), '2026-11-10');
-  assert.ok(brief.items.some((item) => item.id === 'cap-food'), 'the cap compares against today\'s month, not the As-of month');
+  assert.equal(brief.items.some((item) => item.id.startsWith('cap-')), false, 'no spending cap alerts remain');
   const forecast = buildForecast(ds, buildEngine(ds), { through: '2026-11-10' });
   assert.equal(forecast.months[0].key, '2026-11', 'the forecast starts at today when the brief asks for it');
 });

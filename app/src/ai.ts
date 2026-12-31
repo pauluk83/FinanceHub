@@ -1,9 +1,7 @@
 import type { Dataset, Engine, Tx } from '../../core/engine';
 import { lockCutoffFor } from '../../core/engine.ts';
-import { savingsPlan } from '../../core/savingsPlan.ts';
 import { safeToSpend } from '../../core/calendar.ts';
 import { buildForecast } from '../../core/forecast.ts';
-import { CAP_PRESETS, savedCaps } from '../../core/caps.ts';
 import { ASSET_KINDS, type AssetKind } from '../../core/assets.ts';
 import { EXPIRY_KINDS, newExpiryId, type ExpiryKind } from '../../core/billTimeline.ts';
 import { normaliseCategory, normaliseTags } from '../../core/categories.ts';
@@ -44,7 +42,6 @@ export const AI_ENTITIES = [
   'saving',
   'debt',
   'asset',
-  'spending_cap',
   'category_target',
   'category',
   'expiry',
@@ -161,13 +158,6 @@ export function budgetSnapshot(ds: Dataset, engine: Engine, year: number, month:
     holidays: holidaySnapshot(ds),
     monthLocks: ds.monthLocks ?? {},
     providers: ds.providers ?? {},
-    spendingCaps: savedCaps(ds),
-    spendingCapPresets: CAP_PRESETS.map((preset) => ({
-      id: preset.id,
-      label: preset.label,
-      description: preset.description,
-      defaultPence: preset.defaultPence,
-    })),
     categoryTargets: { ...(ds.categoryTargets ?? {}) },
     categories: [...(ds.categories ?? [])],
     expiries: (ds.expiries ?? []).map((expiry) => ({ ...expiry })),
@@ -202,7 +192,6 @@ export function budgetSnapshot(ds: Dataset, engine: Engine, year: number, month:
       }
     })(),
     view: engine.dashboard(year, month),
-    plan: savingsPlan(ds, engine, year, month),
   };
 }
 
@@ -286,7 +275,6 @@ const ENTITY_LABELS: Record<AiEntity, string> = {
   saving: 'savings account',
   debt: 'debt',
   asset: 'asset',
-  spending_cap: 'spending cap',
   category_target: 'category target',
   category: 'category',
   expiry: 'expiry',
@@ -318,8 +306,6 @@ function actionSubject(action: AiAction): string {
       const date = pick('date');
       return `${scheme ? scheme.toUpperCase() : 'income'} payment${date ? ` ${date}` : ''}`;
     }
-    case 'spending_cap':
-      return `spending cap ${pick('id', 'label')}`;
     case 'category_target':
       return `target ${pick('category')}`;
     case 'month_lock':
@@ -1329,44 +1315,7 @@ function applyAsset(ds: Dataset, type: AiActionType, match: Record<string, unkno
   return { label: `${asset.name} updated in Net worth`, view: 'Net worth' };
 }
 
-// --- spending caps, category targets and categories ---
-
-function findCapPreset(value: unknown) {
-  const wanted = lower(requiredTextOf(value, 'The spending cap id or label', 40));
-  const preset = CAP_PRESETS.find((entry) => entry.id === wanted || lower(entry.label) === wanted);
-  if (!preset) fail(`Unknown spending cap “${String(value)}”. Use one of: ${CAP_PRESETS.map((entry) => entry.id).join(', ')}.`);
-  return preset;
-}
-
-function applySpendingCap(ds: Dataset, type: AiActionType, match: Record<string, unknown>, fields: Record<string, unknown>) {
-  const current = Array.isArray(ds.spendingCaps) ? ds.spendingCaps : [];
-  const replace = (preset: { id: string; label: string }, amountPence: number) => {
-    const rest = current.filter((cap) => cap.id !== preset.id);
-    ds.spendingCaps = [...rest, { id: preset.id, label: preset.label, amountPence }];
-  };
-  if (type === 'add') {
-    allowFields(fields, ['id', 'label', 'amountPence'], 'A spending cap');
-    if (!has(fields, 'id') && !has(fields, 'label')) fail('Choose a spending cap id (amazon, lottery, loans, food or petrol).');
-    if (!has(fields, 'amountPence')) fail('The monthly cap amount is missing.');
-    const preset = findCapPreset(fields.id ?? fields.label);
-    const amount = penceOf(fields.amountPence, 'The cap amount', 1);
-    replace(preset, amount);
-    return { label: `${preset.label} spending cap set to ${gbp(amount)} a month`, view: 'Reports' };
-  }
-  allowMatch(match, ['id', 'label'], 'spending cap');
-  const preset = findCapPreset(match.id ?? match.label);
-  const existing = current.find((cap) => cap.id === preset.id);
-  if (type === 'delete') {
-    if (!existing) fail(`No spending cap is set for ${preset.label}.`);
-    ds.spendingCaps = current.filter((cap) => cap.id !== preset.id);
-    return { label: `${preset.label} spending cap removed`, view: 'Reports' };
-  }
-  allowFields(fields, ['amountPence'], 'A spending cap');
-  if (!has(fields, 'amountPence')) fail('The monthly cap amount is missing.');
-  const amount = penceOf(fields.amountPence, 'The cap amount', 1);
-  replace(preset, amount);
-  return { label: `${preset.label} spending cap set to ${gbp(amount)} a month`, view: 'Reports' };
-}
+// --- category targets and categories ---
 
 function applyCategoryTarget(ds: Dataset, type: AiActionType, match: Record<string, unknown>, fields: Record<string, unknown>) {
   ds.categoryTargets = ds.categoryTargets ?? {};
@@ -1747,8 +1696,6 @@ function applyInner(ds: Dataset, action: AiAction): { label: string; view: strin
       return applyDebt(ds, action.type, match, rawFields);
     case 'asset':
       return applyAsset(ds, action.type, match, rawFields);
-    case 'spending_cap':
-      return applySpendingCap(ds, action.type, match, rawFields);
     case 'category_target':
       return applyCategoryTarget(ds, action.type, match, rawFields);
     case 'category':

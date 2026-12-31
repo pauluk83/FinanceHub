@@ -85,7 +85,6 @@ test('the snapshot carries the whole budget, including holidays, and never a key
   assert.ok(Array.isArray(snapshot.assets));
   assert.ok(snapshot.incomePayments.length > 0, 'PIP and UC payments are listed');
   assert.ok(snapshot.incomeSchedules.pip.length > 0);
-  assert.ok(snapshot.spendingCapPresets.some((preset: any) => preset.id === 'food'));
   assert.equal(typeof snapshot.today, 'string');
   assert.ok(text.length < 500_000, 'the snapshot stays inside the AI request limit');
   assert.doesNotMatch(text, /sk-or|apiKey|password|cr_live_/i);
@@ -453,20 +452,8 @@ test('PIP/UC payments and regular income can be changed', () => {
   assert.ok(!(ds.incomeSources ?? []).some((entry) => entry.name === 'Salary'));
 });
 
-test('spending caps, targets, categories, expiries and bill changes can be edited', () => {
+test('targets, categories, expiries and bill changes can be edited', () => {
   const ds = clone();
-
-  const cap = apply(ds, { type: 'add', entity: 'spending_cap', fields: { id: 'food', amountPence: 20_000 } });
-  assert.equal(cap.ok, true);
-  const capEdit = apply(ds, { type: 'update', entity: 'spending_cap', match: { id: 'food' }, fields: { amountPence: 22_000 } });
-  assert.equal(capEdit.ok, true);
-  assert.equal(ds.spendingCaps!.find((entry) => entry.id === 'food')!.amountPence, 22_000);
-  const capDelete = apply(ds, { type: 'delete', entity: 'spending_cap', match: { label: 'Food' } });
-  assert.equal(capDelete.ok, true);
-  assert.ok(!(ds.spendingCaps ?? []).some((entry) => entry.id === 'food'));
-  const capUnknown = apply(ds, { type: 'add', entity: 'spending_cap', fields: { id: 'yachts', amountPence: 100 } });
-  assert.equal(capUnknown.ok, false);
-  assert.match(String(capUnknown.error), /Unknown spending cap/);
 
   const target = apply(ds, { type: 'add', entity: 'category_target', fields: { category: 'Food', amountPence: 25_000 } });
   assert.equal(target.ok, true);

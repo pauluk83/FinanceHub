@@ -10,7 +10,6 @@ import { accountsNeedingReview } from '../../../core/accounts';
 import { providerBalancesForYear } from '../../../core/providerSnapshot';
 import { monthLockNetWorthSnapshot } from '../../../core/assets';
 import { targetsSummary } from '../../../core/reports';
-import { savingsPlan } from '../../../core/savingsPlan';
 import { buildStatementChecks, reconciliationGate, reconciliationKey, reconciliationRows } from '../../../core/reconciliation';
 import { applyIncomeRateChange, incomeRateTargets } from '../incomeSchedule';
 import { explainMonth, type ExplainWhich } from '../../../core/explain';
@@ -562,7 +561,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
           >
             <MoneyBriefList items={moneyBrief.items} limit={3} onOpen={(nextView) => go(nextView)} />
           </Section>
-          <SavingsPlanCard ds={ds} engine={engine} year={year} month={month} go={go} />
           <IncomeAndHolidayCards ds={ds} engine={engine} year={year} />
           <section className="panel due-next">
             <header className="panel-head">
@@ -591,59 +589,6 @@ export function Dashboard({ ds, engine, year, month, setMonth, go, lastSavedAt, 
         </aside>
       </div>
     </>
-  );
-}
-
-/**
- * How the month is going against the savings plan, at a glance: the habits met,
- * the pots, and the one action worth taking next. It reads the same plan the
- * Savings page draws, so the two can never disagree.
- */
-export function SavingsPlanCard({ ds, engine, year, month, go }: Pick<ViewProps, 'ds' | 'engine' | 'year' | 'month' | 'go'>) {
-  const plan = savingsPlan(ds, engine, year, month);
-  const over = plan.habits.filter((habit) => habit.state === 'over').length;
-  const close = plan.habits.filter((habit) => habit.state === 'close').length;
-  const tone = over > 0 ? 'red' : close > 0 ? 'amber' : 'green';
-  const verdict = over > 0
-    ? `${over} habit${over === 1 ? '' : 's'} over`
-    : plan.totalHabits > 0 && plan.doneHabits === plan.totalHabits
-      ? 'All habits met'
-      : 'Keeping on track';
-  const next = plan.actions[0];
-
-  return (
-    <section className="panel savings-plan-card" aria-label="Savings plan">
-      <header className="panel-head">
-        <div>
-          <h2>Savings plan</h2>
-          <p>How this month is going</p>
-        </div>
-        <button className="btn ghost sm" onClick={() => go('savings')}>Open</button>
-      </header>
-      <div style={{ padding: '0 16px 16px', display: 'grid', gap: 10 }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Badge tone={tone}>{plan.doneHabits}/{plan.totalHabits} habits met</Badge>
-          <span className="muted small">{verdict}</span>
-        </div>
-        {plan.pots.slice(0, 2).map((pot) => (
-          <div key={pot.id}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span className="muted small">{pot.name}</span>
-              <strong>{gbp(pot.balancePence)} / {gbp(pot.targetPence)}</strong>
-            </div>
-            <Bar value={pot.progress} tone={pot.done ? 'green' : pot.progress >= 0.5 ? 'accent' : 'amber'} />
-          </div>
-        ))}
-        {next ? (
-          <div className="notice warn" style={{ margin: 0 }}>
-            <strong>{next.title}</strong>
-            <div className="small">{next.detail}</div>
-          </div>
-        ) : (
-          <div className="muted small">Nothing to fix this month. Keep the caps as they are.</div>
-        )}
-      </div>
-    </section>
   );
 }
 

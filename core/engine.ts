@@ -174,7 +174,7 @@ export interface SavingsAccount {
   excludeFromNetWorth?: boolean;
 }
 
-/** A monthly cap the owner sets; `id` names a preset in `core/caps.ts`. */
+/** Legacy saved spending cap; spending caps are no longer shown or edited. */
 export interface SpendingCap {
   id: string;
   label: string;
