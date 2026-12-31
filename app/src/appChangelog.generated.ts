@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.31",
-  "buildId": "cf8dd4db9822",
+  "buildId": "3abb282cd255",
   "builtAt": "2026-12-31",
-  "builtAtTime": "2026-12-31T17:04:28.980Z",
+  "builtAtTime": "2026-12-31T18:05:10.699Z",
   "releases": [
     {
       "version": "2026.12.31",
@@ -25,7 +25,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Add Shrink database file to remove older restore points and compact the local database",
             "People and account statements keep every money column on the iPhone PDF; the description stays left-aligned and long text wraps",
             "Leave inactive people out of every account list: the transaction account filter and editor, the People sign-in list, statements, import, rules and the month end close balances",
-            "Remove the Language section from Settings and move About & legal to the bottom of the App settings"
+            "Remove the Language section from Settings and move About & legal to the bottom of the App settings",
+            "Show the provider Due date as a tile in Account details for every provider except Rent"
           ]
         }
       ]

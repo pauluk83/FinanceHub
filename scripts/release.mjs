@@ -401,12 +401,14 @@ async function localChecks({ requireUpdateAssets = false, allowTagMismatch = fal
         } else if (versioned.digest?.startsWith('sha256:') && checksums.browser_download_url) {
           // CI builds on a different machine, so compare the release's own checksum
           // file with its installer digest rather than with this local build.
-          const text = await (await fetch(checksums.browser_download_url)).text();
+          // Replaced assets keep the same URL, so bypass a stale CDN copy.
+          const cacheBust = `?cb=${Date.now()}`;
+          const text = await (await fetch(`${checksums.browser_download_url}${cacheBust}`, { cache: 'no-store' })).text();
           const published = text.match(/\b([0-9a-f]{64})\b/i)?.[1]?.toLowerCase();
           if (!published || published !== versioned.digest.slice(7)) {
             fail('the GitHub checksum file does not match the published installer');
           } else {
-            const manifestText = await (await fetch(updateManifest.browser_download_url)).text();
+            const manifestText = await (await fetch(`${updateManifest.browser_download_url}${cacheBust}`, { cache: 'no-store' })).text();
             const publishedManifest = JSON.parse(manifestText);
             const namedArchive = typeof publishedManifest.asar?.name === 'string'
               && publishedManifest.asar.name !== 'FinanceHub-app.asar'

@@ -500,20 +500,6 @@ function DueDayEditor({ ds, provider, title, update, notify, compact = false, st
   );
 }
 
-function ProviderDueDayCard({ ds, provider, title, update, notify }: Pick<ViewProps, 'ds' | 'update' | 'notify'> & { provider: string; title: string }) {
-  const state = providerDueDayState(ds, provider);
-  const { current } = state;
-  return (
-    <Section
-      title="Due date"
-      sub={`The day of the month ${title} is paid. Changing it here copies the same day to the linked bill on the Bills tab, where the amount and due day are read-only.`}
-      actions={<Badge tone="blue">{`Day ${current}`}</Badge>}
-    >
-      <DueDayEditor ds={ds} provider={provider} title={title} update={update} notify={notify} state={state} />
-    </Section>
-  );
-}
-
 /** A ticked box means matched; the workbook's older "No" rows read as unticked. */
 const isMatched = (value: unknown) => value === true || /^(✓\s*)?(yes|y|matched)$/i.test(String(value ?? '').trim());
 
@@ -1602,9 +1588,15 @@ export function ProviderView({ ds, engine, year, provider, title, subtitle, go, 
       [`Total billed ${year}`, gbp(billedThisYear)],
     );
   }
+  const dueDayState = providerDueDayState(ds, provider);
+  // The due date is one tile in Account details, like the Rent summary tile.
+  accountDetails.unshift(['Due date', `Day ${dueDayState.current}`]);
   const billing = providerBilling(p);
   if (billing.contractDetails) accountDetails.push(['Contract details', billing.contractDetails]);
   const renderProviderDetail = (label: string, value: string | undefined) => {
+    if (label === 'Due date') {
+      return <DueDayEditor ds={ds} provider={provider} title={title} update={update} notify={notify} compact state={dueDayState} />;
+    }
     if (provider === 'water' && label === 'Account number' && p.portalUrl) {
       return <a className="account-link" href={p.portalUrl} target="_blank" rel="noreferrer"><strong>{value}</strong></a>;
     }
@@ -1728,12 +1720,9 @@ export function ProviderView({ ds, engine, year, provider, title, subtitle, go, 
           <div className="card"><div className="card-title">Latest balance</div><div className="kpi-value">{latest ? gbp(latest.balancePence) : '—'}</div><div className="card-sub">{latest?.date ? dateUk(latest.date) : latest?.month || '—'}</div></div>
         </div>
       )}
-      <ProviderDueDayCard ds={ds} provider={provider} title={title} update={update} notify={notify} />
       {/* O2 and Virgin keep only the contract and ledger: their account fields and
-          vault logins are not used, so the two summary sections would be empty noise. */}
-      {provider !== 'o2' && provider !== 'virgin' && (
-        <AccountDetails details={accountDetails} renderDetail={renderProviderDetail} actions={accountActions} metricListClassName={provider === 'councilTax' ? 'council-tax-details' : undefined} />
-      )}
+          vault logins are not used. Account details still holds their due date tile. */}
+      <AccountDetails details={accountDetails} renderDetail={renderProviderDetail} actions={accountActions} metricListClassName={provider === 'councilTax' ? 'council-tax-details' : undefined} />
       {provider !== 'pureCremation' && provider !== 'o2' && provider !== 'virgin' && (vaultSession ? (
         <AccessDetails
           items={providerAccessDetails(provider, vaultSession.secrets)}

@@ -669,9 +669,12 @@ test('every provider page carries the due date card that writes the linked bill'
 
   for (const [provider, title] of [['water', 'Water'], ['o2', 'O2']]) {
     const html = render(ProviderView, { ...viewProps, provider, title, subtitle: 'Ledger' });
-    assert.match(html, /Due date/, `${title} has the due date card`);
+    assert.match(html, /Account details/, `${title} has an Account details card`);
+    assert.equal((html.match(/Due date/g) ?? []).length, 1, `${title} has one Due date tile`);
     assert.match(html, new RegExp(`aria-label="${title} due day"`), `${title} has an editable day`);
-    assert.match(html, /copies the same day to the linked bill/, 'the card says where the day goes');
+    const metricList = html.indexOf('class="metric-list');
+    const dueDate = html.indexOf('<span>Due date</span><div class="due-day-metric">');
+    assert.ok(metricList !== -1 && dueDate > metricList, `${title} shows the due date as a tile in Account details`);
   }
 
   const rent = render(Rent, viewProps);
@@ -1017,8 +1020,9 @@ test('the Virgin page keeps only the contract and ledger', async () => {
     subtitle: 'Broadband',
   });
 
-  // Both summary sections are hidden for Virgin; the contract and ledger stay.
-  assert.equal(virginPage.includes('Account details'), false, 'no account details section');
+  // Virgin keeps its due date tile in Account details and hides the login section.
+  assert.match(virginPage, /Account details/, 'the due date tile has its Account details section');
+  assert.match(virginPage, /<span>Due date<\/span><div class="due-day-metric">/, 'the due date is a tile in Account details');
   assert.equal(virginPage.includes('Account access'), false, 'no account access section');
   assert.match(virginPage, /Virgin Media/);
 
