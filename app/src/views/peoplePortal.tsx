@@ -672,8 +672,7 @@ export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
           <span className="eyebrow">Your account</span>
           <h1>{statement.fullName}</h1>
           <p>
-            {statement.year} statement · as of {dateUk(statement.asOfDate)} · usernames cannot see any other
-            part of the budget
+            {statement.year} statement · as of {dateUk(statement.asOfDate)}
           </p>
         </div>
 
@@ -749,9 +748,7 @@ export function PeoplePortalPage({ onExit }: { onExit: () => void }) {
         </Section>
 
         <div className="portal-note">
-          <strong>Snapshot taken {dateTimeUk(statement.updatedAt)}.</strong>{' '}
-          This page shows only the statement your budget owner shared. Nothing here can be edited, and changes
-          to the budget appear after a refresh.
+          <strong>Snapshot taken {dateTimeUk(statement.updatedAt)}.</strong>
         </div>
 
         <div className="portal-foot">

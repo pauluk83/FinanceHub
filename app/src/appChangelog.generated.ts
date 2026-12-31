@@ -4,11 +4,23 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; builtAtTime: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2026.12.30",
-  "buildId": "5e4306bc8c1d",
-  "builtAt": "2026-12-30",
-  "builtAtTime": "2026-12-30T20:25:59.731Z",
+  "version": "2026.12.31",
+  "buildId": "740811a75459",
+  "builtAt": "2026-12-31",
+  "builtAtTime": "2026-12-31T00:03:42.632Z",
   "releases": [
+    {
+      "version": "2026.12.31",
+      "date": "31 December 2026",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Remove extra text from the people statement, and show compact provider cards for every bill on iPhone"
+          ]
+        }
+      ]
+    },
     {
       "version": "2026.12.30",
       "date": "30 December 2026",

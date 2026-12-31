@@ -2560,51 +2560,73 @@ body::before {
   .mini-cards .row-card { gap: 3px; padding: 4px 7px; }
   .mini-cards .row-card-name,
   .mini-cards .row-card-amount { font-size: clamp(12.5px, 3.4vw, 14px); }
+  /* Bill cards stay tight so more bills fit on one phone screen. */
+  .bill-cards .row-card { gap: 2px; padding: 4px 6px; }
+  .bill-cards .row-card-name,
+  .bill-cards .row-card-amount { font-size: clamp(12px, 3.3vw, 13.5px); }
+  .bill-cards .row-card-fields { gap: 2px 4px; }
+  .bill-cards .row-card-field-label { font-size: 8.5px; }
+  .bill-cards .table-input,
+  .bill-cards .select { padding: 1px 4px; min-height: 28px; line-height: 1.15; }
+  .bill-cards .row-card-actions { gap: 3px; }
+  .bill-cards .row-card-actions .btn { padding: 2px 6px; font-size: 11.5px; }
   .palette-head { padding: 6px 8px; }
 }
 
-/* ------------------------------------------------ phone rent ledger */
+/* ---------------------------------------------- phone provider ledgers */
 
-/* The rent ledger is three short lines per entry on a phone: date, ref and
-   description; then amount, balance and matched; then up, down and remove.
-   Every field stays inside the card, so nothing needs a sideways swipe. */
-.rent-cards { display: none; }
+/* Every provider ledger becomes compact cards on a phone. Each card has two
+   short field lines in the provider's order, then up, down and remove. Every
+   field stays inside the card, so nothing needs a sideways swipe. */
+.ledger-cards { display: none; }
 
 @media (max-width: 720px) {
-  .table-wrap.rent-ledger-table { display: none; }
-  .rent-cards { display: grid; gap: 4px; padding: 4px; }
-  .rent-card {
+  .table-wrap.phone-ledger-table { display: none; }
+  .ledger-cards { display: grid; gap: 3px; padding: 3px; }
+  .ledger-card {
     display: grid;
-    gap: 4px;
-    padding: 6px 7px;
+    gap: 3px;
+    padding: 4px 5px;
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--panel-2);
   }
-  .rent-card-line { display: grid; gap: 4px; align-items: end; min-width: 0; }
-  .rent-card-main { grid-template-columns: minmax(0, 0.95fr) minmax(0, 0.8fr) minmax(0, 1.15fr); }
-  .rent-card-figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .rent-card-field { display: grid; gap: 1px; min-width: 0; }
-  .rent-card-label {
+  .ledger-card-line { display: grid; gap: 3px; align-items: end; min-width: 0; }
+  .ledger-card-line-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ledger-card-line-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ledger-card-line-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ledger-card-field { display: grid; gap: 1px; min-width: 0; }
+  .ledger-card-label {
+    overflow: hidden;
     color: var(--muted);
-    font-size: 9.5px;
+    font-size: 8.5px;
     line-height: 1.2;
+    text-overflow: ellipsis;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+    white-space: nowrap;
   }
-  .rent-card-main .table-input,
-  .rent-card-main select,
-  .rent-card-field .table-input {
+  .ledger-card-field .table-input,
+  .ledger-card-field select {
     width: 100%;
     min-width: 0 !important;
-    padding: 2px 4px;
-    line-height: 1.25;
+    padding: 1px 3px;
+    border-radius: 5px;
+    line-height: 1.15;
   }
-  .rent-card-match { grid-auto-flow: column; justify-content: start; align-items: center; gap: 5px; align-self: end; min-height: 34px; }
-  .rent-card-match input { width: 18px; height: 18px; margin: 0; }
-  .rent-card-actions { display: flex; align-items: center; gap: 4px; }
-  .rent-card-actions .btn { min-height: 32px; padding: 3px 8px; font-size: 12px; }
-  .rent-card-actions .btn:last-child { margin-left: auto; }
+  .ledger-card-value {
+    display: flex;
+    align-items: center;
+    min-height: 24px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .ledger-card-check { display: flex; align-items: center; gap: 5px; align-self: end; min-height: 32px; }
+  .ledger-card-check input { width: 18px; height: 18px; margin: 0; }
+  .ledger-card-actions { display: flex; align-items: center; gap: 3px; }
+  .ledger-card-actions .btn { min-height: 32px; padding: 2px 7px; font-size: 11.5px; }
+  .ledger-card-actions .btn:last-child { margin-left: auto; }
 }
 
 /* -------------------------------------------------- phone tables */

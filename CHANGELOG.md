@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2026.12.31] — 31 December 2026
+
+### Changed
+- Remove extra text from the people statement, and show compact provider cards for every bill on iPhone
+
 ## [2026.12.30] — 30 December 2026
 
 ### Changed

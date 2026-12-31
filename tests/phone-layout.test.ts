@@ -77,20 +77,27 @@ test('the Rent page pairs its action cards at half width', () => {
   assert.match(css, /\.due-day-input \{ width: 64px; min-height: 34px/);
 });
 
-test('a phone shows rent entries as three-line cards with no sideways swipe', () => {
-  assert.match(css, /\.rent-cards \{ display: none; \}/);
-  assert.match(css, /@media \(max-width: 720px\) \{\s*\.table-wrap\.rent-ledger-table \{ display: none; \}/);
-  assert.match(css, /\.rent-cards \{ display: grid; gap: 4px; padding: 4px; \}/);
-  assert.match(css, /\.rent-card-main \{ grid-template-columns: minmax\(0, 0\.95fr\) minmax\(0, 0\.8fr\) minmax\(0, 1\.15fr\); \}/);
-  assert.match(css, /\.rent-card-figures \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
-  assert.match(css, /\.rent-card-main \.table-input,[\s\S]*?min-width: 0 !important;/);
-  assert.match(css, /\.rent-card-actions \{ display: flex; align-items: center; gap: 4px; \}/);
+test('a phone shows every provider ledger as compact cards with no sideways swipe', () => {
+  assert.match(css, /\.ledger-cards \{ display: none; \}/);
+  assert.match(css, /@media \(max-width: 720px\) \{\s*\.table-wrap\.phone-ledger-table \{ display: none; \}/);
+  assert.match(css, /\.ledger-cards \{ display: grid; gap: 3px; padding: 3px; \}/);
+  assert.match(css, /\.ledger-card-line-2 \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /\.ledger-card-line-3 \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /\.ledger-card-line-4 \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /\.ledger-card-field \.table-input,[\s\S]*?min-width: 0 !important;/);
+  assert.match(css, /\.ledger-card-actions \{ display: flex; align-items: center; gap: 3px; \}/);
   const providers = readFileSync(new URL('../app/src/views/providers.tsx', import.meta.url), 'utf8');
-  assert.match(providers, /className="rent-cards" ref=\{rentCardsRef\}/);
-  assert.match(providers, /className="rent-card-line rent-card-main"/);
-  assert.match(providers, /className="rent-card-line rent-card-figures"/);
-  assert.match(providers, /className="rent-card-line rent-card-actions"/);
-  assert.match(providers, /rent-ledger-table/);
+  assert.match(providers, /className="ledger-cards" ref=\{ledgerCardsRef\}/);
+  assert.match(providers, /className="ledger-card-line ledger-card-actions"/);
+  assert.match(providers, /phone-ledger-table/);
+  assert.match(providers, /water: \[\['month', 'billPeriod', 'billAmountPence'\], \['paymentPence', 'balancePence', 'paid'\]\]/);
+  assert.match(providers, /councilTax: \[\['date', 'ref', 'description'\], \['amountPence', 'balancePence', 'paid'\]\]/);
+  assert.match(providers, /parkXmas: \[\['month', 'paymentPence', 'balancePence'\], \['totalPaidPence', 'paid'\]\]/);
+  assert.match(providers, /pureCremation: \[\['month', 'paymentPence', 'balancePence'\], \['totalPaidPence', 'paid'\]\]/);
+  assert.match(providers, /ovo: \[\['month', 'billPeriod', 'billAmountPence'\], \['creditPence', 'refundPence', 'paymentPence', 'balancePence'\]\]/);
+  assert.match(providers, /o2: \[\['month', 'amountPence', 'paymentPence'\], \['balancePence', 'paid'\]\]/);
+  assert.match(providers, /virgin: \[\['month', 'amountPence', 'paymentPence'\], \['balancePence', 'paid'\]\]/);
+  assert.match(css, /\.bill-cards \.row-card \{ gap: 2px; padding: 4px 6px; \}/);
 });
 
 test('every phone field is 16px so iOS cannot zoom the app on focus', () => {
