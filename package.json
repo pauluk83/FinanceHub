@@ -68,9 +68,10 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "overrides": {
-    "minimatch@>=7.0.0 <11.0.1": "11.0.19",
+    "js-yaml@>=4.0.0 <4.3.3": "4.3.3",
+    "minimatch@>=7.0.0 <11.0.25": "11.0.31",
     "semver@>=7.0.0 <7.8.6": "7.8.6",
-    "tar": "^8.1.10",
+    "tar": "^8.2.3",
     "ws": "^8.23.4"
   },
   "allowScripts": {
