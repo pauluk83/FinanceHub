@@ -93,20 +93,35 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** A value that reads as a number, money or percentage, so its column is right-aligned. */
+const NUMERIC_CELL = /^[-\u2212(]?[£$€]?\d[\d,]*(?:\.\d+)?[)%]?$/;
+
+/** Columns after the first whose filled cells are all numeric (amounts, counts, shares). */
+function numericColumns(report: PrintReport): Set<number> {
+  const out = new Set<number>();
+  for (let col = 1; col < report.head.length; col += 1) {
+    const values = report.rows.map((row) => String(row[col] ?? '').trim()).filter((cell) => cell !== '' && cell !== '—');
+    if (values.length > 0 && values.every((cell) => NUMERIC_CELL.test(cell))) out.add(col);
+  }
+  return out;
+}
+
 /** A self-contained report for the browser/Electron print-to-PDF dialog. */
 export function buildPrintReport(report: PrintReport): string {
+  const numeric = numericColumns(report);
   const summary = report.summary?.length
     ? `<div class="summary">${report.summary.map(([label, value]) => (
       `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`
     )).join('')}</div>`
     : '';
-  const head = report.head.map((cell) => `<th>${escapeHtml(cell)}</th>`).join('');
+  const head = report.head.map((cell, index) => `<th${numeric.has(index) ? ' class="num"' : ''}>${escapeHtml(cell)}</th>`).join('');
   const body = report.rows.map((row) => (
-    `<tr>${row.map((cell, index) => `<td${index > 0 ? ' class="num"' : ''}>${escapeHtml(cell)}</td>`).join('')}</tr>`
+    `<tr>${row.map((cell, index) => `<td${numeric.has(index) ? ' class="num"' : ''}>${escapeHtml(cell)}</td>`).join('')}</tr>`
   )).join('');
 
   return `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(report.title)}</title>
 <style>
   * { box-sizing: border-box; }
@@ -117,10 +132,10 @@ export function buildPrintReport(report: PrintReport): string {
   .summary div { border: 1px solid #d7dde3; border-radius: 6px; padding: 8px 12px; min-width: 120px; }
   .summary span { display: block; color: #5b6773; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
   .summary strong { display: block; margin-top: 2px; }
-  table { width: 100%; border-collapse: collapse; }
+  table { width: 100%; border-collapse: collapse; table-layout: auto; }
   th { text-align: left; background: #eef2f5; border-bottom: 1px solid #b9c3cc; padding: 5px 6px; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
-  td { border-bottom: 1px solid #e3e8ec; padding: 4px 6px; vertical-align: top; }
-  td.num, th.num { text-align: right; white-space: nowrap; }
+  td { border-bottom: 1px solid #e3e8ec; padding: 4px 6px; vertical-align: top; overflow-wrap: anywhere; }
+  td.num, th.num { text-align: right; white-space: nowrap; overflow-wrap: normal; }
   @page { size: A4 landscape; margin: 12mm; }
   @media print { body { margin: 0; } thead { display: table-header-group; } tr { break-inside: avoid; } }
 </style></head><body>
