@@ -66,7 +66,8 @@ export function PeopleAccessSection({
   const cloud = workspace === 'account';
   const [portals, setPortals] = useState<PersonPortal[]>(() => readPortalsForOwner(userId));
   const [cloudPortals, setCloudPortals] = useState<CloudPortalRecord[]>([]);
-  const [person, setPerson] = useState(ds.people[0]?.shortName ?? '');
+  const activePeople = ds.people.filter((entry) => entry.active !== false);
+  const [person, setPerson] = useState(activePeople[0]?.shortName ?? '');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -114,8 +115,8 @@ export function PeopleAccessSection({
   }, [userId]);
 
   useEffect(() => {
-    if (!ds.people.some((entry) => entry.shortName === person)) {
-      setPerson(ds.people[0]?.shortName ?? '');
+    if (!activePeople.some((entry) => entry.shortName === person)) {
+      setPerson(activePeople[0]?.shortName ?? '');
     }
   }, [ds.people, person]);
 
@@ -314,14 +315,14 @@ export function PeopleAccessSection({
           <div className="notice info">
             The demo workspace has no people sign-ins. Open your own workspace to create one.
           </div>
-        ) : ds.people.length === 0 ? (
+        ) : activePeople.length === 0 ? (
           <Empty>Add a person above, then create their sign-in here.</Empty>
         ) : (
           <form onSubmit={(event) => void create(event)} style={{ display: 'grid', gap: 12 }}>
             <div className="form-grid">
               <Field label="Person account" hint="They can only ever see this person’s statement">
                 <select className="select" value={person} onChange={(event) => setPerson(event.target.value)}>
-                  {ds.people.map((entry) => (
+                  {activePeople.map((entry) => (
                     <option key={entry.shortName} value={entry.shortName}>
                       {entry.fullName || entry.shortName} ({entry.shortName})
                     </option>

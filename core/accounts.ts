@@ -69,7 +69,7 @@ export function importAccountTarget(
 export function knownAccountNames(directory: AccountDirectory): string[] {
   return Array.from(new Set([
     ...directory.accounts.map((account) => account.name),
-    ...directory.people.map((person) => person.shortName),
+    ...directory.people.filter((person) => person.active !== false).map((person) => person.shortName),
     ...directory.cards.map((card) => card.name),
     ...PSEUDO_ACCOUNTS,
   ]));

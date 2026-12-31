@@ -138,13 +138,30 @@ export function Transactions({ ds, engine, year, month, setMonth, update, notify
   };
   const editingRow = editing !== null ? ds.transactions.find((t) => t.row === editing) : undefined;
   const mappingRequired = Boolean(editingRow && kindOf(editingRow.account) === 'unknown' && form.account === editingRow.account);
-  const formAccounts = form.type === 'Transfer'
+  const baseFormAccounts = form.type === 'Transfer'
     ? bankAccounts
     : form.type === 'Card payment'
       ? cardNames
       : mappingRequired
         ? [form.account, ...accounts.filter((name) => name !== form.account)]
         : accounts;
+  // An existing row on a now-inactive person still needs its own account in the
+  // editor, so editing it does not silently move it to another account. A new
+  // row never offers an inactive account.
+  const formAccounts = editingRow && editingRow.account === form.account && !baseFormAccounts.includes(form.account)
+    ? [form.account, ...baseFormAccounts]
+    : baseFormAccounts;
+  // After an edit, or when the chosen person is made inactive, a new row must
+  // not keep an account the list no longer offers.
+  useEffect(() => {
+    if (editing !== null) return;
+    setForm((current) => current.account && !accounts.includes(current.account)
+      ? { ...current, account: ds.settings.primaryAccount || ds.accounts[0]?.name || '' }
+      : current);
+  }, [accounts, editing]);
+  const filterAccounts = account === 'All' || accounts.includes(account) || unknownNames.includes(account)
+    ? [...accounts, ...unknownNames]
+    : [account, ...accounts, ...unknownNames];
   const linkedTo = account !== 'All' && (kindOf(account) === 'unknown' || linkedPersonNames.has(account)) ? account : null;
 
   const rows = useMemo(() => ds.transactions
@@ -635,7 +652,7 @@ export function Transactions({ ds, engine, year, month, setMonth, update, notify
           <input className="input" placeholder="Search comments, account or amount…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className="select" value={account} onChange={(e) => setAccount(e.target.value)} aria-label="Account filter">
             <option value="All">All accounts</option>
-            {[...accounts, ...unknownNames].map((a) => {
+            {filterAccounts.map((a) => {
               const suffix = linkedUnknownNames.has(a) ? 'linked account' : unknownNames.includes(a) ? 'needs review' : '';
               return <option key={a} value={a}>{suffix ? `${a} — ${suffix}` : a}</option>;
             })}
@@ -681,7 +698,7 @@ export function Transactions({ ds, engine, year, month, setMonth, update, notify
                 }}
               >
                 {formAccounts.map((a) => (
-                  <option key={a} value={a}>{a === editingRow?.account && mappingRequired ? `${a} — ${linkedUnknownNames.has(a) ? 'linked account' : 'needs review'}` : a}</option>
+                  <option key={a} value={a}>{a === editingRow?.account && mappingRequired ? `${a} — ${linkedUnknownNames.has(a) ? 'linked account' : 'needs review'}` : a === editingRow?.account && !accounts.includes(a) ? `${a} — inactive` : a}</option>
                 ))}
               </select>
             </Field>

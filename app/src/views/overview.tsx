@@ -701,6 +701,7 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
   const gate = reconciliationGate(checks, note);
   const summary = engine.monthlySummary(year, month);
   const d = engine.dashboard(year, month);
+  const owedPeople = d.owedByPerson.filter((person) => person.active !== false);
   const complete = ds.settings.asOfDate >= endDate;
 
   useEffect(() => {
@@ -726,7 +727,7 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
           owedPence: summary.owedPence,
           accounts: d.accounts.map((a) => ({ name: a.name, balancePence: a.balancePence })),
           cards: d.cards.map((c) => ({ name: c.name, balancePence: c.balancePence })),
-          people: d.owedByPerson.map((p) => ({ shortName: p.shortName, balancePence: p.balancePence })),
+          people: owedPeople.map((p) => ({ shortName: p.shortName, balancePence: p.balancePence })),
           bills: d.bills.map((b) => ({ name: b.name, amountPence: b.amountPence })),
           providers: providerBalancesForYear(dataset, year, endDate),
           savings: netWorthSnapshot.savings,
@@ -850,9 +851,9 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
       <Table head={['Type', 'Name', 'Expected balance']} numHead={[2]}>
         {d.accounts.map((a) => <tr key={`bank-${a.name}`}><td>Bank</td><td>{a.name}</td><td className="num"><strong>{gbp(a.balancePence)}</strong></td></tr>)}
         {d.cards.map((c) => <tr key={`card-${c.name}`}><td>Card</td><td>{c.name}</td><td className="num"><strong>{gbp(c.balancePence)}</strong></td></tr>)}
-        {d.owedByPerson.map((p) => <tr key={`person-${p.shortName}`}><td>Person</td><td>{p.shortName}</td><td className="num"><strong>{gbp(p.balancePence)}</strong></td></tr>)}
+        {owedPeople.map((p) => <tr key={`person-${p.shortName}`}><td>Person</td><td>{p.shortName}</td><td className="num"><strong>{gbp(p.balancePence)}</strong></td></tr>)}
       </Table>
-      {d.accounts.length + d.cards.length + d.owedByPerson.length === 0 && <Empty>No balances to confirm yet.</Empty>}
+      {d.accounts.length + d.cards.length + owedPeople.length === 0 && <Empty>No balances to confirm yet.</Empty>}
       </Section>
       <Section
         title="Step 2 — Check the statements"

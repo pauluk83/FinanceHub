@@ -1799,13 +1799,16 @@ export function ProviderView({ ds, engine, year, provider, title, subtitle, go, 
 export function Statements({ ds, engine, year, availableYears, go, notify }: ViewProps) {
   const options = [
     ...ds.accounts.map((a) => a.name),
-    ...ds.people.map((p) => p.shortName),
+    ...ds.people.filter((p) => p.active !== false).map((p) => p.shortName),
     ...ds.cards.map((c) => c.name),
   ];
   const [account, setAccount] = useState(options[0] ?? '');
   const [m, setM] = useState('All');
   const [reportYear, setReportYear] = useState(String(year));
   useEffect(() => setReportYear(String(year)), [year]);
+  useEffect(() => {
+    if (options.length > 0 && !options.includes(account)) setAccount(options[0]);
+  }, [account, ds.accounts, ds.people, ds.cards]);
   if (options.length === 0) {
     return (
       <Section title="Statement" sub="No accounts to report on yet" actions={<button className="btn primary" onClick={() => go('setup')}>Open setup</button>}>

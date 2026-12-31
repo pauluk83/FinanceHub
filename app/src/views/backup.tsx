@@ -51,7 +51,7 @@ export function EncryptedBackupSection({ ds, update, notify, userId }: BackupPro
   const fileInput = useRef<HTMLInputElement>(null);
   const [points, setPoints] = useState<RestorePointMeta[]>([]);
   const [shrinkBusy, setShrinkBusy] = useState(false);
-  const compactDatabase = typeof window !== 'undefined' ? window.financeHubDesktop?.secureStorage.compact : undefined;
+  const compactDatabase = typeof window !== 'undefined' ? window.financeHubDesktop?.secureStorage?.compact : undefined;
   useEffect(() => {
     let live = true;
     void listRestorePoints(userId).then((next) => { if (live) setPoints(next); });

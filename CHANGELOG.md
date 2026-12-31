@@ -16,6 +16,7 @@ and the build time.
 - Fix the Starling balance: keep Dan record only after the People toggle and count a separate PureGym payment on top of the £9.50 bill
 - Add Shrink database file to remove older restore points and compact the local database
 - People and account statements keep every money column on the iPhone PDF; the description stays left-aligned and long text wraps
+- Leave inactive people out of every account list: the transaction account filter and editor, the People sign-in list, statements, import, rules and the month end close balances
 
 ## [2026.12.30] — 30 December 2026
 

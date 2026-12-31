@@ -5,9 +5,9 @@ export interface AppChangelog { version: string; buildId: string; builtAt: strin
 
 export const APP_CHANGELOG: AppChangelog = {
   "version": "2026.12.31",
-  "buildId": "b92839146172",
+  "buildId": "68043ed0040f",
   "builtAt": "2026-12-31",
-  "builtAtTime": "2026-12-31T10:28:03.261Z",
+  "builtAtTime": "2026-12-31T16:54:58.166Z",
   "releases": [
     {
       "version": "2026.12.31",
@@ -23,7 +23,8 @@ export const APP_CHANGELOG: AppChangelog = {
             "Remove the remaining unused spending-cap type, dataset field, templates check and compliance references.",
             "Fix the Starling balance: keep Dan record only after the People toggle and count a separate PureGym payment on top of the £9.50 bill",
             "Add Shrink database file to remove older restore points and compact the local database",
-            "People and account statements keep every money column on the iPhone PDF; the description stays left-aligned and long text wraps"
+            "People and account statements keep every money column on the iPhone PDF; the description stays left-aligned and long text wraps",
+            "Leave inactive people out of every account list: the transaction account filter and editor, the People sign-in list, statements, import, rules and the month end close balances"
           ]
         }
       ]
