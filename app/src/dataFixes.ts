@@ -8,6 +8,7 @@ import { baselineFor, recalculate, recordBill, type LedgerSpec } from '../../cor
 import { newRuleId, suggestForTransaction } from '../../core/importRules';
 import { describeMerchant, applyMerchantRules } from '../../core/merchantNames';
 import { normaliseCategory, normaliseTags } from '../../core/categories';
+import { isPetrolAccount } from '../../core/accounts';
 import { stripReceiptIds } from '../../core/receipts';
 
 const OVO_SPEC: LedgerSpec = {
@@ -49,6 +50,105 @@ function normaliseTransactionNames(dataset: Dataset) {
     if (match.renamed && match.name !== String(tx.comments ?? '').trim()) tx.comments = match.name;
     if (!normaliseCategory(tx.category) && match.category) tx.category = match.category;
     if (match.tags.length > 0) tx.tags = normaliseTags([...(tx.tags ?? []), ...match.tags]);
+  }
+}
+
+/**
+ * One-off 2026 review: classify every row, using the same import rules that
+ * now run on an import or a manual entry. Existing categories are kept, except
+ * the two stray labels ("Bill" and "Travel"); blank categories and tags are
+ * filled, and rows with no description fall back to their account or transfer.
+ * Categories and tags never move a balance or a locked month.
+ */
+function categoriseTransactions(dataset: Dataset) {
+  dataset.importRules = applyMerchantRules(dataset.importRules ?? []);
+  const rules = dataset.importRules ?? [];
+  const aliases: Record<string, string> = { Bill: 'Bills', Travel: 'Transport' };
+  const transactions = dataset.transactions ?? [];
+
+  for (const tx of transactions) {
+    const current = normaliseCategory(tx.category);
+    if (current) tx.category = aliases[current] ?? current;
+  }
+
+  for (const tx of transactions) {
+    if (!normaliseCategory(tx.category) && tx.budgetTreatment === 'Transfer') tx.category = 'Transfer';
+    const suggestion = suggestForTransaction(rules, {
+      description: tx.comments,
+      account: tx.account,
+      amountPence: tx.amountPence,
+    });
+    if (!normaliseCategory(tx.category) && suggestion.category) tx.category = suggestion.category;
+    const settled = normaliseCategory(tx.category);
+    const sameCategory = !suggestion.category || !settled || normaliseCategory(suggestion.category) === settled;
+    if (suggestion.tags.length > 0 && sameCategory) {
+      tx.tags = normaliseTags([...(tx.tags ?? []), ...suggestion.tags]);
+    }
+  }
+
+  const people = new Set((dataset.people ?? []).map((person) => person.shortName));
+  const bankNames = new Set((dataset.accounts ?? []).map((account) => account.name));
+  const isOwnBank = (name: string) => bankNames.has(name) || name === 'Backup Space';
+  const keyOf = (tx: { date: string; amountPence: number }) => `${tx.date}|${tx.amountPence}`;
+  const byKey = new Map<string, typeof transactions>();
+  for (const tx of transactions) {
+    const key = keyOf(tx);
+    const list = byKey.get(key) ?? [];
+    list.push(tx);
+    byKey.set(key, list);
+  }
+  const addTags = (tx: (typeof transactions)[number], extra: string[]) => {
+    tx.tags = normaliseTags([...(tx.tags ?? []), ...extra]);
+  };
+  const transferWords = /transfer|card payment|pay zable|nationwide/i;
+
+  for (const tx of transactions) {
+    if (normaliseCategory(tx.category)) continue;
+    if (String(tx.comments ?? '').trim()) continue;
+    if (people.has(tx.account)) {
+      tx.category = 'Loan';
+      addTags(tx, ['loan']);
+      continue;
+    }
+    if (isPetrolAccount(tx.account)) {
+      tx.category = 'Transport';
+      tx.tags = normaliseTags(['petrol']);
+      continue;
+    }
+    if (tx.account === 'Backup Space') {
+      tx.category = 'Transfer';
+      addTags(tx, ['savings', 'transfer']);
+      continue;
+    }
+    if (tx.budgetTreatment === 'Transfer') {
+      tx.category = 'Transfer';
+      addTags(tx, ['transfer']);
+      continue;
+    }
+    const partners = (byKey.get(keyOf(tx)) ?? []).filter((other) =>
+      other.row !== tx.row && other.type !== tx.type && other.account !== tx.account);
+    const pairedWithTransfer = partners.some((other) => {
+      const bothBlank = !String(other.comments ?? '').trim() && isOwnBank(tx.account) && isOwnBank(other.account);
+      return bothBlank || transferWords.test(String(other.comments ?? ''));
+    });
+    tx.category = pairedWithTransfer ? 'Transfer' : 'Other';
+    if (pairedWithTransfer) addTags(tx, ['transfer']);
+  }
+
+  for (const tx of transactions) {
+    if (!normaliseCategory(tx.category)) {
+      tx.category = tx.type === 'Income' ? 'Income' : 'Other';
+    }
+    let tags = normaliseTags(tx.tags ?? [])
+      .filter((tag) => !['bill', 'transport'].includes(tag.toLowerCase()))
+      .map((tag) => (tag.toLowerCase() === 'loan' ? 'loan' : tag));
+    if (isPetrolAccount(tx.account)) {
+      tx.category = 'Transport';
+      tags = [...tags.filter((tag) => !['fuel', 'petrol'].includes(tag.toLowerCase())), 'petrol'];
+    }
+    if (tx.category === 'Loan' && !tags.some((tag) => tag.toLowerCase() === 'loan')) tags.push('loan');
+    if (tx.category === 'Transfer' && !tags.some((tag) => tag.toLowerCase() === 'transfer')) tags.push('transfer');
+    tx.tags = normaliseTags(tags);
   }
 }
 
@@ -847,6 +947,15 @@ const DATA_FIXES: { id: string; apply: (dataset: Dataset) => void }[] = [
       if (!ovo) return;
       realignMonthsToBillEnd(ovo, OVO_SPEC, Number(ovo.year ?? dataset.settings.targetYear));
     },
+  },
+  {
+    // The 2026 log carried many blank categories and tags: older rows were
+    // written before the rules existed, and manual rows were saved without a
+    // match. The expanded merchant dictionary and its rule overrides now run
+    // on every import and manual entry, so this fills the log once with the
+    // same answers. No amount, month lock or balance treatment changes.
+    id: 'categorise-2026-2027-01-01',
+    apply: (dataset) => categoriseTransactions(dataset),
   },
 ];
 

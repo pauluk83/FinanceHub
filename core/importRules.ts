@@ -70,6 +70,9 @@ export const RULE_OPERATORS: { id: RuleOperator; label: string; fields: RuleFiel
  */
 export function normaliseMerchant(description: string): string {
   return String(description ?? '')
+    // Payment and bank labels that sit in front of the real merchant.
+    .replace(/^(?:zilch\s*[—–-]\s*zilch|zilch\s*[—–-]|the national lottery\s*[—–-]|starling bank\s*[—–-])\s*/i, '')
+    .replace(/^sq\s*\*\s*/i, '')
     .replace(/\b(?:card|visa|mastercard|amex|debit|credit|contactless|pos|atm)\b[^\d]{0,12}\d{2,}\b/gi, ' ')
     .replace(/\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/g, ' ')
     .replace(/\*{1,}\s*\d{2,}/g, ' ')

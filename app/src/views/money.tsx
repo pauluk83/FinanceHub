@@ -9,7 +9,7 @@ import { billSheetsFor, LINK_SHEET_PROVIDER_KEYS, providerKeyForSheetName } from
 import { isProviderEnabled, providerDisplayName } from '../providerSetup';
 import { reconcileAccountOpening } from '../../../core/accountRepairs';
 import { buildCardPaymentLegs, buildTransferLegs, findTransferPartner } from '../../../core/transfers';
-import { accountClassifier, commentsMention, knownAccountNames, linkedCommentSummary } from '../../../core/accounts';
+import { accountClassifier, commentsMention, isPetrolAccount, knownAccountNames, linkedCommentSummary } from '../../../core/accounts';
 import { categoryOptions, normaliseCategory, normaliseTags, tagsText } from '../../../core/categories';
 import { mergeSuggestion, ruleFieldText, suggestForTransaction } from '../../../core/importRules';
 import { buildPrintReport } from '../../../core/exporters';
@@ -275,6 +275,18 @@ export function Transactions({ ds, engine, year, month, setMonth, update, notify
       amountPence: Math.abs(parseMoney(next.amount)) || undefined,
     });
     const merged = mergeSuggestion(next, suggestion, autoFill);
+    // The Petrol cash ledger and a transfer default to their own labels, then
+    // the owner can still change either field before saving.
+    if (isPetrolAccount(next.account)) {
+      merged.category = 'Transport';
+      merged.tags = 'petrol';
+      merged.autoCategory = 'Transport';
+      merged.autoTags = 'petrol';
+    }
+    if ((next.type === 'Transfer' || next.type === 'Card payment') && !merged.category.trim()) {
+      merged.category = 'Transfer';
+      merged.autoCategory = 'Transfer';
+    }
     setForm({ ...next, category: merged.category, tags: merged.tags });
     setAutoFill({ category: merged.autoCategory, tags: merged.autoTags });
     setRuleHint(suggestion.rule && (merged.autoCategory || merged.autoTags)

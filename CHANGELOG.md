@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2027.1.1] — 1 January 2027
+
+### Changed
+- Categorise 2026 transactions with merchant rules and make the Income phone cards two lines
+
 ## [2026.12.31] — 31 December 2026
 
 ### Changed

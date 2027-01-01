@@ -2570,6 +2570,18 @@ body::before {
   .bill-cards .select { padding: 1px 4px; min-height: 28px; line-height: 1.15; }
   .bill-cards .row-card-actions { gap: 3px; }
   .bill-cards .row-card-actions .btn { padding: 2px 6px; font-size: 11.5px; }
+  /* Income schedule cards are two lines only: month and payment date on the
+     first, amount and status on the second. */
+  .table-wrap.income-schedule-table { display: none; }
+  .income-schedule-cards { display: grid; gap: 4px; padding: 4px; }
+  .income-card { gap: 2px; padding: 5px 7px; }
+  .income-card-line { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: end; gap: 4px 8px; }
+  .income-card-slot { display: grid; gap: 1px; min-width: 0; }
+  .income-card-slot .row-card-field-label { margin: 0; }
+  .income-card-slot .table-input { width: 100%; min-width: 0; padding: 1px 4px; line-height: 1.15; }
+  .income-card-value { display: flex; align-items: center; min-height: 24px; font-size: clamp(12.5px, 3.4vw, 14px); line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .income-card-slot .badge { justify-self: start; padding: 1px 6px; font-size: 10px; }
+  .income-total-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 7px; font-size: clamp(12.5px, 3.4vw, 14px); }
   .palette-head { padding: 6px 8px; }
 }
 

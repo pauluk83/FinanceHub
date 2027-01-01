@@ -47,6 +47,8 @@ export interface MerchantRuleSeed {
   name: string;
   category: string;
   tags: string[];
+  /** Runs before the person name rules, so a person word cannot hide the category. */
+  override?: boolean;
 }
 
 /**
@@ -54,7 +56,7 @@ export interface MerchantRuleSeed {
  * company suffixes and the truncated labels a statement export produces.
  * "Refund" and "win" are deliberately absent — they change what the row means.
  */
-const NOISE_WORDS = /^(?:(?:stores?|plc|ltd|limited|the|chemis|webi|website|sw|foo|extra|superstore|express|metro|local|card|payment|payments|bill|pfs)\b[\s\d.,#*\-/()]*)+$/i;
+const NOISE_WORDS = /^(?:(?:stores?|plc|ltd|limited|the|chemis|webi|websi|website|sw|foo|extra|superstore|express|metro|local|card|payment|payments|bill|pfs)\b[\s\d.,#*\-/()]*)+$/i;
 
 const entry = (name: string, category: string, tags: string[], phrases: string[]): MerchantEntry => ({
   name,
@@ -126,6 +128,113 @@ const MERCHANTS: MerchantEntry[] = [
   entry('Interest', 'Income', ['interest'], ['interest', 'intrest']),
   entry('BugJam', 'Entertainment', ['event'], ['bugjam', 'bug jam']),
   entry('Pure Cremation', 'Bills', ['insurance'], ['pure cremation']),
+  entry('YouTube Premium', 'Subscriptions', ['subscription', 'streaming'], ['youtube premium']),
+  entry('Shortcut AI', 'Subscriptions', ['subscription', 'software'], ['shortcut.ai', 'shortcut ai', 'shortcut']),
+  entry('Kaspersky', 'Subscriptions', ['subscription', 'security'], ['kaspersky', 'kasperky']),
+  entry('ReelButler', 'Subscriptions', ['subscription', 'ai'], ['reelbutler', 'reel butler']),
+  entry('FabGuys', 'Subscriptions', ['subscription'], ['fabguys', 'fab guys', 'fabs', 'fab refund']),
+  entry('Healthy Metal', 'Health', ['supplements'], ['healthy metal']),
+  entry('Premier Inn', 'Holiday', ['hotel'], ['premier inn']),
+  entry('Allwyn', 'Income', ['lottery'], ['allwyn entertainment', 'allwyn']),
+  entry('DWP PIP', 'Income', ['benefits'], ['dwp pip']),
+  entry('Ayda Research', 'Income', ['survey'], ['particity ltd', 'particity', 'ayda']),
+  entry('GoGreen Survey', 'Income', ['survey'], ['gogreen survay', 'gogreen survey']),
+  entry('Virgin Referral', 'Income', ['referral'], ['virgin referal', 'virgin referral']),
+  entry('Phone Sale', 'Income', ['sale'], ['sold iphone']),
+  entry('Research Payment', 'Income', ['survey'], ['research']),
+  entry('Park Xmas', 'Savings', ['savings'], ['park xmas']),
+  entry('Reassure Metlife', 'Bills', ['insurance'], ['reassure metlife', 'metlife']),
+  entry('Dockle', 'Shopping', ['online'], ['dockle']),
+  entry('Spacegods', 'Entertainment', ['gaming'], ['spacegods', 'space gods']),
+  entry('Wonkey Donkey', 'Food', ['eating-out'], ['wonkey donkey']),
+  entry('Sundowner Cafe', 'Food', ['coffee'], ['sundowner']),
+  entry('Western Cafe', 'Food', ['coffee'], ['western cafe', 'western café']),
+  entry('Poppins', 'Food', ['eating-out'], ['poppins']),
+  entry('Robbins Farm', 'Food', ['groceries'], ['robbins farm']),
+  entry('IMO Car Wash', 'Transport', ['car'], ['imo carwash', 'imo stratton', 'imo']),
+  entry('Kembery Meal', 'Food', ['eating-out'], ['kembery']),
+  entry('Coffee', 'Food', ['coffee'], ['coffee']),
+  entry('Cafe', 'Food', ['coffee'], ['café', 'cafe']),
+  entry('Cakes', 'Food', ['snacks'], ['cakes']),
+  entry('Drinks', 'Food', ['drinks'], ['drinks']),
+  entry('Boba', 'Food', ['drinks'], ['boba']),
+  entry('Tea on Holiday', 'Food', ['eating-out', 'holiday'], ['tea on holiday']),
+  entry('Trainline', 'Transport', ['train'], ['traineline', 'trainline', 'train fair']),
+  entry('Car Air', 'Transport', ['car'], ['air for tyers', 'air for tyres']),
+  entry('Car Stuff', 'Transport', ['car'], ['car stuff']),
+  entry('Rizla', 'Shopping', ['tobacco'], ['rizla']),
+  entry('Postage', 'Shopping', ['postage'], ['postage']),
+  entry('Backy', 'Loan', ['loan'], ['backy']),
+  entry('Xbox Cash', 'Entertainment', ['gaming'], ['cash xbox']),
+  entry('Game Purchase', 'Entertainment', ['gaming'], ['game']),
+  entry('Sun Holidays', 'Holiday', ['holiday'], ['sun hols']),
+  entry('Birthday Gift', 'Family', ['gift'], ['birthday']),
+  entry('Borthday Gift', 'Family', ['gift'], ['borthday']),
+  entry('Correction', 'Other', ['correction'], ['correction']),
+  entry('Adjustment', 'Other', ['correction'], ['adjustment', 'ajustment']),
+  entry('Reconciliation', 'Other', ['correction'], ['reconciliation']),
+  entry('Statement Check', 'Other', ['correction'], ['statement check']),
+  entry('Mums Change', 'Other', [], ['mums change']),
+  entry('iPhone Accessory', 'Shopping', ['tech'], ['iphone']),
+  entry('Hoover', 'Shopping', ['home'], ['hoover']),
+  entry('Holidays', 'Holiday', ['holiday'], ['holidays']),
+  entry('Revolut Transfer', 'Transfer', ['transfer'], ['sent from revolut']),
+  entry('Zable Purchases', 'Shopping', ['online'], ['zable purchases cleared']),
+  entry('Lawnmower', 'Shopping', ['home'], ['cashpoint for lawnmower']),
+  entry('Cash Withdrawal', 'Other', ['cash'], ['cash']),
+];
+
+/**
+ * Exact rules that must run before the person name rules. A person rule sends
+ * "Mum Lottery" to Mum's account but leaves the category blank, so these read
+ * the line itself first. They are ordinary editable import rules, not hidden
+ * behaviour.
+ */
+const MERCHANT_OVERRIDES: MerchantRuleSeed[] = [
+  { pattern: 'correction from mum', operator: 'contains', name: 'Correction from Mum', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'callum and sue birthday money from mum', operator: 'contains', name: 'Callum and Sue Birthday Money', category: 'Family', tags: ['gift'], override: true },
+  { pattern: 'sue and me birthday', operator: 'contains', name: 'Sue and Me Birthday Money', category: 'Income', tags: ['gift'], override: true },
+  { pattern: 'gift from mum', operator: 'contains', name: 'Gift from Mum', category: 'Income', tags: ['gift'], override: true },
+  { pattern: 'from mum', operator: 'contains', name: 'From Mum', category: 'Income', tags: ['gift'], override: true },
+  { pattern: 'mum airfreshner', operator: 'contains', name: 'Mum Air Freshener', category: 'Shopping', tags: ['home'], override: true },
+  { pattern: 'refund mum airfreshner', operator: 'contains', name: 'Mum Air Freshener Refund', category: 'Shopping', tags: ['home'], override: true },
+  { pattern: 'mum for breakfast on holiday', operator: 'contains', name: 'Mum Breakfast on Holiday', category: 'Food', tags: ['eating-out'], override: true },
+  { pattern: 'mum boba', operator: 'contains', name: 'Mum Boba', category: 'Food', tags: ['drinks'], override: true },
+  { pattern: 'mum lottery win', operator: 'contains', name: 'Mum Lottery Win', category: 'Entertainment', tags: ['lottery'], override: true },
+  { pattern: 'mum lottery', operator: 'contains', name: 'Mum Lottery', category: 'Entertainment', tags: ['lottery'], override: true },
+  { pattern: 'hotel and mum amazaon', operator: 'contains', name: 'Hotel and Mum Amazon', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'mum half of april holiday', operator: 'contains', name: 'Mum Half Holiday', category: 'Holiday', tags: ['holiday'], override: true },
+  { pattern: 'mum drink and food', operator: 'contains', name: 'Mum Drink and Food', category: 'Food', tags: ['eating-out'], override: true },
+  { pattern: 'mum entertainment pass', operator: 'contains', name: 'Mum Entertainment Pass', category: 'Subscriptions', tags: ['subscription'], override: true },
+  { pattern: 'mum transfer to sue gave cash', operator: 'contains', name: 'Mum Transfer to Sue', category: 'Family', tags: ['gift'], override: true },
+  { pattern: 'transfer to sue for aarons bday mum gave me cash', operator: 'contains', name: 'Transfer to Sue Birthday', category: 'Family', tags: ['gift'], override: true },
+  { pattern: 'julie page (euros)', operator: 'contains', name: 'Julie Page Euros', category: 'Holiday', tags: ['holiday'], override: true },
+  { pattern: 'susan page (xmas present mum)', operator: 'contains', name: 'Susan Page Xmas Present', category: 'Family', tags: ['gift'], override: true },
+  { pattern: 'julie page (pure cremation)', operator: 'contains', name: 'Julie Page Pure Cremation', category: 'Bills', tags: ['insurance'], override: true },
+  { pattern: 'sue', operator: 'equals', name: 'Sue Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'rowan pub', operator: 'contains', name: 'Rowan Pub', category: 'Food', tags: ['pub'], override: true },
+  { pattern: 'ajustment for hoover (kim)', operator: 'contains', name: 'Hoover Adjustment Kim', category: 'Shopping', tags: ['home'], override: true },
+  { pattern: 'row food', operator: 'contains', name: 'Row Food', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'row', operator: 'equals', name: 'Row Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'row backy', operator: 'contains', name: 'Row Backy', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'row travel', operator: 'contains', name: 'Row Travel', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'row traineline', operator: 'contains', name: 'Row Trainline', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'repay backy', operator: 'contains', name: 'Repay Backy', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'backy', operator: 'equals', name: 'Backy Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'dan', operator: 'equals', name: 'Dan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'dan voucher', operator: 'contains', name: 'Dan Voucher Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: '^dan\\b.*(?:paid back|gave (?:me )?cash|game me cash)', operator: 'regex', name: 'Dan Cash Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'mitchell gray', operator: 'contains', name: 'Mitch Top Up', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: '^(?:chris|chris chomiw)$', operator: 'regex', name: 'Chris Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'alex', operator: 'equals', name: 'Alex Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'mitch', operator: 'equals', name: 'Mitch Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'lee', operator: 'equals', name: 'Lee Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'lee (v)', operator: 'contains', name: 'Lee V Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'of', operator: 'equals', name: 'OnlyFans', category: 'Subscriptions', tags: ['subscription'], override: true },
+  { pattern: 'food money for row', operator: 'contains', name: 'Row Food Money', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'gave lee 7 cash', operator: 'contains', name: 'Lee Cash Loan', category: 'Loan', tags: ['loan'], override: true },
+  { pattern: 'rlza', operator: 'equals', name: 'Rizla Typo', category: 'Shopping', tags: ['tobacco'], override: true },
+  { pattern: '^loo$', operator: 'regex', name: 'Loo', category: 'Other', tags: [], override: true },
 ];
 
 /**
@@ -143,7 +252,9 @@ const phraseSource = (phrase: string) => phrase.trim().split(/\s+/).map(escapeRe
 /** `^…\\b` keeps a phrase a whole word at the start of the line. */
 function phrasePattern(phrase: string, exact: boolean): RegExp {
   const body = phraseSource(phrase);
-  return new RegExp(exact ? `^${body}$` : `^${body}\\b`, 'i');
+  // An accented final letter (Café) is not an ASCII word character, so a
+  // plain \\b would fail there. The lookahead treats it like any other letter.
+  return new RegExp(exact ? `^${body}$` : `^${body}(?![a-z0-9])`, 'i');
 }
 
 function isNoise(rest: string): boolean {
@@ -219,16 +330,21 @@ export function merchantRuleSeeds(): MerchantRuleSeed[] {
     seeds.push({
       pattern: merchant.phrases.length === 1
         ? merchant.phrases[0]
-        : `^(?:${merchant.phrases.map(phraseSource).join('|')})\\b`,
+        : `^(?:${merchant.phrases.map(phraseSource).join('|')})(?![a-z0-9])`,
       operator: merchant.phrases.length === 1 ? 'contains' : 'regex',
       name: merchant.name,
       category: merchant.category,
       tags: [...merchant.tags],
     });
   }
+  const exactOverrides = new Set(
+    MERCHANT_OVERRIDES.filter((seed) => seed.operator === 'equals').map((seed) => seed.pattern.toLowerCase()),
+  );
   for (const person of PEOPLE) {
+    if (exactOverrides.has(person.toLowerCase())) continue;
     seeds.push({ pattern: person.toLowerCase(), operator: 'equals', name: person, category: '', tags: [] });
   }
+  for (const seed of MERCHANT_OVERRIDES) seeds.push({ ...seed, tags: [...seed.tags] });
   return seeds;
 }
 
@@ -259,28 +375,38 @@ export function applyMerchantRules(rules: readonly ImportRule[]): ImportRule[] {
       return SUPERSEDED_PHRASES.get(pattern) !== rule.name;
     })
     .map((rule) => ({ ...rule }));
+  const seeds = merchantRuleSeeds();
   let priority = Math.max(0, ...next.map((rule) => Number(rule.priority) || 0));
-  for (const seed of merchantRuleSeeds()) {
+  const add = (seed: MerchantRuleSeed, nextPriority: number) => {
     const pattern = seed.pattern.toLowerCase();
     const existing = next.find((rule) => rule.field === 'description'
       && rule.operator === seed.operator
-      && String(rule.pattern ?? '').trim().toLowerCase() === pattern);
+      && String(rule.pattern ?? '').trim().toLowerCase() === pattern
+      && (!seed.override || String(rule.name ?? '').trim() === seed.name));
     if (existing) {
-      if (!String(existing.name ?? '').trim() && seed.name) existing.name = seed.name;
-      continue;
+      if (!seed.override && !String(existing.name ?? '').trim() && seed.name) existing.name = seed.name;
+      return;
     }
-    priority += 10;
     next.push({
       id: newRuleId(next),
       field: 'description',
       operator: seed.operator,
       pattern: seed.pattern,
       name: seed.name || undefined,
-      priority,
+      priority: nextPriority,
       category: seed.category || undefined,
       tags: [...seed.tags],
       enabled: true,
     });
+  };
+  for (const seed of seeds.filter((entry) => !entry.override)) {
+    priority += 10;
+    add(seed, priority);
   }
+  const overrides = seeds.filter((entry) => entry.override);
+  const floor = Math.min(0, ...next.map((rule) => Number(rule.priority) || 0));
+  overrides.forEach((seed, index) => {
+    add(seed, floor - 10 * (overrides.length - index));
+  });
   return next;
 }

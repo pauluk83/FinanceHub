@@ -1414,7 +1414,7 @@ export function Income({ ds, engine, year, month, update, notify }: ViewProps) {
         ? `${year} — ${setCount} planned payment${setCount === 1 ? '' : 's'}; the plan carries the 2028 amount forward`
         : `${year} — ${setCount} payment${setCount === 1 ? '' : 's'} set; every month's date and amount can be edited`}
     >
-      <Table head={['Month', 'Payment date', 'Amount', 'Status']}>
+      <Table className="income-schedule-table" head={['Month', 'Payment date', 'Amount', 'Status']}>
         {rows.map(({ row, index, cell }) => (
           <tr key={`${scheme}-${index}`}>
             <td><strong>{row.month}</strong></td>
@@ -1449,6 +1449,52 @@ export function Income({ ds, engine, year, month, update, notify }: ViewProps) {
           </tr>
         )}
       </Table>
+      {rows.length > 0 && (
+        <div className="row-cards income-schedule-cards">
+          {rows.map(({ row, index, cell }) => (
+            <article className="row-card income-card" key={`${scheme}-card-${index}`}>
+              <div className="income-card-line">
+                <div className="income-card-slot">
+                  <span className="row-card-field-label">Month</span>
+                  <strong className="income-card-value">{row.month}</strong>
+                </div>
+                <div className="income-card-slot">
+                  <span className="row-card-field-label">Payment date</span>
+                  {planned ? <span className="income-card-value nowrap">{dateUk(cell.date)}</span> : (
+                    <ScheduleInput
+                      kind="date"
+                      value={cell.date || ''}
+                      label={`${title} ${row.month} date`}
+                      onCommit={(next) => editDate(scheme, index, row.month, next)}
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="income-card-line">
+                <div className="income-card-slot">
+                  <span className="row-card-field-label">Amount</span>
+                  {planned ? <strong className="income-card-value">{gbp(cell.amountPence)}</strong> : (
+                    <ScheduleInput
+                      kind="money"
+                      value={cell.amountPence ? (cell.amountPence / 100).toFixed(2) : ''}
+                      label={`${title} ${row.month} amount`}
+                      onCommit={(next) => editAmount(scheme, index, next)}
+                    />
+                  )}
+                </div>
+                <div className="income-card-slot">
+                  <span className="row-card-field-label">Status</span>
+                  <span>{!cell?.date ? <Badge>Not set</Badge> : cell.date <= asOf ? <Badge tone="green">Paid</Badge> : <Badge>Scheduled</Badge>}</span>
+                </div>
+              </div>
+            </article>
+          ))}
+          <article className="row-card income-total-card">
+            <strong>Total</strong>
+            <strong>{gbp(total)}</strong>
+          </article>
+        </div>
+      )}
       {rows.length === 0 && <Empty>{planned
         ? `No ${title} planned for ${year} — the plan runs to 2040.`
         : `No ${title} entries for ${year}. Add one below.`}</Empty>}
