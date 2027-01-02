@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2027.1.2.2] — 2 January 2027
+
+### Changed
+- Starling import open period follows the open month, phone top bar holds the back button and tab name, and shorter phone bottom tabs
+
 ## [2027.1.2.1] — 2 January 2027
 
 ### Changed

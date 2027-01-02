@@ -4,11 +4,23 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; builtAtTime: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2027.1.2.1",
-  "buildId": "ef163ae6129e",
+  "version": "2027.1.2.2",
+  "buildId": "4f9658301551",
   "builtAt": "2027-01-02",
-  "builtAtTime": "2027-01-02T13:47:38.545Z",
+  "builtAtTime": "2027-01-02T14:23:27.378Z",
   "releases": [
+    {
+      "version": "2027.1.2.2",
+      "date": "2 January 2027",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Starling import open period follows the open month, phone top bar holds the back button and tab name, and shorter phone bottom tabs"
+          ]
+        }
+      ]
+    },
     {
       "version": "2027.1.2.1",
       "date": "2 January 2027",

@@ -643,8 +643,8 @@
       0 4px 12px rgba(0, 0, 0, 0.18);
   }
   :root[data-theme='glass'] .mobile-tabs {
-    margin: 0 calc(10px + env(safe-area-inset-right)) calc(4px + max(env(safe-area-inset-bottom), 6px)) calc(10px + env(safe-area-inset-left));
-    padding: 3px 4px;
+    margin: 0 calc(10px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+    padding: 2px 4px;
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 28px;
     background: rgba(5, 11, 20, 0.50);
@@ -2155,7 +2155,7 @@ body::before {
   /* One fixed height and one fixed icon size, whatever the screen width: the
      bar used to rescale with the viewport, so the glyphs under the finger and
      the tab the tap opened could disagree. */
-  :root { --phone-tab-h: 44px; }
+  :root { --phone-tab-h: 36px; }
   /* The shell is exactly the part of the screen that is visible
      (App publishes --phone-viewport-h from window.visualViewport) and the tab
      bar is the last row inside it, so the home indicator cannot cut it off the
@@ -2179,27 +2179,27 @@ body::before {
   }
   .sidebar { display: none; }
   .main { padding-bottom: 0; }
-  /* Phone top bar: a single title strip — the back button sits on the title's
-     own line — then the lock badge, the month and year pickers and the icons in
-     one compact row. The subtitle stays on the desktop bar: on a phone the bar
-     is chrome, and a stacked title, subtitle and control row ate a fifth of the
-     screen. The command palette and theme switch live in the More sheet and
-     Settings, so they leave the bar to make room for the pickers. The top inset
-     keeps the title below the notch while the bar paints under the clock. */
+  /* Phone top bar: one compact bar holds the back button, the tab name, the
+     lock badge, the month and year pickers and the icons on a single line. The
+     subtitle stays on the desktop bar. The command palette and theme switch
+     live in the More sheet and Settings, so they leave the bar to make room for
+     the pickers. The top inset keeps the bar below the notch while it paints
+     under the clock. */
   .topbar {
-    height: auto; flex: 0 0 auto; flex-wrap: wrap; gap: 6px;
-    padding: calc(clamp(6px, 2vw, 10px) + env(safe-area-inset-top)) clamp(8px, 2.6vw, 12px) clamp(6px, 2vw, 10px);
-    padding-right: calc(clamp(8px, 2.6vw, 12px) + env(safe-area-inset-right));
-    padding-left: calc(clamp(8px, 2.6vw, 12px) + env(safe-area-inset-left));
+    height: auto; flex: 0 0 auto; flex-wrap: wrap; gap: 4px;
+    padding: calc(clamp(4px, 1.4vw, 8px) + env(safe-area-inset-top)) clamp(6px, 2vw, 10px) clamp(4px, 1.4vw, 8px);
+    padding-right: calc(clamp(6px, 2vw, 10px) + env(safe-area-inset-right));
+    padding-left: calc(clamp(6px, 2vw, 10px) + env(safe-area-inset-left));
   }
   .topbar-left {
-    flex: 1 1 100%; min-width: 0;
-    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px;
+    flex: 1 1 auto; min-width: 0;
+    display: flex; align-items: center; gap: 4px;
   }
-  .topbar-left .back-button { grid-area: 1 / 1; margin: 0; min-height: 26px; padding: 2px 9px; font-size: 12px; }
-  .topbar-left .view-title { grid-area: 1 / 2; min-width: 0; }
+  .topbar-left .back-button { flex: 0 0 auto; margin: 0; min-height: 28px; padding: 2px 6px; font-size: 12px; }
+  .topbar-left .view-title { flex: 1 1 auto; min-width: 0; font-size: clamp(14px, 3.8vw, 17px); }
   .topbar-left .view-sub { display: none; }
-  .topbar-right { flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 0; }
+  .topbar-right { flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 0; min-width: 0; }
+  .topbar-divider { display: none; }
   /* The phone keeps the search icon: the sheet no longer carries a search row,
      and the palette is the only way into a section the bar does not hold. */
   .topbar-right .theme-toggle { display: none; }
@@ -2208,14 +2208,17 @@ body::before {
   .topbar-right .year-picker { order: 2; }
   .topbar-right > .btn { order: 3; }
   .topbar .month-select {
-    min-width: 0; min-height: 30px;
-    padding: 2px 9px;
-    font-size: clamp(11px, 3.1vw, 13px); font-weight: 600; border-radius: 999px;
+    min-width: 0; min-height: 28px;
+    padding: 1px 4px;
+    font-size: clamp(10px, 2.9vw, 12px); font-weight: 600; border-radius: 999px;
   }
-  .topbar-right .month-picker { max-width: clamp(96px, 44vw, 180px); }
-  .topbar .badge { min-height: 30px; padding: 0 10px; font-size: clamp(11px, 3vw, 12.5px); }
-  .topbar-right > .btn { min-height: 30px; padding: 0 9px; border-radius: 999px; }
-  .view-title { font-size: clamp(17px, 4.4vw, 20px); }
+  .topbar .period-control { order: 1; flex: 0 1 auto; min-width: 0; padding: 2px; }
+  .topbar .period-control .month-select { padding: 1px 4px; }
+  .topbar-right .month-picker { max-width: 74px; }
+  .topbar-right .year-picker { max-width: 56px; }
+  .topbar .badge { min-height: 28px; padding: 0 6px; font-size: clamp(10px, 2.7vw, 11.5px); white-space: nowrap; }
+  .topbar-right > .btn { min-height: 28px; padding: 0 6px; border-radius: 999px; }
+  .topbar .icon-btn { width: 28px; min-width: 28px; }
   /* A small side gutter keeps the card borders and shadows off the screen edge. */
   .content {
     padding: 0 clamp(4px, 1.5vw, 8px) clamp(4px, 1.5vw, 8px);
@@ -2241,13 +2244,12 @@ body::before {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
-    margin: 0 6px 3px;
+    /* The bar floats above the home indicator: the safe-area inset sits in the
+       margin, not in the bar, so the capsule stays short on a Face ID phone. */
+    margin: 0 6px calc(2px + env(safe-area-inset-bottom));
     padding: 2px 4px;
     padding-right: max(4px, env(safe-area-inset-right));
     padding-left: max(4px, env(safe-area-inset-left));
-    /* The home indicator sits in this padding, and a phone with no inset still
-       keeps the labels off the glass edge. */
-    padding-bottom: max(env(safe-area-inset-bottom), 6px);
     border: 1px solid var(--line);
     border-radius: 16px;
     background: color-mix(in srgb, var(--panel) 90%, transparent);
@@ -2260,14 +2262,14 @@ body::before {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1px;
+    gap: 0;
     min-height: var(--phone-tab-h);
-    padding: 2px 2px;
+    padding: 1px 2px;
     border: 1px solid transparent;
     border-radius: 12px;
     background: transparent;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 9.5px;
     line-height: 1.1;
     transition: background 140ms ease, color 140ms ease;
   }
@@ -2363,7 +2365,7 @@ body::before {
   .mobile-tab { font-size: 10px; }
   /* The bottom bar does not scale with the width: a fixed icon box keeps each
      glyph centred in its tab, so the tab a tap opens is the one drawn under it. */
-  :root { --phone-icon: 18px; }
+  :root { --phone-icon: 16px; }
   .mobile-tab-icon { font-size: var(--phone-icon); display: inline-flex; align-items: center; justify-content: center; width: 1.4em; }
   .mobile-tab-icon svg { width: 1.12em; height: 1.12em; display: block; }
   /* More sheet: the sections the bar has no room for. It lifts off the tab bar,
@@ -2444,10 +2446,10 @@ body::before {
   /* The keyboard covers the tab bar, so the space held for it goes to the list
      instead of leaving a gap the menu gets cut short by. */
   .palette-backdrop[data-keyboard='true'] { padding-top: 8px; padding-bottom: 8px; }
-  /* The year and month are one segmented control on the phone too, and it takes
-     the control row instead of leaving two pickers to size themselves. */
-  .topbar .period-control { order: 1; flex: 1 1 auto; min-width: 0; }
-  .topbar .period-control .month-select { flex: 1 1 0; min-width: 0; max-width: none; }
+  /* The year and month are one segmented control in the same single bar as the
+     title; both pickers shrink before the bar wraps. */
+  .topbar .period-control { order: 1; flex: 0 1 auto; min-width: 0; }
+  .topbar .period-control .month-select { flex: 0 1 auto; min-width: 0; }
 }
 
 /* iOS zooms the whole page when a focused field renders under 16px, and it does

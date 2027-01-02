@@ -41,6 +41,38 @@ export function importOutOfWindow(date: string, lockCutoff: string, asOfDate: st
   return date < lockCutoff || date > importWindowEnd(asOfDate, today);
 }
 
+/**
+ * The first day of the open period for the month on screen. A locked month moves
+ * the start forward to the next open month, and the start never falls before
+ * the lock cutoff or after the end of the import window, so the open period
+ * matches the open month shown in the top bar.
+ */
+export function openPeriodStart(
+  isLocked: (year: number, month: number) => boolean,
+  year: number,
+  month: number,
+  lockCutoff: string,
+  importThrough: string,
+): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const monthStart = (y: number, m: number) => `${y}-${pad(m)}-01`;
+  let start = monthStart(year, month);
+  let y = year;
+  let m = month;
+  for (let step = 0; step < 36; step += 1) {
+    if (!isLocked(y, m)) { start = monthStart(y, m); break; }
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+    start = monthStart(y, m);
+  }
+  if (start < lockCutoff) start = lockCutoff;
+  if (start <= importThrough) return start;
+  // The month on screen is still ahead of the import window: the open month at
+  // the end of the window is the closest one that can take rows.
+  const throughStart = `${importThrough.slice(0, 7)}-01`;
+  return throughStart >= lockCutoff ? throughStart : lockCutoff;
+}
+
 export function backupFileProblem(bytes: number): string | null {
   if (!Number.isFinite(bytes) || bytes < 0) return 'That backup could not be read.';
   if (bytes === 0) return 'That backup is empty.';

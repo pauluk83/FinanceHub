@@ -16,6 +16,8 @@ import { currentStarlingBridge } from '../../starlingNative';
 
 type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
   ds: Dataset;
+  /** First day of the open period, matched to the open month in the top bar. */
+  periodStart: string;
   /** The reviewed rows already in the grid, so a rule can be applied at once. */
   staged: StageRow[];
   stageCandidates: (candidates: StageCandidate[], source: string, mode?: 'replace' | 'merge', refreshStarling?: boolean) => void;
@@ -31,7 +33,7 @@ type StarlingFeedProps = Pick<ViewProps, 'notify'> & {
  * import grid; it never writes to the budget itself.
  */
 export function StarlingFeedSection({
-  ds, notify, staged, stageCandidates, clearImportError, onFeedAccountChange, onSaveRules, onRemoveRules,
+  ds, periodStart, notify, staged, stageCandidates, clearImportError, onFeedAccountChange, onSaveRules, onRemoveRules,
 }: StarlingFeedProps) {
   const starlingBridge = useMemo(() => currentStarlingBridge() ?? undefined, []);
   const [bankToken, setBankToken] = useState('');
@@ -203,7 +205,7 @@ export function StarlingFeedSection({
         amountPence: row.amountPence,
         type: row.type,
         pending: row.pending,
-        outOfWindow: importOutOfWindow(row.date, ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
+        outOfWindow: importOutOfWindow(row.date, periodStart, ds.settings.asOfDate, todayIso()),
         // The account chosen beside the Starling account; a rule that names an
         // account still wins, and the owner can change any row in the grid.
         ...(feedInto ? { targetAccount: feedInto } : {}),
@@ -244,7 +246,7 @@ export function StarlingFeedSection({
     }
     await pullFeed(
       selected,
-      starlingFetchWindow(ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
+      starlingFetchWindow(periodStart, ds.settings.asOfDate, todayIso()),
       'manual',
     );
   };
@@ -273,7 +275,7 @@ export function StarlingFeedSection({
     pulledAccounts.current.add(bankAccountUid);
     void pullFeed(
       selected,
-      starlingLatestWindow(ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
+      starlingLatestWindow(periodStart, ds.settings.asOfDate, todayIso()),
       'auto',
     ).then((ok) => {
       if (!ok) pulledAccounts.current.delete(bankAccountUid);
@@ -412,7 +414,7 @@ export function StarlingFeedSection({
                 </button>
               </div>
               <div className="muted small">
-                The latest month is checked automatically when this page opens, so new settled and pending rows appear without a fetch. Fetch again to cover {dateUk(ds.settings.lockCutoff)} through today, or through the As-of date when that is later. Rows dated up to {dateUk(importThrough)} can be added; adding a row dated after the As-of date ({dateUk(ds.settings.asOfDate)}) moves that date forward, up to today. Pending rows are flagged in the grid because their amount or date can still move, and reversed items are left out. The balance figures are Starling’s own, not the ledger’s.
+                The latest month is checked automatically when this page opens, so new settled and pending rows appear without a fetch. Fetch again to cover {dateUk(periodStart)} through today, or through the As-of date when that is later. Rows dated up to {dateUk(importThrough)} can be added; adding a row dated after the As-of date ({dateUk(ds.settings.asOfDate)}) moves that date forward, up to today. Pending rows are flagged in the grid because their amount or date can still move, and reversed items are left out. The balance figures are Starling’s own, not the ledger’s.
               </div>
             </>
           )}

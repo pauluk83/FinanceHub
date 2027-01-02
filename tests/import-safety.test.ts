@@ -12,6 +12,7 @@ import {
   csvRowProblem,
   importOutOfWindow,
   importWindowEnd,
+  openPeriodStart,
 } from '../core/importLimits.ts';
 import { decodeBackupDataset, findUnsafeUrlField } from '../app/src/backup.ts';
 import { csvCell, toCsv } from '../app/src/format.ts';
@@ -67,6 +68,19 @@ test('the import window reaches today even when the As-of date lags behind', () 
   // ...but future-dated rows and rows before the lock cutoff are not.
   assert.equal(importOutOfWindow('2026-11-18', '2026-11-01', '2026-11-07', '2026-11-17'), true);
   assert.equal(importOutOfWindow('2026-10-31', '2026-11-01', '2026-11-07', '2026-11-17'), true);
+});
+
+test('the open period follows the open month shown in the top bar', () => {
+  const open = () => false;
+  const locked = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}` === '2026-12';
+  // January is open: the period starts on 1 January, not the December lock cutoff.
+  assert.equal(openPeriodStart(open, 2027, 1, '2026-12-01', '2027-01-02'), '2027-01-01');
+  // A locked month on screen moves the period to the next open month.
+  assert.equal(openPeriodStart(locked, 2026, 12, '2026-12-01', '2027-01-02'), '2027-01-01');
+  // The period never starts before the lock cutoff.
+  assert.equal(openPeriodStart(open, 2026, 3, '2026-11-01', '2027-01-02'), '2026-11-01');
+  // A month ahead of the import window uses the open month at the end of the window.
+  assert.equal(openPeriodStart(open, 2027, 2, '2026-12-01', '2027-01-02'), '2027-01-01');
 });
 
 test('row counting ignores the header and a trailing newline', () => {

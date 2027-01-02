@@ -5,7 +5,7 @@ import { dateTimeUk, dateUk, gbp, todayIso } from '../../format';
 import { detectDuplicates } from '../../../../core/importDedupe';
 import { scheduleChecker } from '../../../../core/importFlags';
 import {
-  countCsvRows, csvFileProblem, csvRowProblem, importOutOfWindow, importWindowEnd,
+  countCsvRows, csvFileProblem, csvRowProblem, importOutOfWindow, importWindowEnd, openPeriodStart,
 } from '../../../../core/importLimits';
 import { advanceAsOfToLatestTransaction, primaryAccountName } from '../../../../core/engine';
 import {
@@ -33,7 +33,7 @@ import { readStarterDraft, writeStarterDraft } from '../../starterSetup';
 /** One parser for the built-in path and the column-mapping wizard. */
 const parseCsv = (text: string, delimiter: CsvDelimiter = ',') => parseDelimited(text, delimiter);
 
-export function ImportView({ ds, update, go, notify, userId, workspace: workspaceMode }: ViewProps) {
+export function ImportView({ ds, engine, month, year, update, go, notify, userId, workspace: workspaceMode }: ViewProps) {
   const [staging, setStaging] = useState<StageRow[]>([]);
   // The row whose checkbox was just toggled; focus follows it to its new group.
   const [toggleFocus, setToggleFocus] = useState<string | null>(null);
@@ -54,6 +54,15 @@ export function ImportView({ ds, update, go, notify, userId, workspace: workspac
   // Imports run to today even when the As-of date has not caught up yet; adding a
   // row dated after it moves the As-of date forward (never past today).
   const importThrough = importWindowEnd(ds.settings.asOfDate, todayIso());
+  // The open period follows the open month shown in the top bar, not the lock
+  // cutoff that can still point at the month before.
+  const periodStart = openPeriodStart(
+    (y, m) => engine.monthlySummary(y, m).locked,
+    year,
+    month,
+    ds.settings.lockCutoff,
+    importThrough,
+  );
   const duplicateCount = staging.filter((r) => r.duplicateWith).length;
   const outsideCount = staging.filter((r) => r.outOfWindow).length;
   const ready = staging.filter(isReadyToAdd);
@@ -304,7 +313,7 @@ export function ImportView({ ds, update, go, notify, userId, workspace: workspac
     const candidates: Array<Omit<StageRow, 'duplicateWith' | 'add'>> = mapped.map((row, index) => ({
       id: `stage_${index + 1}`,
       ...row,
-      outOfWindow: importOutOfWindow(row.date, ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
+      outOfWindow: importOutOfWindow(row.date, periodStart, ds.settings.asOfDate, todayIso()),
     }));
     stageCandidates(candidates, name);
   };
@@ -386,7 +395,7 @@ export function ImportView({ ds, update, go, notify, userId, workspace: workspac
     const candidates: Array<Omit<StageRow, 'duplicateWith' | 'add'>> = rows.map((row, index) => ({
       id: `mapped_${index + 1}`,
       ...row,
-      outOfWindow: importOutOfWindow(row.date, ds.settings.lockCutoff, ds.settings.asOfDate, todayIso()),
+      outOfWindow: importOutOfWindow(row.date, periodStart, ds.settings.asOfDate, todayIso()),
     }));
     stageCandidates(candidates, fileName || 'Mapped CSV');
     setMappingOpen(false);
@@ -640,7 +649,7 @@ export function ImportView({ ds, update, go, notify, userId, workspace: workspac
           <input className="input" type="file" accept=".csv,.pdf,text/csv,application/pdf" onChange={(e) => onFile(e.target.files?.[0])} />
           <span className="muted small">{fileName || 'Choose a bank CSV export or PDF statement'}</span>
           <div className="toolbar-spacer" />
-          <Badge tone="blue">Open period {dateUk(ds.settings.lockCutoff)} → {dateUk(importThrough)}</Badge>
+          <Badge tone="blue">Open period {dateUk(periodStart)} → {dateUk(importThrough)}</Badge>
         </div>
         <div className="metric-list">
           <div className="metric"><span>Source rows</span><strong>{staging.length}</strong></div>
@@ -692,7 +701,7 @@ export function ImportView({ ds, update, go, notify, userId, workspace: workspac
             </div>
             <div className="toolbar" style={{ borderTop: '1px solid var(--line)' }}>
               <span className="muted small">
-                Rows before {dateUk(ds.settings.lockCutoff)} or after {dateUk(importThrough)} cannot be added.
+                Rows before {dateUk(periodStart)} or after {dateUk(importThrough)} cannot be added.
               </span>
               <div className="toolbar-spacer" />
               <button
@@ -863,6 +872,7 @@ export function ImportView({ ds, update, go, notify, userId, workspace: workspac
 
       <StarlingFeedSection
         ds={ds}
+        periodStart={periodStart}
         notify={notify}
         staged={staging}
         stageCandidates={stageCandidates}

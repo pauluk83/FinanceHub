@@ -15,26 +15,29 @@ test('phone text scales with the display instead of sitting at the desktop size'
 });
 
 test('the bottom tab bar keeps one compact size so taps land on the icon under the finger', () => {
-  assert.match(phone, /--phone-icon:\s*18px;/);
-  assert.match(phone, /--phone-tab-h:\s*44px;/, 'the tab keeps the 44px iPhone touch target instead of the old 58px bar');
+  assert.match(phone, /--phone-icon:\s*16px;/);
+  assert.match(phone, /--phone-tab-h:\s*36px;/, 'the tab keeps a short bar so pages show more');
   assert.match(phone, /\.mobile-tab \{[^}]*min-height: var\(--phone-tab-h\);/s);
   assert.match(phone, /\.mobile-tab-icon \{ font-size: var\(--phone-icon\)/);
   assert.doesNotMatch(phone, /\.mobile-tab-icon \{ font-size: clamp\(/);
   assert.doesNotMatch(phone, /\.mobile-tab \{ font-size: clamp\(/);
+  assert.match(phone, /\.mobile-tabs \{[^}]*margin: 0 6px calc\(2px \+ env\(safe-area-inset-bottom\)\)/, 'the home-indicator inset sits in the margin, not in the tall bar');
 });
 
 test('the phone shell paints under the status bar but keeps the title clear', () => {
-  assert.match(phone, /padding: calc\(clamp\(6px, 2vw, 10px\) \+ env\(safe-area-inset-top\)\)/);
+  assert.match(phone, /padding: calc\(clamp\(4px, 1\.4vw, 8px\) \+ env\(safe-area-inset-top\)\)/);
 });
 
-test('the phone toolbar is one title strip over one control row', () => {
-  // Back sits on the title's line and the subtitle is desktop-only, so the bar
-  // no longer takes a stacked title, subtitle and controls' worth of the screen.
-  assert.match(phone, /\.topbar-left \{[^}]*display: grid; grid-template-columns: auto minmax\(0, 1fr\)/);
-  assert.match(phone, /\.topbar-left \.back-button \{ grid-area: 1 \/ 1;/);
-  assert.match(phone, /\.topbar-left \.view-title \{ grid-area: 1 \/ 2;/);
+test('the phone toolbar is one bar with the back button and tab name beside the pickers', () => {
+  // Back, title, lock badge, month, year and icons share one compact bar so the
+  // top chrome does not take a second row of the screen.
+  assert.match(phone, /\.topbar-left \{[^}]*display: flex; align-items: center; gap: 4px;/);
+  assert.match(phone, /\.topbar-left \.back-button \{ flex: 0 0 auto;/);
+  assert.match(phone, /\.topbar-left \.view-title \{ flex: 1 1 auto; min-width: 0;/);
   assert.match(phone, /\.topbar-left \.view-sub \{ display: none; \}/);
-  assert.match(phone, /\.topbar \.badge \{ min-height: 30px;/);
+  assert.match(phone, /\.topbar-right \{[^}]*flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 0; min-width: 0; \}/);
+  assert.match(phone, /\.topbar \.badge \{ min-height: 28px;/);
+  assert.match(phone, /\.topbar-divider \{ display: none; \}/);
 });
 
 test('the shell fits the view the web view is actually painted in', () => {

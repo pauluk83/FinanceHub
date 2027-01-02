@@ -145,7 +145,7 @@ test('the phone chrome floats like iOS 26', () => {
   // viewport that a full-bleed WKWebView makes taller than the screen, which is
   // what pushed its labels under the bottom edge of the phone.
   assert.match(css, /[.]app \{[\s\S]*?grid-template-rows: minmax\(0, 1fr\) auto;[\s\S]*?height: var\(--phone-viewport-h, 100dvh\);\s*\}/, 'the tab bar is the last row of the visible shell');
-  assert.match(css, /[.]mobile-tabs \{[^}]*padding-bottom: max\(env\(safe-area-inset-bottom\), 6px\)/, 'the labels stay clear of the home indicator and the screen edge');
+  assert.match(css, /[.]mobile-tabs \{[^}]*margin: 0 6px calc\(2px \+ env\(safe-area-inset-bottom\)\)/, 'the bar floats above the home indicator instead of growing with it');
   assert.match(css, /:root\[data-theme='glass'\] [.]mobile-tabs \{[^}]*margin: 0 calc\(10px \+ env\(safe-area-inset-right\)\)[\s\S]*?border-radius: 28px;[\s\S]*?-webkit-backdrop-filter: blur\(42px\)/, 'the tab bar is a glass capsule above the home indicator');
   assert.match(css, /:root\[data-theme='glass'\] [.]topbar \{[^}]*margin: calc\(env\(safe-area-inset-top\) \+ 4px\)[^}]*border-radius: 22px;/, 'the toolbar floats as the same glass capsule');
   assert.match(css, /:root\[data-theme='glass'\] [.]topbar \{[^}]*padding: 6px 10px;/, 'the capsule keeps a compact padding');
