@@ -3,7 +3,8 @@
 Local-first household budget: a Windows app (Electron + React) and a hosted web build
 (Cloudflare Pages + Supabase), sharing one calculation engine and one budget document.
 
-Current release **2027.1.1**. Live at <https://financehub-uk.pages.dev/>.
+Current release **2027.1.2** (tag `v2027.1.2`, 2 January 2027). Live at
+<https://financehub-uk.pages.dev/>.
 
 The `ios/` WKWebView shell is built with xtool on WSL outside `npm run release`: the
 release command copies the hosted bundle into the app, and every release rebuilds the
@@ -26,9 +27,16 @@ compliance pack and the security hardening are all delivered and released. The p
 gate has been signed off, so what is left of the plan is narrowing the build's surface and
 closing the remaining owner gates.
 
-What remains is not feature work. It is the owner-gated Store publication in §7. Passkey
-sign-up and sign-in, the independent penetration test and beta testing are closed
-(2 January 2027).
+The latest build includes the guided month-end check in Month end. It walks through
+unmatched bills, gaps in imports and balance drift from Data health. The unsigned IPA
+plus Sideloadly is the one iPhone path.
+
+The working tree (not yet released) narrows the build surface: the unused bridge shell,
+the Future iOS test build, the Microsoft Store package and the one-off setup and smoke
+scripts are removed.
+
+What remains is not feature work. Passkey sign-up and sign-in, the independent
+penetration test and beta testing are closed (2 January 2027).
 
 ---
 
@@ -60,7 +68,7 @@ test proving the previous figures are unchanged, in the same release.
 | Desktop shell | `electron/main.cjs`, `preload.cjs` | Secure storage (DPAPI/Keychain), OAuth callback, bank-feeds IPC, updater |
 | Web app | `app/src/**` | React 19, lazy views, one `App.tsx` shell |
 | Storage adapters | `app/src/store.ts` | Electron secure store, hosted IndexedDB (localStorage fallback), demo in memory |
-| Cloud | Supabase (`db/migrations/postgres/0001–0006`) | `settings` document per user, backup bucket, `user_devices`, push subscriptions, RLS per owner |
+| Cloud | Supabase (`db/migrations/postgres/0001–0007`) | `settings` document per user, backup bucket, `user_devices`, push subscriptions, people portals, RLS per owner |
 | Hosting | Cloudflare Pages `financehub-uk` | Static `dist-web/`, `_headers`, installer published as a GitHub Release asset |
 
 Rules: the document is the single source of truth; every mutation goes through the update
@@ -99,13 +107,20 @@ What holds today, and what a change must not weaken:
 
 `npm run release -- "note"` is the only supported way to ship. It sets the version from the
 date, regenerates the application changelog from `CHANGELOG.md`, builds the Windows installer
-and the hosted bundle, deploys to Pages and verifies the live bundle matches.
+and the hosted bundle, copies the hosted bundle into the iPhone app, deploys to Pages and
+verifies the live bundle matches.
+
+Every release updates three targets: the hosted web build, the Windows installer and the
+iPhone app. After the release command, build the iPhone app with xtool in WSL and run
+`npm run ios:package -- --skip-bundle --skip-build` to write the unsigned IPA. Report the
+IPA path and SHA-256 for Sideloadly; do not install it automatically.
 
 - Version is the release date (`YYYY.M.D`). Later builds the same day add `.1`, `.2`,
   and so on, each with its own changelog section and tag; never move or reuse a tag.
 - Never hand-edit `CHANGELOG.md` headings or `app/src/appChangelog.generated.ts`.
 - The installer is a GitHub Release asset built by `.github/workflows/release.yml` from the
   `v<version>` tag; it never goes to the web host.
+- Only the newest two Windows installers and two iPhone IPAs are kept locally.
 - Gates: `npm test`, `npx tsc -p app/tsconfig.json --noEmit`, `npm run release:check`.
   `release:check` needs the tag at `HEAD`, so commit and tag each new build. Never move
   or reuse a tag; same-day builds get their own `.x` version.
@@ -115,7 +130,7 @@ and the hosted bundle, deploys to Pages and verifies the live bundle matches.
 ## 6. Verification
 
 ```
-npm test                                  # full suite (667)
+npm test                                  # full suite (983)
 npx tsc -p app/tsconfig.json --noEmit     # typecheck
 npm run release:check                     # release + live parity
 npm run test:e2e                          # Playwright: demo flows + responsive guard
@@ -135,15 +150,15 @@ and packages the unsigned IPA through the WSL mux relay documented in `ios/READM
 owner installs it with Sideloadly on Windows, and the first-launch trust prompt is the
 owner's step.
 
-**Still honestly open:** an Android device pass.
-
 ---
 
 ## 7. The plan
 
 Points are numbered in the order they were decided, not strictly by when they can start, and
-finished points are deleted, so the numbers are not consecutive. Point 7 is built and waits on
-the owner's Partner Center identity.
+finished points are deleted, so the numbers are not consecutive.
+
+No open build point or check remains. The Microsoft Store target is removed, so there is
+no store submission on this plan.
 
 ### Point 1 — Unattended build work: **done**
 
@@ -158,37 +173,6 @@ guard. Plan truth is this rewrite.
 The measurement that needed a signed-in session was left to the private-use gate, and is now
 closed with it.
 
-### Point 7 — Microsoft Store packaging: prepared, publication owner-gated
-
-Added 2026-11-23. A separate AppX target builds a Store package without touching the
-GitHub NSIS release: `npm run dist:store` writes to `release-store/`, uses only the blank
-seed, hides the GitHub updater, and derives a four-part AppX version from the release
-version, using `STORE_REVISION` only when it has three parts. The Partner Center identity comes from the gitignored
-`store/identity.json`; the build validates it before packaging. See `docs/STORE.md` for the
-build, WACK package check and submission steps.
-
-Owner work: reserve the FinanceHub name in Partner Center, copy its exact Identity Name,
-Publisher and Publisher display name into `store/identity.json`, replace the sample AppX
-tile assets, then run the WACK pre-check and submit manually. The build does not upload or
-publish. The Store package has its own app-data folder, so moving an existing NSIS budget
-requires the normal backup/restore flow.
-
-Exit: the AppX installs under the reserved identity, opens in Store mode with no GitHub
-updater, WACK reports no FAIL, and the owner submits the listing (or records a dated
-decision to defer it).
-
----
-
-## 8. Outside this plan
-
-- Split/merge transactions — changes money rules across every balance; needs its own release
-  with a parity proof.
-- Native iOS — a `WKWebView` shell around the hosted app already lives in `ios/`, built
-  with xtool on WSL and outside `npm run release`. Porting the ledger engine itself still
-  needs macOS/Xcode and an Apple Developer account.
-- Secure bank linking — stays CSV/owner-only desktop feeds until the FCA/Open Banking gate
-  (C-4) clears; no provider contract, no public linking.
-- Receipt OCR and PDF statement import.
 
 ---
 
@@ -202,9 +186,8 @@ decision to defer it).
   completed and closed 2 January 2027; ICO exemption recorded with its reason.
 - Owner-only private use as the launch route; beta testing closed 2 January 2027; support
   through in-app Feedback, security contact `pauluk83+financehub@gmail.com`.
-- Distribution is a direct Windows download plus a prepared Microsoft Store AppX path;
-  Store publication is owner-gated and no listing is submitted yet. No iOS listing either:
-  the only iOS build is the owner's own xtool install.
+- Distribution is a direct Windows download. No iOS listing: the only iOS build is the
+  owner's own xtool install.
 - Transactions use one category plus up to eight free-form tags; alerts are in-app first.
 - Backups are encrypted and versioned with seven restore points; audit is per-record history
   plus trash/undo.

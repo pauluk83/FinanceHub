@@ -115,8 +115,6 @@ import { queueQuickAdd, type QuickAddDraft } from './quickAdd';
 import { onPrintFailure } from './print';
 import { starterSetupActive, subscribeStarterDraft } from './starterSetup';
 import { PhoneMore } from './phoneMore';
-const BridgeShell = lazy(() => import('./bridge/BridgeShell').then((m) => ({ default: m.BridgeShell })));
-import { BRIDGE_PREFERENCE_KEY, readBridgeChoice, writeBridgeChoice } from './bridge/bridgeMode';
 
 // Hovering or focusing a menu item starts its screen download before the click,
 // so moving between sections is instant without loading every screen up front.
@@ -598,8 +596,8 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   // The year being viewed is separate from the configured target year, so
   // history and imported later years can be inspected without rolling over.
   const [activeYear, setActiveYear] = useState(() => state.dataset.settings.targetYear);
-  // The keyboard and the bridge strip share one month rule: December steps into
-  // January of the next year, and January steps back into December.
+  // The keyboard month steps share one rule: December steps into January of the
+  // next year, and January steps back into December.
   const monthRef = useRef(month);
   monthRef.current = month;
   const yearRef = useRef(activeYear);
@@ -635,9 +633,6 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   const [rail, setRail] = useState(() => {
     try { return window.localStorage.getItem('financehub.rail.v1') === '1'; } catch { return false; }
   });
-  // The bridge is a second shell for the same budget. It is a device choice
-  // like the theme, so it never enters the dataset or the changelog.
-  const [bridge, setBridge] = useState(() => readBridgeChoice() === 'bridge');
   const toggleRail = () => {
     setRail((current) => {
       const next = !current;
@@ -884,16 +879,6 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // A second window that switches the interface re-renders this one too.
-  useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== BRIDGE_PREFERENCE_KEY && event.key !== null) return;
-      setBridge(readBridgeChoice() === 'bridge');
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
-
   useEffect(() => {
     const refresh = () => setFeedbackItems(readFeedbackForOwner(user.id));
     refresh();
@@ -1046,11 +1031,6 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   const notify = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast((current) => (current === message ? null : current)), 2800);
-  };
-
-  const setBridgeMode = (on: boolean) => {
-    if (!writeBridgeChoice(on ? 'bridge' : 'standard')) notify('The interface choice could not be saved on this device');
-    setBridge(on);
   };
 
   // The iPhone shell writes exports and report PDFs itself, so a failure there
@@ -1245,8 +1225,6 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
     purgeSyncConflicts: sync.purgeConflicts,
     syncHealth: sync.enabled ? { phase: sync.phase, pending: sync.pending, message: sync.message, lastSyncedAt: sync.lastSyncedAt } : undefined,
     onOpenDemo,
-    bridgeMode: bridge,
-    setBridgeMode,
   };
 
   // Keep Setup in the menu while the starter wizard is unfinished, even after
@@ -1271,28 +1249,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   const currentGroup = visibleNav.find((group) => group.items.some((item) => item.id === view))?.group
     ?? defaultNavItems(state.dataset).find((item) => item.id === view)?.group;
   const locked = engine.monthlySummary(activeYear, month).locked;
-  // The same condition guards the standard top bar and the bridge panel.
   const canLockNow = Boolean((deviceOnly && appLock) || helloEnabled);
-  // The bridge's telemetry panel reads the same engine as the dashboard, so the
-  // two can never disagree about the month.
-  const bridgeTelemetry = useMemo(() => {
-    // The standard interface never shows the panel, so it never pays for it.
-    if (!bridge) return null;
-    const summary = engine.monthlySummary(activeYear, month);
-    const board = engine.dashboard(activeYear, month);
-    return {
-      income: summary.incomePence,
-      expenses: summary.expensesPence,
-      net: summary.netPence,
-      ytdNet: engine.yearToDate(activeYear, month).netPence,
-      accounts: board.totalAccountBalancePence,
-      owed: board.totalOwedPence,
-      cardUse: board.cardUtilisation,
-      bills: board.bills.length,
-      billsDue: board.billsTotalPence,
-      locked: summary.locked,
-    };
-  }, [bridge, engine, activeYear, month]);
   const syncBadge = saveError
     ? { label: 'Not saved', tone: 'danger', title: `Changes are not being saved. ${saveError}` }
     : syncStatusLabel(sync);
@@ -1416,46 +1373,13 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
   );
 
   return (
-    <div className={bridge ? 'app bridge' : rail ? 'app rail' : 'app'} data-view={view} data-group={currentGroup ?? 'deck'}>
+    <div className={rail ? 'app rail' : 'app'} data-view={view} data-group={currentGroup ?? 'deck'}>
       {navTip && (
         <div className="nav-tooltip" role="tooltip" style={{ top: navTip.top, left: navTip.left }}>
           <strong>{navTip.label}</strong>
           <span>{navTip.text}</span>
         </div>
       )}
-      {bridge ? (
-        <Suspense fallback={<AuthLoading />}>
-        <BridgeShell
-          nav={visibleNav}
-          currentId={current.id}
-          currentLabel={current.label}
-          onNavigate={navigate}
-          onBack={goBack}
-          hasHistory={viewHistory.length > 0}
-          month={month}
-          year={activeYear}
-          years={yearOptions}
-          setYear={setActiveYear}
-          onStepMonth={stepMonth}
-          telemetry={bridgeTelemetry!}
-          status={syncBadge}
-          unread={notificationUnread}
-          onSearch={openPalette}
-          onAlerts={() => navigate('alerts')}
-          onSettings={() => navigate('settings')}
-          onFeedback={demo ? undefined : () => setFeedbackTab(feedbackUnread > 0 ? 'inbox' : 'send')}
-          feedbackUnread={feedbackUnread}
-          onExit={() => setBridgeMode(false)}
-          onLock={canLockNow ? lockNow : undefined}
-          skipLabel={t('a11y.skip')}
-          version={APP_VERSION}
-        >
-          {notices}
-          {viewPanel}
-        </BridgeShell>
-        </Suspense>
-      ) : (
-        <>
       <aside className="sidebar">
         <div className="sidebar-brand">
           <div className="brand">
@@ -1475,7 +1399,7 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
               <span aria-hidden="true">{rail ? '»' : '«'}</span>
             </button>
           </div>
-          <div className="deck-line" title={`Build ${APP_BUILD.buildId} · built ${APP_BUILD.builtAt.slice(0, 10)}`}>
+          <div className="deck-line" title={`Version ${APP_VERSION} · Build ${APP_BUILD.buildId} · built ${APP_BUILD.builtAt.slice(0, 10)}`}>
             <span className="deck-pulse" aria-hidden="true" />
             <span>build {APP_BUILD.buildId}</span>
             <span className="deck-ver">{APP_BUILD.builtAt.slice(0, 10)}</span>
@@ -1728,8 +1652,6 @@ function FinanceHubLoaded({ user, onSignOut, localAccount, demo = false, onChoos
           onNavigate={(id) => { setMoreOpen(false); navigate(id); }}
           onClose={() => setMoreOpen(false)}
         />
-      )}
-        </>
       )}
 
       {palette && (

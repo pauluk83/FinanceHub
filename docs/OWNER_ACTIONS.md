@@ -265,9 +265,9 @@ the repository, a build, a chat message or the app.
    session (checked by the Pages function); local and demo workspaces use a random device
    key so they can still use the agent without signing in.
 3. Put the key in the gitignored `.env` as `CAMELRUN_API_KEY=...` (or set it in the shell
-   for one command) and run `npm run ai:setup`. This verifies the key and creates or
-   updates the `financehub-budget-assistant` definition on camelRun. Each FinanceHub
-   workspace then gets its own keyed agent from that definition on first use.
+   for one command). Keep the `financehub-budget-assistant` definition in the camelRun
+   console. Each FinanceHub workspace then gets its own keyed agent from that definition
+   on first use.
 4. Store the same key as the Cloudflare Pages secret so the hosted `/api/ai/*` function can
    reach camelRun. Do not paste it into a file or command line argument that is logged:
    `npx wrangler pages secret put CAMELRUN_API_KEY --project-name financehub-uk` (wrangler

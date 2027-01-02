@@ -3,11 +3,10 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { hydrateBrowserStore } from './store';
 import { hydrateIdbCache } from './idbStore';
-import { BUNDLED_APP, HOSTED_WEB, STORE_BUILD } from './runtime';
+import { BUNDLED_APP, HOSTED_WEB } from './runtime';
 import { isDesktopShell } from './desktopNotifications';
 import { recordCrash } from './crashJournal';
 import './theme.css';
-import './bridge/bridge.css';
 
 const AppUpdatePrompt = lazy(() => import('./views/appUpdate').then((m) => ({ default: m.AppUpdatePrompt })));
 
@@ -94,7 +93,7 @@ async function start() {
     <React.StrictMode>
       <AppErrorBoundary>
         <App />
-        {STORE_BUILD || !isDesktopShell() ? null : (
+        {!isDesktopShell() ? null : (
           <OptionalChunkBoundary>
             <Suspense fallback={null}><AppUpdatePrompt /></Suspense>
           </OptionalChunkBoundary>

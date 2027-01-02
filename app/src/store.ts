@@ -17,7 +17,6 @@ import type { EncryptedVault } from './vault';
 import { randomId } from '../../core/ids.ts';
 import { DEFAULT_THEME, isThemeChoice } from './themePreference.ts';
 import { THEME_PREFERENCE_PREFIX } from './themeKeys.ts';
-import { BRIDGE_PREFERENCE_KEY } from './bridge/bridgeMode.ts';
 
 export interface AppState {
   version: 1;
@@ -198,8 +197,7 @@ export function hostedKeysToClear(keys: string[], outboxRaw: string | null): str
   if (hostedClearBlocked(outboxRaw)) return [];
   return keys.filter((key) => key.startsWith('financehub.')
     && !KEPT_ON_SIGN_OUT.some((prefix) => key.startsWith(prefix))
-    && !key.startsWith(THEME_PREFERENCE_PREFIX)
-    && key !== BRIDGE_PREFERENCE_KEY);
+    && !key.startsWith(THEME_PREFERENCE_PREFIX));
 }
 
 /**

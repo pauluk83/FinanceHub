@@ -22,7 +22,7 @@ import {
 
 const MOVABLE_GROUPS = NAV_GROUPS;
 
-export function MenuLayoutSection({ ds, update, notify, bridgeMode, setBridgeMode }: Pick<ViewProps, 'ds' | 'update' | 'notify' | 'bridgeMode' | 'setBridgeMode'>) {
+export function MenuLayoutSection({ ds, update, notify }: Pick<ViewProps, 'ds' | 'update' | 'notify'>) {
   const layout = navLayout(ds);
   const hidden = layout.hidden ?? [];
   const items = defaultNavItems(ds);
@@ -161,28 +161,6 @@ export function MenuLayoutSection({ ds, update, notify, bridgeMode, setBridgeMod
         <div className="toolbar-spacer" />
         <button className="btn ghost sm" onClick={showAll} disabled={hiddenCount === 0 && loginHidden.length === 0}>Show all</button>
         <button className="btn ghost sm" onClick={reset} disabled={changes === 0 && loginHidden.length === 0}>Reset layout</button>
-      </div>
-
-      {/* The interface is a device preference, not budget data: it changes the
-          shell and the way pages are reached, never a figure. */}
-      <div className="toolbar" style={{ borderBottom: 0 }}>
-        <strong className="small">Interface</strong>
-        <span className="muted small">
-          The bridge is the futuristic test layout: a sector console, a station map and a telemetry panel
-          instead of the sidebar and the phone tab bar. A sideways swipe moves through the open sector.
-        </span>
-      </div>
-      <div className="inline-form" style={{ borderTop: 0 }}>
-        <Field label="Bridge interface" hint="Saved on this device. Switch back at any time.">
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 34 }}>
-            <input
-              type="checkbox"
-              checked={Boolean(bridgeMode)}
-              onChange={(event) => setBridgeMode?.(event.target.checked)}
-            />
-            <span>{bridgeMode ? 'On — bridge console' : 'Off — standard layout'}</span>
-          </label>
-        </Field>
       </div>
 
       {/* The sign-in page renders before any budget loads, so these are saved on

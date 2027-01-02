@@ -4,8 +4,8 @@
  *
  *   node scripts/prune-builds.mjs [--dry-run]
  *
- * A release version can have several iPhone files (unsigned, signed, Future),
- * so the limit counts versions, not files. Sidecars for a kept version stay;
+ * Each version can have an IPA and its provenance sidecar, so the limit counts
+ * versions, not files. Sidecars for a kept version stay;
  * sidecars for a removed version go with it. The download tools in
  * release/ios (Sideloadly, iTunes) are never touched.
  */
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const KEEP = 2;
 const WINDOWS_BUILD = /^FinanceHub-Setup-(\d{4}\.\d{1,2}\.\d{1,2}(?:\.[1-9]\d*)?)\.exe(?:\.blockmap)?$/;
-const IPHONE_BUILD = /^FinanceHub-(\d{4}\.\d{1,2}\.\d{1,2}(?:\.[1-9]\d*)?)(?:-signed|-Future)?\.ipa(?:\.json)?$/;
+const IPHONE_BUILD = /^FinanceHub-(\d{4}\.\d{1,2}\.\d{1,2}(?:\.[1-9]\d*)?)\.ipa(?:\.json)?$/;
 
 function compareVersions(a, b) {
   const left = a.split('.').map(Number);

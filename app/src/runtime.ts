@@ -8,6 +8,3 @@ export const HOSTED_WEB = import.meta.env.VITE_HOSTED_WEB === '1';
  * it turns off the service worker, which must never serve an older bundled build.
  */
 export const BUNDLED_APP = (typeof window !== 'undefined' ? window.location?.hostname : undefined) === '127.0.0.1';
-
-/** True only for the Microsoft Store (AppX) renderer build. */
-export const STORE_BUILD = import.meta.env.VITE_STORE_BUILD === '1';

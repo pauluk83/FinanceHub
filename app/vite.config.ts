@@ -50,14 +50,8 @@ export default defineConfig(({ command, mode }) => {
   const supabaseUrl = env.VITE_SUPABASE_URL?.trim() || PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY?.trim() || PUBLIC_SUPABASE_ANON_KEY;
   const buildEnv = { ...env, VITE_SUPABASE_URL: supabaseUrl, VITE_SUPABASE_ANON_KEY: supabaseAnonKey };
-  // The bridge test build serves the same hosted bundle, with the console
-  // interface switched on for a device that has not chosen one yet.
-  const bridgeTest = mode === 'future';
-  const hosted = mode === 'hosted' || bridgeTest || env.VITE_HOSTED_WEB === '1';
-  // A Store package is a public build: it must never contain the owner's private
-  // workbook, and it gets its updates from the Microsoft Store instead of GitHub.
-  const store = mode === 'store' || env.VITE_STORE_BUILD === '1';
-  const privateSeed = usesPrivateWorkbook({ hosted, store, hasPrivateWorkbook });
+  const hosted = mode === 'hosted' || env.VITE_HOSTED_WEB === '1';
+  const privateSeed = usesPrivateWorkbook({ hosted, hasPrivateWorkbook });
   const publicSeed = !privateSeed;
   const dataAliases = [
     workbookAlias(privateSeed, { webSeed, privateWorkbook }),
@@ -69,18 +63,12 @@ export default defineConfig(({ command, mode }) => {
   if (hosted && (!supabaseUrl || !supabaseAnonKey)) {
     console.warn('Hosted build: the public Supabase client configuration is missing; the login screen will show the setup notice.');
   }
-  if (store && hasPrivateWorkbook) {
-    console.warn('Store build: using the blank web seed and the public data fixes; the private workbook is excluded.');
-  }
-
   return {
     root: appRoot,
     envDir: projectRoot,
     base: hosted ? '/' : './',
     define: {
       'import.meta.env.VITE_HOSTED_WEB': JSON.stringify(hosted ? '1' : '0'),
-      'import.meta.env.VITE_STORE_BUILD': JSON.stringify(store ? '1' : '0'),
-      'import.meta.env.VITE_BRIDGE_DEFAULT': JSON.stringify(bridgeTest || env.VITE_BRIDGE_DEFAULT === '1' ? '1' : '0'),
       // One version for the web build and the Electron shell, taken from package.json.
       __APP_VERSION__: JSON.stringify(appVersion),
     },

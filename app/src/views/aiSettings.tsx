@@ -116,7 +116,7 @@ export function AiSettings({ userId, workspace, go, notify }: Pick<ViewProps, 'u
             ) : (
               <>
                 The hosted agent is not set up on this site yet. Add the camelRun tenant key as the Cloudflare Pages secret{' '}
-                <code>CAMELRUN_API_KEY</code>, then run <code>npm run ai:setup</code> once and check again.
+                <code>CAMELRUN_API_KEY</code>, then check again.
               </>
             )}
           </div>

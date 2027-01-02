@@ -9,7 +9,6 @@
  *   npm run ios:package -- --skip-bundle --skip-build
  *                                       package release/ios/FinanceHub-<version>.ipa only
  *   node scripts/ios-install.mjs         local dev helper: bundle, build, attach, install
- *   node scripts/ios-install.mjs -- --future  package the bridge test interface
  *
  * USB is handled here: if WSL cannot see the phone, this runs
  * scripts/ios-usb-attach.ps1 elevated, which finds the Apple device's bus id,
@@ -43,16 +42,13 @@ const flags = new Set(process.argv.slice(2));
 const skipBundle = flags.has('--skip-bundle');
 const skipBuild = flags.has('--skip-build');
 const packageOnly = flags.has('--package-only');
-// --future builds the bridge test interface into the app and packages it under
-// a separate IPA name, so the release IPA is never replaced by a test build.
-const future = flags.has('--future');
 const launch = !flags.has('--no-launch');
 const shot = !flags.has('--no-shot');
 
 const root = process.cwd();
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const appPath = join(root, 'ios', 'FinanceHub', 'xtool', 'FinanceHub.app');
-const ipaNameFor = (bridge) => `FinanceHub${bridge ? '-Future' : ''}-${pkg.version}.ipa`;
+const ipaName = `FinanceHub-${pkg.version}.ipa`;
 
 /** `D:\finance` → `/mnt/d/finance`, so WSL sees the same checkout. */
 function wslPath(winPath) {
@@ -313,8 +309,7 @@ function findBundledWebIndex(dir) {
  * fail here rather than be published as the current build.
  */
 function makeIpa() {
-  const IPA_NAME = ipaNameFor(future);
-  const ipaPath = join(root, 'release', 'ios', IPA_NAME);
+  const ipaPath = join(root, 'release', 'ios', ipaName);
   const stampPath = `${ipaPath}.json`;
   // Never let a previous package for this version stand in for the current build.
   for (const file of [ipaPath, stampPath]) {
@@ -358,7 +353,7 @@ function makeIpa() {
     'cd /tmp/financehub-ipa',
     'zip -qry /tmp/FinanceHub.ipa Payload',
     `mkdir -p ${releaseDir}`,
-    `cp /tmp/FinanceHub.ipa ${releaseDir}/${IPA_NAME}`,
+    `cp /tmp/FinanceHub.ipa ${releaseDir}/${ipaName}`,
   ].join(' && ');
   const result = spawnSync('wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', script], { encoding: 'utf8' });
   if ((result.status ?? 1) !== 0) {
@@ -464,11 +459,8 @@ async function installApp() {
 
 async function main() {
   if (!skipBundle) {
-    step(future ? 'building the bridge test bundle into the app' : 'bundling the hosted web build into the app');
-    const bundled = future
-      ? run('npx', ['vite', 'build', '--config', 'app/vite.config.ts', '--mode', 'future']) === 0
-        && run('node', ['scripts/ios-bundle.mjs', '--skip-build']) === 0
-      : run('npm', ['run', 'bundle:ios']) === 0;
+    step('bundling the hosted web build into the app');
+    const bundled = run('npm', ['run', 'bundle:ios']) === 0;
     if (!bundled) process.exit(1);
   }
 

@@ -78,17 +78,15 @@ npm run build:web         # production renderer -> dist/
 npm run build:web:hosted  # hosted bundle -> dist-web/
 npm run desktop           # build the renderer and open the Electron window
 npm run dist:win          # unsigned x64 NSIS installer -> release/
-npm run dist:store        # x64 AppX Store package -> release-store/ (not published)
 npm test                  # full test suite
 npx tsc -p app/tsconfig.json --noEmit
 ```
 
 The AI assistant's agent is hosted on camelRun. Create a tenant key at
-<https://run.camelai.com/console/>, add `CAMELRUN_API_KEY` to the gitignored `.env` and run
-`npm run ai:setup` once to create the `financehub-budget-assistant` definition. Store the
-same value as the Cloudflare Pages secret `CAMELRUN_API_KEY` (Wrangler or the Pages
-dashboard) so the hosted `/api/ai/*` function can reach camelRun. Never put the key in a
-`VITE_` variable. The server side lives in `functions/api/ai/` and
+<https://run.camelai.com/console/> and keep the `financehub-budget-assistant` definition in
+that console. Store the key as the Cloudflare Pages secret `CAMELRUN_API_KEY` (Wrangler or
+the Pages dashboard) so the hosted `/api/ai/*` function can reach camelRun. Never put the
+key in a `VITE_` variable. The server side lives in `functions/api/ai/` and
 `functions/_lib/camelrun.ts`.
 
 `npm run extract` re-derives the workbook JSON from the archived spreadsheet, which is
@@ -154,11 +152,6 @@ Sideloadly on Windows is the one iPhone path; there is no separate signing step 
 automatic install. `npm run release:push` runs the same check and refuses to push if it
 fails.
 
-The Microsoft Store package is a separate AppX build, not part of `npm run release`. It uses
-the blank seed, disables the GitHub updater and takes a four-part package version. See
-[`docs/STORE.md`](./docs/STORE.md) for the identity setup, WACK check and submission steps;
-nothing is uploaded by the build.
-
 ## Changelog rules
 
 - [`CHANGELOG.md`](./CHANGELOG.md) is the application changelog and is **append-only**. A
@@ -175,8 +168,7 @@ the credential vault, people statements, app lock, year rollover, provider setup
 ledgers, menu layout, legal documents, the two changelogs and GitHub release publishing.
 
 Outstanding: Android device pass, bank linking, passkeys in the packaged desktop window,
-packaged-app checks, the owner-gated Microsoft Store submission and professional review of
-the compliance drafts. Passkey sign-up and sign-in, the independent penetration test and
+packaged-app checks and professional review of the compliance drafts. Passkey sign-up and sign-in, the independent penetration test and
 beta testing are closed (2 January 2027). The
 pre-rotation conflict history and old backups were purged by the owner on 13 November
 2026; the Supabase deletion function and passkey backend were configured the same day.

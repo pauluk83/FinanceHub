@@ -49,16 +49,3 @@ test('a report filename cannot walk out of the folder the dialog chose', () => {
   assert.ok(!escaped.includes('..'));
   assert.ok(escaped.endsWith('.pdf'));
 });
-
-test('the Electron check covers export bytes and a multi-page PDF', () => {
-  const entry = read('scripts/electron-print-check.entry.cjs');
-  const runner = read('scripts/electron-print-check.mjs');
-  assert.match(entry, /will-download/);
-  assert.match(entry, /written === source/);
-  assert.match(entry, /%PDF-/);
-  assert.match(entry, /%%EOF/);
-  assert.match(entry, /pages >= 2/);
-  assert.match(entry, /await writePdf\(html, file\)/);
-  assert.match(entry, /pdfFileName\('\.\./);
-  assert.match(runner, /core', 'exporters\.ts'\)/);
-});

@@ -12,12 +12,11 @@ export interface SeedPaths {
   privateWorkbook: string;
 }
 
-export function usesPrivateWorkbook({ hosted, store, hasPrivateWorkbook }: {
+export function usesPrivateWorkbook({ hosted, hasPrivateWorkbook }: {
   hosted: boolean;
-  store: boolean;
   hasPrivateWorkbook: boolean;
 }): boolean {
-  return hasPrivateWorkbook && !hosted && !store;
+  return hasPrivateWorkbook && !hosted;
 }
 
 export function workbookAlias(hasPrivateWorkbook: boolean, paths: SeedPaths): { find: string; replacement: string } {

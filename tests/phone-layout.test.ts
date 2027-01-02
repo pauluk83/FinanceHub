@@ -204,7 +204,7 @@ test('people, bills, accounts and cards are one compact card per row on a phone'
   assert.match(overview, /className="monthly-bills-table ledger-table-start"/);
   assert.match(overview, /className="monthly-accounts-table"/);
   assert.match(overview, /className="monthly-people-table"/);
-  assert.equal((overview.match(/className="row-cards/g) ?? []).length, 8, 'Dashboard and Monthly keep their compact card lists');
+  assert.equal((overview.match(/className="row-cards/g) ?? []).length, 9, 'Dashboard, Monthly and Income keep their compact card lists');
 });
 
 test('compact phone cards keep labels beside their values and use tighter spacing', () => {

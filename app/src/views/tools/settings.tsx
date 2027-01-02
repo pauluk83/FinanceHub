@@ -34,7 +34,7 @@ const SETTINGS_PANES: { id: SettingsPane; label: string; summary: string }[] = [
   { id: 'app', label: 'App', summary: 'Sidebar layout, updates and legal information.' },
 ];
 
-export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, userId, userEmail, isLocal, signOut, localAccount, workspace, vault, appLock, setAppLock, windowsHello, vaultSession, setVault, setVaultSession, syncConflicts, resolveSyncConflict, exportSyncConflict, purgeSyncConflicts, year, setYear, bridgeMode, setBridgeMode }: ViewProps) {
+export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, userId, userEmail, isLocal, signOut, localAccount, workspace, vault, appLock, setAppLock, windowsHello, vaultSession, setVault, setVaultSession, syncConflicts, resolveSyncConflict, exportSyncConflict, purgeSyncConflicts, year, setYear }: ViewProps) {
   const restoreInput = useRef<HTMLInputElement>(null);
   const [settingsPane, setSettingsPane] = useState<SettingsPane>('account');
   const activeSettingsPane = SETTINGS_PANES.find((pane) => pane.id === settingsPane) ?? SETTINGS_PANES[0];
@@ -412,8 +412,6 @@ export function SettingsView({ ds, update, notify, theme, setTheme, engine, go, 
         ds={ds}
         update={update}
         notify={notify}
-        bridgeMode={bridgeMode}
-        setBridgeMode={setBridgeMode}
       />
 
       <Section title="About & legal" sub="Ownership, copyright, trademark and the documents that govern your use of FinanceHub">

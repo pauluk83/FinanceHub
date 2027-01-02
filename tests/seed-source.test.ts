@@ -12,9 +12,8 @@ test('a local build with the private workbook compiles it', () => {
   assert.equal(alias.replacement, 'data/workbook.json');
 });
 
-test('hosted and Store builds never compile the private workbook', () => {
-  assert.equal(usesPrivateWorkbook({ hosted: false, store: true, hasPrivateWorkbook: true }), false);
-  assert.equal(usesPrivateWorkbook({ hosted: true, store: false, hasPrivateWorkbook: true }), false);
-  assert.equal(usesPrivateWorkbook({ hosted: false, store: false, hasPrivateWorkbook: true }), true);
-  assert.equal(usesPrivateWorkbook({ hosted: false, store: false, hasPrivateWorkbook: false }), false);
+test('hosted builds never compile the private workbook', () => {
+  assert.equal(usesPrivateWorkbook({ hosted: true, hasPrivateWorkbook: true }), false);
+  assert.equal(usesPrivateWorkbook({ hosted: false, hasPrivateWorkbook: true }), true);
+  assert.equal(usesPrivateWorkbook({ hosted: false, hasPrivateWorkbook: false }), false);
 });
