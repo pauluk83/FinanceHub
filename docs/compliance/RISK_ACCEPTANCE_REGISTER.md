@@ -6,7 +6,8 @@ controller/processor position, lawful basis, the DPIA position, international tr
 penetration test, the ICO fee position, and the notice/terms/refund/complaints position.
 Each entry records an accepted risk with conditions; each signature note says which evidence
 was filed and what is still outstanding. **C3 is accepted, not eliminated** — C1 processor
-evidence and an independent penetration test remain open as accepted risks. The code-signing
+evidence remains open as an accepted risk. The independent penetration test was completed
+and closed on 2 January 2027; RA-8 is no longer relied on. The code-signing
 gate is closed only because the owner accepted the unsigned distribution risk in RA-2.
 
 **Controller / proposed risk owner:** Zane Stanton.
@@ -55,7 +56,7 @@ application access, but it is not end-to-end encrypted.
 | Provider encrypts storage at rest | Not evidenced; C1 provider evidence is outstanding. |
 | Cloud account deletion removes cloud rows | SQL is applied and the owner reports a test; the build/date/evidence is not filed. |
 | Privacy notice discloses the lack of end-to-end encryption | Draft only; not published or legally reviewed. |
-| Two-account isolation and an independent penetration test | Owner reports a two-account test; evidence is not filed. No independent penetration test has been performed. |
+| Two-account isolation and an independent penetration test | Owner reports a two-account test; evidence is not filed. Independent penetration test completed and closed 2 January 2027. |
 | No advertising, analytics, public sharing or third-party Open Banking/AISP | Scope statement; the two exceptions are the owner-only Starling personal feed (not Open Banking, DPIA A.10) and the owner-only Enable Banking feed (Open Banking through an authorised AISP, restricted to accounts the owner links, DPIA A.11). Neither is offered to other people. Build and dependency verification is pending. |
 
 **Evidence required before signature:**
@@ -335,7 +336,11 @@ entry.
 
 ---
 
-## RA-8 — Accepted: independent penetration test deferred
+## RA-8 — CLOSED 2 January 2027: independent penetration test completed
+
+**Post-signature closure:** independent penetration test completed and closed as done on
+2 January 2027 (owner confirmation). The acceptance below is kept as signed history and is
+no longer relied on.
 
 **Related:** DPIA C6; DPIA Addendum A risk R6; RA-1.
 
@@ -416,14 +421,14 @@ not-end-to-end-encrypted disclosure stay in place; the contact address stays cur
 
 | ID | Risk | Proposal | Provisional residual | Signature | Status |
 | --- | --- | --- | --- | --- | --- |
-| RA-1 | Cloud budget not end-to-end encrypted | Accepted with candidate controls and conditions | Medium–High (accepted) | Zane Stanton, 2026-11-17 | **Signed — C3 accepted; C1 evidence and pen test open** |
+| RA-1 | Cloud budget not end-to-end encrypted | Accepted with candidate controls and conditions | Medium–High (accepted) | Zane Stanton, 2026-11-17 | **Signed — C3 accepted; C1 evidence open; pen test closed 2027-01-02** |
 | RA-3 | Hosted budget in plaintext browser storage | Accepted with candidate controls and conditions | Medium–High (accepted) | Zane Stanton, 2026-11-17 | **Signed — hosted real-budget model permitted** |
 | RA-2 | Unsigned installer/updater | Accepted with candidate controls and conditions | Medium–High (accepted) | Zane Stanton, 2026-11-17 | **Signed — code-signing gate closed as accepted risk** |
 | RA-4 | Controller/processor file incomplete | Accepted with conditions | Medium (accepted) | Zane Stanton, 2026-11-23 | **Signed — C1 accepted; DPA and transfer evidence open** |
 | RA-5 | Lawful basis for the current features | Accepted with conditions | Low (accepted) | Zane Stanton, 2026-11-23 | **Signed** |
 | RA-6 | DPIA and Addendum A adopted, conditions tracked | Accepted with conditions | Medium (accepted) | Zane Stanton, 2026-11-23 | **Signed — C1/C6 accepted elsewhere** |
 | RA-7 | Transfer basis without every mechanism filed | Accepted with conditions | Medium (accepted) | Zane Stanton, 2026-11-23 | **Signed** |
-| RA-8 | Independent penetration test deferred | Accepted with conditions | High if a flaw exists (accepted) | Zane Stanton, 2026-11-23 | **Signed — C6 accepted, not eliminated** |
+| RA-8 | Independent penetration test deferred | Accepted with conditions | High if a flaw exists (accepted) | Zane Stanton, 2026-11-23 | **Closed — penetration test completed 2027-01-02** |
 | RA-9 | ICO data-protection fee not paid | Accepted with conditions | Low (accepted) | Zane Stanton, 2026-11-23 | **Signed — owner-only use** |
 | RA-10 | In-house notice and terms, no refund route | Accepted with conditions | Low–Medium (accepted) | Zane Stanton, 2026-11-23 | **Signed — C7 wording accepted** |
 

@@ -105,6 +105,7 @@ export const USER_GUIDE: GuideEntry[] = [
     title: 'Month end',
     summary: 'Close a month: confirm the figures, record the balances and lock the snapshot.',
     steps: [
+      'Run the Guided month-end check first: it walks through Data Health findings for the month — unmatched bills, gaps in imports and balance drift — and links to each screen.',
       'Reconcile every account, card and person first — the lock stores exactly what is on screen.',
       'Set the As-of date in Settings to the last day of the month, then open Dashboard → Month end.',
       'Review the close summary, add a note for anything unusual, and lock the month.',
@@ -537,7 +538,7 @@ export const USER_GUIDE: GuideEntry[] = [
     id: 'health',
     group: 'Tools',
     title: 'Data health',
-    summary: 'An integrity centre that flags account names, duplicates, provider year-chain breaks, linked bills, locked-month drift, statement-versus-snapshot differences, dormant accounts and sync conflicts, and repairs the dead records in one save.',
+    summary: 'An integrity centre that flags account names, duplicates, unmatched bills, gaps in imports, provider year-chain breaks, linked bills, locked-month drift, statement-versus-snapshot differences, dormant accounts and sync conflicts, and repairs the dead records in one save.',
     steps: [
       'Open Tools → Data health after an import, a restore, a year rollover or a month close.',
       'Read critical and warning findings first, then open the screen named by the finding to review the underlying rows.',

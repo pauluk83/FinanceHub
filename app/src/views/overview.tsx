@@ -16,6 +16,8 @@ import { explainMonth, type ExplainWhich } from '../../../core/explain';
 import { ExplainPanel } from '../explainFigure';
 import { buildMoneyBrief } from '../../../core/moneyBrief';
 import { MoneyBriefList } from '../moneyBriefView';
+import { buildMonthEndGuide, type MonthEndGuide } from '../../../core/monthEndGuide';
+import { billSheetsFor } from '../billSheets';
 
 /** A headline figure stays a figure; the only clue is a quiet dotted underline. */
 const FIGURE_BUTTON = {
@@ -671,7 +673,44 @@ function monthEndIso(year: number, month: number) {
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
 
-function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewProps, 'ds' | 'engine' | 'year' | 'month' | 'update' | 'notify'>) {
+function MonthEndGuideSection({ guide, go }: { guide: MonthEndGuide; go: ViewProps['go'] }) {
+  const statusLabel = (step: MonthEndGuide['steps'][number]) =>
+    step.status === 'ok' ? 'Clear' : step.status === 'note' ? 'Note' : 'Review';
+  const statusTone = (step: MonthEndGuide['steps'][number]) =>
+    step.status === 'ok' ? 'green' : step.status === 'note' ? 'neutral' : 'amber';
+  return (
+    <Section
+      title="Guided month-end check"
+      sub="Walk through the Data Health findings for this month: unmatched bills, gaps in imports and balance drift. The checks only read the budget; open a step to fix its records."
+      actions={<Badge tone={guide.status === 'ok' ? 'green' : 'amber'}>{guide.passed} of {guide.total} clear</Badge>}
+    >
+      <Table head={['Step', 'Status', 'What it found', 'Open']}>
+        {guide.steps.map((step, index) => (
+          <tr key={step.id}>
+            <td><strong>{index + 1}. {step.title}</strong></td>
+            <td><Badge tone={statusTone(step)}>{statusLabel(step)}</Badge></td>
+            <td>
+              <div>{step.summary}</div>
+              {step.items.length > 0 && (
+                <ul className="muted" style={{ margin: '8px 0 0 16px', padding: 0 }}>
+                  {step.items.slice(0, 5).map((item, itemIndex) => <li key={`${step.id}-${itemIndex}`}>{item}</li>)}
+                  {step.items.length > 5 && <li>…and {step.items.length - 5} more.</li>}
+                </ul>
+              )}
+            </td>
+            <td>
+              <button className="btn ghost sm" type="button" onClick={() => go(step.action.view)}>
+                {step.action.label}
+              </button>
+            </td>
+          </tr>
+        ))}
+      </Table>
+    </Section>
+  );
+}
+
+function MonthEndClose({ ds, engine, year, month, update, notify, go }: Pick<ViewProps, 'ds' | 'engine' | 'year' | 'month' | 'update' | 'notify' | 'go'>) {
   const key = monthKey(year, month);
   const endDate = monthEndIso(year, month);
   const [confirmed, setConfirmed] = useState(false);
@@ -703,6 +742,7 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
   const d = engine.dashboard(year, month);
   const owedPeople = d.owedByPerson.filter((person) => person.active !== false);
   const complete = ds.settings.asOfDate >= endDate;
+  const guide = buildMonthEndGuide(ds, engine, year, month, { sheets: billSheetsFor(ds) });
 
   useEffect(() => {
     setConfirmed(false);
@@ -795,6 +835,7 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
           <span>{verdict.detail}</span>
         </div>
       </section>
+      <MonthEndGuideSection guide={guide} go={go} />
       <Section
         title={`Month end — ${MONTH_LONG[month - 1]} ${year}`}
         sub={localLock ? `Locked ${dateUk(localLock.lockedAt.slice(0, 10))}` : 'Locked by the imported workbook'}
@@ -838,6 +879,7 @@ function MonthEndClose({ ds, engine, year, month, update, notify }: Pick<ViewPro
           <span>{verdict.detail}</span>
         </div>
       </section>
+      <MonthEndGuideSection guide={guide} go={go} />
       <Section
         title={`Step 1 — Review the expected balances`}
         sub={`${MONTH_LONG[month - 1]} ${year}: check these are what the bank, cards and people records should show`}
@@ -948,6 +990,7 @@ export function MonthEnd(props: ViewProps) {
       month={props.month}
       update={props.update}
       notify={props.notify}
+      go={props.go}
     />
   );
 }

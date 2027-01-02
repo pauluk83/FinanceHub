@@ -29,67 +29,36 @@ npm run ios:package -- --skip-bundle --skip-build
 
 `--package-only` (implied by `ios:package`) writes `release/ios/FinanceHub-<version>.ipa`
 and a `.ipa.json` provenance sidecar, verifies that the built app has the same version and
-web asset as `dist-web`, and prints the SHA-256; no phone is needed. Install it when the
-phone is connected and trusted:
-
-```bash
-npm run ios:install -- --skip-bundle --skip-build
-```
+web asset as `dist-web`, and prints the SHA-256; no phone is needed. This unsigned IPA plus
+Sideloadly on Windows is the one install path. There is no separate signing step and no
+automatic install. Report the IPA path and SHA-256 to the owner; the owner installs it with
+Sideloadly.
 
 Then run `npm run release:check`; it fails if the IPA or sidecar is missing, mismatched or
 stale. Push the release with `npm run release:push`, which reruns that check and refuses to
-push on failure. If no phone is connected, report the IPA path and hash and say the phone was
-not updated.
+push on failure.
 If you deployed the web outside `npm run release`, run `npm run bundle:ios -- --skip-build`
 before building the app.
 
-## Signing for AppsOnAir
+## Build setup
 
-AppsOnAir serves the IPA but does not sign it. After `npm run ios:package`, sign the release
-IPA and repeat this when the 7-day development profile expires:
+xtool needs Linux, or Windows through WSL to build the app. The release IPA is unsigned;
+install it with Sideloadly on Windows. There is no separate signing step and no automatic
+install.
 
-```bash
-npm run ios:sign
-# or choose a phone explicitly:
-npm run ios:sign -- --udid 00008140-001A742C0E98801C
-```
-
-The script reads the xtool signing identity in WSL, registers the iPhone if needed, gets a
-development profile for `uk.financehub.app.<team>`, and signs
-`release/ios/FinanceHub-<version>.ipa` into `release/ios/FinanceHub-<version>-signed.ipa`
-with a `.signed.ipa.json` sidecar. The unsigned IPA and its provenance are left unchanged.
-Before publishing, it verifies the profile includes the UDID, CodeResources seals every
-resource, and the Mach-O code signature and CMS signature verify.
-
-The target UDID comes from `--udid`, `FINANCEHUB_IOS_UDID`, the connected iPhone, or the last
-target saved in `release/ios/signing-target.json` (gitignored), so later runs work without
-the phone connected. The script needs the xtool login and signing identity in WSL and the
-local anisette server on `127.0.0.1:6969` (override with `XTL_ANISETTE_URL`). If the xtool
-login has expired, run `xtool auth login -u <Apple ID> -m password` in WSL first and enter
-the 2FA code.
-
-## Build and install
-
-xtool needs Linux, or Windows through WSL with the iPhone passed through on USB. There is
-no way to build or sign an iOS app on the Windows side alone.
-
-1. Install WSL and a distribution, then set up USB passthrough with
-   [USBIPD](https://learn.microsoft.com/windows/wsl/connect-usb) and confirm the phone is
-   bound to WSL. If `AFCClient.muxError` appears, or installs die at "Connecting", use the
-   mux relay below instead: USBIPD drops the phone whenever it locks.
+1. Install WSL and a distribution.
 2. In WSL, install the Swift 6.4 toolchain from <https://swift.org/install/linux>.
 3. Install xtool following <https://xtool.sh/documentation/xtool/installation-linux>.
-4. Connect the iPhone, enable Developer Mode on it, and run:
+4. Build the app in WSL without a phone:
 
    ```bash
    cd ios/FinanceHub
-   xtool dev
+   xtool dev build
    ```
 
    The first build compiles the iOS SDK modules and takes a few minutes; later runs are
-   quick. xtool signs with your Apple ID and installs to the connected device. A free
-   Apple ID works for your own phone, but installs expire after seven days, and xtool's
-   docs recommend a throwaway Apple ID rather than your main account.
+   quick. Then run `npm run ios:package -- --skip-bundle --skip-build` from the Windows
+   shell and install the unsigned IPA with Sideloadly.
 
 ## The iTunes mux relay (instead of USBIPD)
 
@@ -109,11 +78,11 @@ Apple's Windows device stack has to be installed and working first:
   (`Get-Service "Apple Mobile Device Service"`). If it sits in START_PENDING and never binds,
   the iTunes reinstall above is what fixes it.
 
-Publish that port to WSL and open it in the firewall (elevated PowerShell or cmd):
+Publish the service to WSL on a separate port, 27016, so port 27015 stays free for Sideloadly, and open 27016 in the firewall (elevated PowerShell or cmd):
 
 ```
-netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=27015 connectaddress=127.0.0.1 connectport=27015
-netsh advfirewall firewall add rule name="usbmuxd-relay-27015" dir=in action=allow protocol=TCP localport=27015
+netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=27016 connectaddress=127.0.0.1 connectport=27015
+netsh advfirewall firewall add rule name="usbmuxd-relay-27016" dir=in action=allow protocol=TCP localport=27016
 ```
 
 In WSL, [`relay/usbmuxd-relay.sh`](relay/usbmuxd-relay.sh) takes the socket over and forwards

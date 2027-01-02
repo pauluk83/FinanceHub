@@ -108,6 +108,33 @@ test('a load-time repair is reported in Data health without changing the budget'
   assert.equal(repaired.transactions.length, 1);
 });
 
+test('a bill due in the month with no matching log payment is reported as unmatched', () => {
+  const ds = base();
+  ds.settings.asOfDate = '2026-11-30';
+  ds.bills = [bill({ name: 'Rent', dueDay: 1, amountPence: 50000, baseAmountPence: 50000 })];
+  const check = finding(ds, 'unmatched-bills');
+  assert.equal(check?.severity, 'warning');
+  assert.match(check?.items[0] ?? '', /Rent: due 2026-11-01/);
+});
+
+test('a bill matched to a logged payment is not unmatched', () => {
+  const ds = base();
+  ds.settings.asOfDate = '2026-11-30';
+  ds.settings.primaryAccount = 'Current';
+  ds.bills = [bill({ name: 'Rent', dueDay: 1, amountPence: 50000, baseAmountPence: 50000, account: 'Current' })];
+  ds.transactions.push({ ...TX, row: 2, date: '2026-11-01', account: 'Current', type: 'Expense', amountPence: 50000, comments: 'Rent' });
+  const check = finding(ds, 'unmatched-bills');
+  assert.equal(check?.severity, 'ok');
+});
+
+test('an empty month between transactions on an active account is reported as an import gap', () => {
+  const ds = base();
+  ds.transactions.push({ ...TX, row: 2, date: '2026-03-05', account: 'Current', type: 'Expense', amountPence: 1200 });
+  const check = finding(ds, 'import-gaps');
+  assert.equal(check?.severity, 'warning');
+  assert.match(check?.items[0] ?? '', /Current: no transactions in 2026-02/);
+});
+
 test('a healthy budget passes every check', () => {
   const result = report(base());
   assert.equal(result.status, 'ok');

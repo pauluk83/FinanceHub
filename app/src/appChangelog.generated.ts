@@ -4,11 +4,23 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; builtAtTime: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2027.1.1",
-  "buildId": "fffb7aafede9",
-  "builtAt": "2027-01-01",
-  "builtAtTime": "2027-01-01T13:26:42.598Z",
+  "version": "2027.1.2",
+  "buildId": "7e63812f21e0",
+  "builtAt": "2027-01-02",
+  "builtAtTime": "2027-01-02T13:14:08.387Z",
   "releases": [
+    {
+      "version": "2027.1.2",
+      "date": "2 January 2027",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Add the guided month-end check and make the unsigned IPA plus Sideloadly the one iPhone path"
+          ]
+        }
+      ]
+    },
     {
       "version": "2027.1.1",
       "date": "1 January 2027",

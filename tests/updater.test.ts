@@ -47,6 +47,13 @@ test('a newer version or a new build of the same version is offered', () => {
   assert.equal(shouldOfferUpdate({ version: '2026.11.15', buildId: 'abcdef123456' }, manifest), false);
   assert.equal(shouldOfferUpdate({ version: '2026.11.16', buildId: '111111111111' }, manifest), false);
   assert.equal(compareVersions('2026.11.15', '2026.11.9'), 6);
+  assert.ok(compareVersions('2027.1.1.1', '2027.1.1') > 0, 'a same-day build is newer than the first build');
+  assert.ok(compareVersions('2027.1.1.2', '2027.1.1.1') > 0);
+  assert.equal(compareVersions('2027.1.1', '2027.1.1.0'), 0, 'a missing fourth part is zero');
+  assert.equal(shouldOfferUpdate(
+    { version: '2027.1.1', buildId: '111111111111' },
+    { version: '2027.1.1.1', buildId: 'abcdef123456', generatedAt: '2027-1-1T10:00:00.000Z' },
+  ), true, 'a new fourth part is offered without comparing times');
 });
 
 test('a build published before the installed one is never installed', () => {
@@ -77,6 +84,7 @@ test('the manifest rejects unsafe or inconsistent block layouts', () => {
   const valid = manifestFor(buffer);
   assert.equal(valid.blocks.length, 3);
 
+  assert.equal(manifestFor(buffer, '2027.1.1.1').version, '2027.1.1.1');
   assert.throws(() => validateManifest({ ...valid, schema: 2 }), /schema/);
   assert.throws(() => validateManifest({ ...valid, asar: { ...valid.asar, size: valid.asar.size + 1 } }), /block count|contiguous/);
   assert.throws(() => validateManifest({

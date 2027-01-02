@@ -1,6 +1,6 @@
 #requires -RunAsAdministrator
 <#
-    Attaches the connected iPhone to WSL for `npm run ios:install`.
+    Attaches the connected iPhone to WSL for the local dev install helper.
 
     Run elevated (the installer does this for you through Start-Process -Verb
     RunAs). It:

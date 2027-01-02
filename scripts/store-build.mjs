@@ -11,6 +11,7 @@ import { existsSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withBuilderPackageVersion } from './electron-builder-compat.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const packageJson = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -34,16 +35,26 @@ export function normalizeRevision(value) {
   return revision;
 }
 
-/** `2026.11.22` + revision `1` -> `2026.11.22.1` for the AppX manifest. */
+/**
+ * The four-part AppX version. A three-part release version gets STORE_REVISION
+ * as its fourth part; a same-day version already has one, so STORE_REVISION
+ * must stay 0.
+ */
 export function storePackageVersion(version, revision = 0) {
-  if (!/^\d+\.\d+\.\d+$/.test(version)) {
-    throw new Error(`package.json version "${version}" must be three numeric parts (YYYY.M.D).`);
+  if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(version)) {
+    throw new Error(`package.json version "${version}" must be three or four numeric parts (YYYY.M.D or YYYY.M.D.X).`);
   }
   const parts = version.split('.').map(Number);
   if (parts.some((part) => part > MAX_VERSION_PART)) {
     throw new Error(`package.json version "${version}" has a part above ${MAX_VERSION_PART}.`);
   }
   const fourth = normalizeRevision(revision);
+  if (parts.length === 4) {
+    if (fourth !== 0) {
+      throw new Error(`STORE_REVISION must be 0 when package.json version "${version}" already has a fourth part.`);
+    }
+    return version;
+  }
   return `${version}.${fourth}`;
 }
 
@@ -123,7 +134,7 @@ function run(command, args, env) {
     shell: false,
   });
   if (result.error) throw result.error;
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.status !== 0) throw new Error(`Command failed with exit code ${result.status ?? 1}.`);
 }
 
 function newestAppx(directory) {
@@ -136,7 +147,8 @@ function newestAppx(directory) {
 
 async function main() {
   const identity = resolveStoreIdentity();
-  const version = storePackageVersion(packageJson.version, identity.revision);
+  const appVersion = packageJson.version;
+  const version = storePackageVersion(appVersion, identity.revision);
   const outputDir = path.join(root, 'release-store');
 
   console.log(`Store identity: ${identity.identityName}`);
@@ -156,8 +168,10 @@ async function main() {
     STORE_PUBLISHER_DISPLAY_NAME: identity.publisherDisplayName,
     STORE_DISPLAY_NAME: identity.displayName,
     STORE_APPLICATION_ID: identity.applicationId,
+    FINANCEHUB_APP_VERSION: appVersion,
+    FINANCEHUB_BUILD_VERSION: version,
     // electron-builder reads this when appx.setBuildNumber is true.
-    BUILD_NUMBER: String(identity.revision),
+    BUILD_NUMBER: version.split('.')[3],
   };
 
   console.log('\nBuilding the Store renderer (blank seed, GitHub updater disabled)…');
@@ -170,13 +184,15 @@ async function main() {
   ], buildEnv);
 
   console.log('\nPackaging the AppX…');
-  run(process.execPath, [
-    path.join(root, 'node_modules', 'electron-builder', 'cli.js'),
-    '--config', 'electron-builder.store.cjs',
-    '--win', 'appx',
-    '--x64',
-    '--publish', 'never',
-  ], buildEnv);
+  withBuilderPackageVersion(root, appVersion, () => {
+    run(process.execPath, [
+      path.join(root, 'node_modules', 'electron-builder', 'cli.js'),
+      '--config', 'electron-builder.store.cjs',
+      '--win', 'appx',
+      '--x64',
+      '--publish', 'never',
+    ], buildEnv);
+  });
 
   const built = newestAppx(outputDir);
   if (!built) throw new Error(`electron-builder did not produce an AppX package in ${outputDir}.`);

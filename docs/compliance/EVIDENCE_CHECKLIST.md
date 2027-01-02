@@ -29,9 +29,11 @@ budget data or identity documents.
 - [x] Email delivery configured 23 Nov 2026: Supabase custom SMTP through Resend (sender `onboarding@resend.dev`, `smtp.resend.com:465`, sending-only key), Confirm email off, a recovery email and a reminder digest both delivered and opened per Resend's log (digest id `01a2093e-e46c-7985-b8a8-63b5d9685416`). The owner account signs in with Google, so signup/confirmation/resend mail is not exercised; the shared test sender delivers only to pauluk83@gmail.com until a domain is verified.
 - [ ] Service-role key never present in client code or public assets.
 - [x] TOTP setup removed from Settings; passkeys are the in-app second-factor option. Existing identity-provider factors are outside FinanceHub's UI.
-- [~] Partial — passkey settings re-pointed and saved on 17 November 2026 (Supabase confirmed "Passkey settings updated successfully"): display name `FinanceHub`, RP ID `financehub-uk.pages.dev`, origin `https://financehub-uk.pages.dev`. Site URL and redirect allow-list were re-pointed the same day. Existing passkeys cannot be used on the new origin, so they need re-enrolment; a real enrolment/sign-in ceremony remains untested.
+- [~] Partial — passkey settings re-pointed and saved on 17 November 2026 (Supabase confirmed "Passkey settings updated successfully"): display name `FinanceHub`, RP ID `financehub-uk.pages.dev`, origin `https://financehub-uk.pages.dev`. Site URL and redirect allow-list were re-pointed the same day. Existing passkeys cannot be used on the new origin, so they need re-enrolment. **Closed 2 January 2027: live passkey sign-up and sign-in verified.**
 - [x] Account-deletion SQL applied 13 November 2026; `SECURITY DEFINER`, owned by `postgres`, `anon` execute denied and `authenticated` allowed.
-- [~] Partial — owner attests 16 Nov 2026 that account deletion and data-export drills completed; no dated build artifact, so this is not closed. Live passkey, email verification and two-device conflict tests remain open.
+- [x] Passkey sign-up and sign-in closed as done on 2 January 2027. Owner attests 16 Nov 2026 that account deletion and data-export drills completed; no dated build artifact is filed for those drills.
+- [x] Independent penetration test completed and closed as done on 2 January 2027.
+- [x] Beta testing completed and closed as done on 2 January 2027 (`docs/BETA.md`).
 - [x] Pre-rotation conflict history purged and old backups removed (owner confirmed 13 November 2026).
 - [x] Owner reports encrypted backup and restore working, with automatic restore points observed (23 Nov 2026). This is owner attestation; no dated build artefact is filed.
 - [ ] Redacted support bundle checked for names, amounts and credentials.

@@ -19,8 +19,9 @@ before replacing this path.
 - The GitHub updater prompt is not mounted. The main process detects the AppX host
   (`process.windowsStore`) or the packaged `financeHubStore` marker and does not register
   the GitHub update handlers. Updates are delivered by the Microsoft Store.
-- The package gets a four-part version: `package.json`'s `YYYY.M.D` version plus a
-  revision. Nothing in the normal `package.json` version or the NSIS release changes.
+- The package gets a four-part version: a three-part `package.json` version plus a
+  revision, or an existing same-day `YYYY.M.D.X` version. Nothing in the normal
+  `package.json` version or the NSIS release changes.
 - The package is written to `release-store/`, never `release/`.
 
 The Store package has its own Windows package identity and its own app-data folder. It
@@ -68,9 +69,8 @@ npm run dist:store -- --check
 
 ## 2. Versioning
 
-The AppX manifest requires four numeric parts. The build takes the three-part release
-version from `package.json` and appends `STORE_REVISION` (the `revision` in
-`store/identity.json`, default `0`):
+The AppX manifest requires four numeric parts. For a three-part release version, the
+build appends `STORE_REVISION` (the `revision` in `store/identity.json`, default `0`):
 
 ```text
 package.json        2026.11.22
@@ -78,8 +78,18 @@ STORE_REVISION      0
 AppX manifest       2026.11.22.0
 ```
 
-Every Store submission must use a version higher than the previous one. Bump the revision
-for a new package on the same release date:
+A same-day release version already has its fourth part. The AppX manifest uses it as
+is, and `STORE_REVISION` must be `0`:
+
+```text
+package.json        2027.1.1.1
+STORE_REVISION      0
+AppX manifest       2027.1.1.1
+```
+
+Every Store submission must use a version higher than the previous one. For a
+three-part release version, bump the revision for a new package on the same release
+date:
 
 ```powershell
 $env:STORE_REVISION = '1'
@@ -87,8 +97,8 @@ npm run dist:store
 ```
 
 The revision must be a whole number from 0 to 65535, and every part of the version must
-also fit in 16 bits. Do not put the fourth part into `package.json`; the normal release
-tooling expects `YYYY.M.D`.
+also fit in 16 bits. For a same-day build, let `npm run release` set the next `.x`
+version and keep `STORE_REVISION=0`.
 
 ## 3. Build the package
 

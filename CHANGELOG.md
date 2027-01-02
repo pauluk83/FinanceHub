@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2027.1.2] — 2 January 2027
+
+### Changed
+- Add the guided month-end check and make the unsigned IPA plus Sideloadly the one iPhone path
+
 ## [2027.1.1] — 1 January 2027
 
 ### Changed

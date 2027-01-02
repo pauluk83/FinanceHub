@@ -50,11 +50,11 @@ The function deletes `auth.users` for `auth.uid()`; every public table reference
 A local workspace copy and exported files are outside this deletion and must be removed
 separately by the owner.
 
-## 3. Enable passkeys / WebAuthn in Supabase — COMPLETED 13 NOVEMBER 2026
+## 3. Enable passkeys / WebAuthn in Supabase — COMPLETED 13 NOVEMBER 2026; LIVE CEREMONY CLOSED 2 JANUARY 2027
 
-Passkey support is a Supabase beta feature. Enabling it configures the backend; this
-build does not yet show passkey enrolment or sign-in controls, so users will not see a
-passkey option until that UI is added.
+Passkey support is a Supabase beta feature. Enabling it configures the backend. The app
+shows passkey controls in Account security and on the hosted login page. Live passkey
+sign-up and sign-in are verified and closed as done on 2 January 2027.
 
 **Configured 13 November 2026**, then re-pointed on 17 November 2026 when the hosted
 site moved to Cloudflare Pages. Passkey authentication is on with display name
@@ -80,8 +80,8 @@ actual authenticator.
    callback `http://127.0.0.1:53682/auth/callback`; the two `financehub.freedev.app`
    entries were removed. The `/**` rule covers `/bank-callback` and the 308 from
    `/bank-callback.html`.
-6. Recorded in `docs/compliance/EVIDENCE_CHECKLIST.md`. Do not enable passkeys as a
-   required factor until enrolment and sign-in have been tested and account recovery is confirmed.
+6. Recorded in `docs/compliance/EVIDENCE_CHECKLIST.md`. Live passkey sign-up and sign-in
+   were verified and closed as done on 2 January 2027.
 
 ## 4. Privacy and processor actions
 
@@ -227,9 +227,9 @@ The code ships in the app; the database objects are applied once by hand:
 4. Passwords are never stored: the browser sends a PBKDF2 proof and Supabase stores only
    SHA-256(proof) as the verifier.
 
-## 10. Beta testers — three owner gates (blocks inviting anyone)
+## 10. Beta testers — CLOSED 2 JANUARY 2027
 
-Added 23 November 2026. The runbook, the verified auth configuration and the dated acceptance
+Beta testing is complete and closed as done on 2 January 2027. Added 23 November 2026. The runbook, the verified auth configuration and the dated acceptance
 checklist are in `docs/BETA.md`. In order:
 
 1. **Google-only sign-in.** There is no domain to verify at Resend, so publish the OAuth

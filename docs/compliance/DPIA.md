@@ -64,7 +64,7 @@ mass-market service.
 
 | Risk | Likelihood / impact | Mitigation | Residual |
 | --- | --- | --- | --- |
-| Account takeover exposes the cloud budget | Medium / High | Supabase Auth, PKCE, passkeys available, session revocation, RLS, private deployment | Medium until passkey enrolment and enforcement are tested |
+| Account takeover exposes the cloud budget | Medium / High | Supabase Auth, PKCE, passkeys available, session revocation, RLS, private deployment | Closed 2 January 2027: live passkey sign-up and sign-in verified |
 | Cloud database or backup access exposes financial data | Low–Medium / High | RLS, anon key only in client, service-role key server-side, processor controls, encrypted vault | Medium; cloud document is plaintext at rest |
 | Stolen device exposes local budget | Medium / High | OS account, DPAPI/Keychain value store, optional PIN app lock, no plaintext provider secrets | Medium; local budget is readable by the OS user |
 | Provider credentials leak | Low / High | Client-side E2EE vault, legacy fields stripped, passphrase never sent | Low–Medium; forgotten passphrase means no recovery |
@@ -182,7 +182,7 @@ before the production conditions in A.7 are closed.
 
 | ID | Risk | Likelihood / impact | Controls | Residual | Owner / evidence |
 | --- | --- | --- | --- | --- | --- |
-| R1 | Account takeover exposes the cloud budget | Medium / High | Supabase Auth, PKCE, passkeys on hosted origin, RLS, session revocation; no live passkey test yet | High until passkey and two-account tests pass | Engineering |
+| R1 | Account takeover exposes the cloud budget | Medium / High | Supabase Auth, PKCE, passkeys on hosted origin, RLS, session revocation | Live passkey sign-up and sign-in closed 2 January 2027; two-account isolation owner-attested | Engineering |
 | R2 | Cloud database or backup access exposes the full financial record | Low–Medium / High | RLS, anon key only in client, service-role key server-side, provider controls; document is not E2EE | Medium–High; unsigned proposal to accept the risk instead of wider encryption | Owner + engineering |
 | R3 | Hosted-web XSS or shared-device access steals the hosted session or account settings | Medium / High | CSP, React escaping, no third-party scripts; no secure browser storage | High until the public web is demo/account-settings-only, no real budget is loaded, and the live build is checked | Engineering |
 | R4 | Stolen Windows device exposes the local budget | Medium / High | Windows account, DPAPI per-value encryption, optional PIN lock; SQLite not SQLCipher | Medium; owner position is to keep DPAPI and narrow the at-rest claim, implementation pending | Engineering |
@@ -193,7 +193,7 @@ before the production conditions in A.7 are closed.
 | R9 | Sync conflicts or old revisions retain data after apparent deletion | Medium / Medium | Local cap, cloud metadata, purge action, account cascade | Medium; document retention and purge evidence | Engineering |
 | R10 | Deletion is incomplete across local copies, exports and processor backups | Medium / High | Self-serve cloud deletion, local reset/remove, notice wording; throwaway test pending | Medium until tested and processor windows recorded | Owner + engineering |
 | R11 | Processor or international transfer without agreed terms | Medium / Medium | DPA/transfer review planned; none recorded yet | Medium–High until evidence is filed | Owner |
-| R12 | Service-role or operator access is misused | Low / High | Key not in client; RLS; provider access controls; no independent review yet | Medium until access review and pen test | Owner + security reviewer |
+| R12 | Service-role or operator access is misused | Low / High | Key not in client; RLS; provider access controls; independent penetration test completed 2 January 2027 | Closed for the penetration test; annual access review remains | Owner + security reviewer |
 | R13 | Named people are not told their data is in the budget | Medium / Medium | Owner-facing notice and rights procedure to draft | Medium | Owner + privacy adviser |
 | R14 | Children use the service despite the 18+ term | Low / Medium | Terms and notice; no age verification | Low | Owner |
 | R15 | Update check or hosting logs reveal usage metadata | Low / Low | HTTPS; no budget data sent; processor terms | Low | Owner |
@@ -232,12 +232,12 @@ Public production is conditional on all of the following evidence:
 3. **C3 — Cloud encryption decision:** the owner accepted RA-1 on 17 November 2026, so
    `settings.state_json` may stay readable at rest for this launch. C3 is accepted, not
    eliminated; the “not end-to-end encrypted” disclosure must stay published, and C1 plus
-   the independent penetration test remain open.
+   the independent penetration test was completed and closed on 2 January 2027.
 4. **C4 — Authentication and isolation:** hosted-only passkeys, a client email-verification
-   gate before cloud sync, and live passkey/two-account RLS/two-device sync evidence. The
-   owner confirmed the hosted passkey ceremony on 17 November 2026 and attests on 16
-   November that two-account sync, deletion and export drills passed; no dated build
-   artifact is filed. Confirm email is off and custom SMTP through Resend went live on 23
+   gate before cloud sync, and live passkey/two-account RLS/two-device sync evidence. Live
+   passkey sign-up and sign-in were verified and closed on 2 January 2027. The owner
+   attests on 16 November that two-account sync, deletion and export drills passed; no
+   dated build artifact is filed. Confirm email is off and custom SMTP through Resend went live on 23
    November 2026 with delivery evidence; signup/confirmation/resend mail does not apply to
    the Google-signed-in owner. Two-device conflict remains owner-attested without
    instrumentation.
@@ -245,7 +245,7 @@ Public production is conditional on all of the following evidence:
    drills passed; dated build evidence, encrypted backup/restore observation and UI/notice
    wording for local copies and exports remain open.
 6. **C6 — Security assurance:** independent penetration test of the packaged app, hosted
-   app, OAuth callback, RLS and token broker; no unresolved high or critical finding.
+   app, OAuth callback, RLS and token broker completed and closed on 2 January 2027.
 7. **C7 — Legal pack:** DPIA and this addendum signed, privacy notice and Terms reviewed,
    ICO fee position recorded, DPAs and transfer mechanisms filed, privacy mailbox address recorded (provider terms/retention still open).
 8. **C8 — Third-party and retention wording:** named-person notice, feedback retention,

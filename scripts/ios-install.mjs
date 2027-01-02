@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
- * Put the current build on the connected iPhone with one command.
+ * Package the iPhone build and, for local development only, install to a
+ * connected phone.
  *
- *   npm run ios:install                 bundle, build, attach, pair, install, launch, screenshot
- *   npm run ios:install -- --skip-bundle
- *   npm run ios:install -- --no-launch --no-shot
+ * The release path is package-only; the owner installs the unsigned IPA with
+ * Sideloadly on Windows.
+ *
  *   npm run ios:package -- --skip-bundle --skip-build
  *                                       package release/ios/FinanceHub-<version>.ipa only
- *   npm run ios:install -- --future      install the bridge test interface, packaged as
- *                                       release/ios/FinanceHub-Future-<version>.ipa
+ *   node scripts/ios-install.mjs         local dev helper: bundle, build, attach, install
+ *   node scripts/ios-install.mjs -- --future  package the bridge test interface
  *
  * USB is handled here: if WSL cannot see the phone, this runs
  * scripts/ios-usb-attach.ps1 elevated, which finds the Apple device's bus id,
@@ -29,6 +30,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pruneBuilds } from './prune-builds.mjs';
 
 const BUNDLE_ID = 'uk.financehub.app';
 const TIMEOUT_SECONDS = Number(process.env.FINANCEHUB_TIMEOUT ?? 30);
@@ -205,7 +207,7 @@ phone in with a data-capable cable, unlock it, and run this again.`);
 Windows attached the phone but WSL still cannot see it. Run:
 
   wsl --shutdown
-  npm run ios:install -- --skip-bundle --skip-build`);
+  npm run ios:package -- --skip-bundle --skip-build`);
   return false;
 }
 
@@ -228,7 +230,7 @@ function pairPhone() {
   if (!visible()) {
     console.error(`
 WSL cannot see the phone, so there is nothing to pair with. Check the cable and the
-usbipd attachment (npm run ios:install does this for you) and try again.`);
+usbipd attachment (the local dev helper does this for you) and try again.`);
     return false;
   }
 
@@ -374,6 +376,11 @@ function makeIpa() {
     packagedAt: new Date().toISOString(),
   };
   writeFileSync(stampPath, `${JSON.stringify(stamp, null, 2)}\n`);
+  try {
+    pruneBuilds();
+  } catch (error) {
+    console.warn(`Could not remove old builds: ${error.message}`);
+  }
   console.log(`\nIPA: ${ipaPath}`);
   console.log(`SHA-256: ${sha256}`);
   console.log(`Provenance: ${stampPath}`);

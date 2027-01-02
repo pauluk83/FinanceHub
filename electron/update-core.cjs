@@ -19,21 +19,24 @@ const MAX_BLOCKS = 4096;
 const MAX_RANGE_BYTES = 1024 * 1024;
 const SHA256 = /^[0-9a-f]{64}$/;
 const BUILD_ID = /^[0-9a-f]{12}$/;
-const VERSION = /^\d+(?:\.\d+){2}$/;
+const VERSION = /^\d+(?:\.\d+){2,3}$/;
 
 function sha256(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
 }
 
-/** Compare dotted numeric versions without depending on semver. */
+/** Compare dotted numeric versions, with an optional same-day revision part. */
 function compareVersions(a, b) {
   const left = String(a).split('.').map(Number);
   const right = String(b).split('.').map(Number);
-  if (left.length !== 3 || right.length !== 3 || [...left, ...right].some((part) => !Number.isInteger(part) || part < 0)) {
+  const valid = (parts) => (parts.length === 3 || parts.length === 4)
+    && parts.every((part) => Number.isInteger(part) && part >= 0);
+  if (!valid(left) || !valid(right)) {
     throw new Error('Unsupported version in update manifest');
   }
-  for (let index = 0; index < 3; index += 1) {
-    if (left[index] !== right[index]) return left[index] - right[index];
+  for (let index = 0; index < 4; index += 1) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference !== 0) return difference;
   }
   return 0;
 }

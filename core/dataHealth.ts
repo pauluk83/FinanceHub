@@ -43,6 +43,9 @@ export interface DataHealthReport {
 export interface DataHealthOptions {
   /** The link sheets the bill editor offers, including historical names. */
   sheets?: readonly BillSheet[];
+  /** The year and month checked by the month-specific findings. */
+  year?: number;
+  month?: number;
   syncConflicts?: number;
   /** Current cloud-sync transport state, if this workspace uses sync. */
   sync?: { phase?: string; pending?: number; message?: string; lastSyncedAt?: string | null };
@@ -110,6 +113,99 @@ function duplicateCheck(ds: Dataset): HealthCheck {
     items: groups.map((group) =>
       `${group.date} · ${group.account} · ${group.type} · ${money(group.amountPence)} · ${group.rows.length} rows`,
     ),
+  };
+}
+
+const monthCode = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
+
+function unmatchedBillsCheck(ds: Dataset, engine: Engine, year: number, month: number): HealthCheck {
+  const end = monthEnd(year, month);
+  const cutoff = ds.settings.asOfDate && ds.settings.asOfDate < end ? ds.settings.asOfDate : end;
+  const due = engine.scheduledBills(year, month)
+    .filter((bill) => bill.amountPence > 0 && bill.dueDate <= cutoff);
+  const unmatched = due.filter((bill) => !bill.paidFromLog);
+  const period = monthCode(year, month);
+  if (due.length === 0) {
+    return {
+      id: 'unmatched-bills',
+      title: 'Unmatched bills',
+      severity: 'ok',
+      summary: `No scheduled bills are due in ${period}.`,
+      items: [],
+      action: { label: 'Open Bills', view: 'bills' },
+    };
+  }
+  if (unmatched.length === 0) {
+    return {
+      id: 'unmatched-bills',
+      title: 'Unmatched bills',
+      severity: 'ok',
+      summary: `Every bill due in ${period} has a matching payment in the log.`,
+      items: [],
+      action: { label: 'Open Bills', view: 'bills' },
+    };
+  }
+  return {
+    id: 'unmatched-bills',
+    title: 'Unmatched bills',
+    severity: 'warning',
+    summary: `${unmatched.length} bill${unmatched.length === 1 ? ' is' : 's are'} due in ${period} with no matching payment in the transaction log.`,
+    items: unmatched.map((bill) => `${bill.name}: due ${bill.dueDate} · ${money(bill.amountPence)} · ${bill.account}`),
+    action: { label: 'Review in Transactions', view: 'transactions' },
+  };
+}
+
+function importGapsCheck(ds: Dataset, year: number, month: number): HealthCheck {
+  const active = new Set(ds.accounts.filter((account) => account.active !== false).map((account) => account.name));
+  const monthsByAccount = new Map<string, Set<number>>();
+  for (const tx of ds.transactions) {
+    if (tx.autoBill === true) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tx.date)) continue;
+    if (Number(tx.date.slice(0, 4)) !== year) continue;
+    const txMonth = Number(tx.date.slice(5, 7));
+    if (txMonth < 1 || txMonth > month) continue;
+    if (!active.has(tx.account)) continue;
+    let months = monthsByAccount.get(tx.account);
+    if (!months) {
+      months = new Set<number>();
+      monthsByAccount.set(tx.account, months);
+    }
+    months.add(txMonth);
+  }
+
+  const gaps: string[] = [];
+  let checked = 0;
+  for (const [account, months] of monthsByAccount) {
+    if (months.size < 2) continue;
+    checked += 1;
+    const min = Math.min(...months);
+    const max = Math.max(...months);
+    const missing: string[] = [];
+    for (let entry = min; entry <= max; entry += 1) {
+      if (!months.has(entry)) missing.push(monthCode(year, entry));
+    }
+    if (missing.length > 0) gaps.push(`${account}: no transactions in ${missing.join(', ')}.`);
+  }
+
+  if (gaps.length === 0) {
+    return {
+      id: 'import-gaps',
+      title: 'Gaps in imports',
+      severity: 'ok',
+      summary: checked > 0
+        ? `${checked} account${checked === 1 ? '' : 's'} checked; no empty months between the first and latest transaction in ${year}.`
+        : `No month gaps to check in ${year} yet.`,
+      items: [],
+      action: { label: 'Open Import', view: 'import' },
+    };
+  }
+  return {
+    id: 'import-gaps',
+    title: 'Gaps in imports',
+    severity: 'warning',
+    summary: `${gaps.length} account${gaps.length === 1 ? ' has' : 's have'} months with no transactions between the first and latest transaction in ${year}.`,
+    items: gaps,
+    action: { label: 'Open Import', view: 'import' },
   };
 }
 
@@ -561,9 +657,14 @@ function capacityCheck(ds: Dataset): HealthCheck {
 }
 
 export function buildDataHealth(ds: Dataset, engine: Engine, options: DataHealthOptions = {}): DataHealthReport {
+  const periodYear = Number.isInteger(options.year) ? Number(options.year) : ds.settings.targetYear;
+  const rawMonth = Number.isInteger(options.month) ? Number(options.month) : Number(ds.settings.asOfDate.slice(5, 7));
+  const periodMonth = rawMonth >= 1 && rawMonth <= 12 ? rawMonth : 12;
   const checks = [
     unknownAccountCheck(ds),
     duplicateCheck(ds),
+    unmatchedBillsCheck(ds, engine, periodYear, periodMonth),
+    importGapsCheck(ds, periodYear, periodMonth),
     providerYearCheck(ds),
     billLinkCheck(ds, options.sheets ?? []),
     billChangeCheck(ds),

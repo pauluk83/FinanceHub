@@ -10,8 +10,8 @@ test('the version constant is the package version', () => {
   assert.equal(APP_VERSION, pkg.version);
 });
 
-test('the version is the release date, not a running patch number', () => {
-  assert.match(APP_VERSION, /^\d{4}\.\d{1,2}\.\d{1,2}$/, 'use YYYY.M.D so the version says when it shipped');
+test('the version is the release date plus an optional same-day build number', () => {
+  assert.match(APP_VERSION, /^\d{4}\.\d{1,2}\.\d{1,2}(?:\.[1-9]\d*)?$/, 'use YYYY.M.D or YYYY.M.D.X so the version says when it shipped');
 });
 
 test('the web footer and legal pages use the shared version', () => {

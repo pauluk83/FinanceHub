@@ -15,9 +15,9 @@
  * release/ios/FinanceHub-Future-<version>.ipa with a provenance file, then put
  * the normal hosted bundle back so the checkout still matches the release.
  *
- * Installing still needs the phone connected and trusted:
+ * Install the unsigned IPA with Sideloadly on Windows:
  *
- *   npm run ios:install -- --skip-bundle --skip-build
+ *   npm run ios:package -- --skip-bundle --skip-build
  */
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -31,8 +31,8 @@ const APP = join(ROOT, 'ios', 'FinanceHub', 'xtool', 'FinanceHub.app');
 const RELEASE_DIR = join(ROOT, 'release', 'ios');
 const IPA = join(RELEASE_DIR, `FinanceHub-Future-${pkg.version}.ipa`);
 const STAMP = `${IPA}.json`;
-// The future bundle stays in place by default, so `npm run ios:install` installs
-// the test interface. A release rebuilds the hosted bundle anyway; --restore
+// The future bundle stays in place by default, so the packaged Future IPA is
+// the test interface for Sideloadly. A release rebuilds the hosted bundle anyway; --restore
 // rebuilds it here when the checkout must match the live site again.
 const restore = process.argv.includes('--restore');
 
@@ -165,7 +165,7 @@ if (restore) {
 }
 
 console.log('\nBridge test app built. Install it with:');
-console.log('  npm run ios:install -- --skip-bundle --skip-build');
+console.log('  npm run ios:package -- --skip-bundle --skip-build');
 console.log('The bridge is also in every build: Settings → Menu layout → Interface.');
 if (!restore) {
   console.log('dist-web and the iPhone app now carry the bridge bundle.');

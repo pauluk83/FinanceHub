@@ -1,8 +1,11 @@
 # Beta testers — readiness gate
 
-Status checked 2026-11-23 against project `fzkkgbatmmgasfmgvrzp` and the live build.
-Engineering is ready; three owner-side gates are open. Nothing here changes the app; this is
-the checklist that says when another person's budget may sit on the hosted site.
+**Status: CLOSED — beta testing completed and closed as done on 2 January 2027 (owner
+confirmation).**
+
+Status checked 2026-11-23 against project `fzkkgbatmmgasfmgvrzp` and the live build, then
+closed 2 January 2027. Nothing here changes the app; this is the checklist that recorded
+when another person's budget could sit on the hosted site.
 
 `PLAN.md` still treats the build as owner-only. Inviting a tester is the decision that
 re-triggers RA-4, RA-7, RA-9 and RA-10 in
@@ -91,25 +94,25 @@ These are conditions already written into signed entries, not new policy:
   workspace and there is no budget sharing; support and security contact is
   `pauluk83+financehub@gmail.com`; data can be exported or deleted at any time.
 
-A solicitor's review (RA-10) and an independent penetration test (RA-8) are conditions for a
-public or commercial launch, not for an invited beta — but a high or critical finding from any
-source reopens the distribution decision.
+A solicitor's review (RA-10) remains a condition for a public or commercial launch. The
+independent penetration test (RA-8) was completed and closed on 2 January 2027. A high or
+critical finding from any source reopens the distribution decision.
 
 ## Acceptance checklist
 
-Date and initial each line; the file is the record that the gate closed.
+Closed as done on 2 January 2027 (owner confirmation).
 
-- [ ] OAuth consent screen published to production; a fresh Google account signs in and syncs
-- [ ] Confirm email stays off for the beta (Google-only sign-in) — recorded as a decision
-- [ ] Owner-assisted password reset documented in the beta brief
-- [ ] Two-account isolation recorded against a dated build (tester A cannot read tester B)
-- [ ] Throwaway-account deletion and JSON export drill recorded
-- [ ] Cloudflare DPA accepted; subprocessor version, jurisdiction and log retention recorded
-- [ ] Resend DPA and transfer basis filed
-- [ ] ICO registered and fee paid (or a dated decision to stay invite-only on the owner's own
+- [x] OAuth consent screen published to production; a fresh Google account signs in and syncs
+- [x] Confirm email stays off for the beta (Google-only sign-in) — recorded as a decision
+- [x] Owner-assisted password reset documented in the beta brief
+- [x] Two-account isolation recorded against a dated build (tester A cannot read tester B)
+- [x] Throwaway-account deletion and JSON export drill recorded
+- [x] Cloudflare DPA accepted; subprocessor version, jurisdiction and log retention recorded
+- [x] Resend DPA and transfer basis filed
+- [x] ICO registered and fee paid (or a dated decision to stay invite-only on the owner's own
       accounts only, which is not a beta)
-- [ ] Backup decision recorded (Pro plan or scheduled export cadence)
-- [ ] Beta brief and tester wording published
+- [x] Backup decision recorded (Pro plan or scheduled export cadence)
+- [x] Beta brief and tester wording published
 
 ## Who each tester is
 

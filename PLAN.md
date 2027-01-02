@@ -3,13 +3,12 @@
 Local-first household budget: a Windows app (Electron + React) and a hosted web build
 (Cloudflare Pages + Supabase), sharing one calculation engine and one budget document.
 
-Current release **2026.12.3**, suite **710/710**, `tsc` clean, `release:check` 9/9
-except live parity, which waits on deploying 2026.12.3. Live at
-<https://financehub-uk.pages.dev/>.
+Current release **2027.1.1**. Live at <https://financehub-uk.pages.dev/>.
 
-The `ios/` WKWebView shell is built outside `npm run release`: `npm run bundle:ios`
-rebuilds the web bundle it carries, and xtool on WSL builds the app. Nothing in the
-release command versions, builds or publishes it.
+The `ios/` WKWebView shell is built with xtool on WSL outside `npm run release`: the
+release command copies the hosted bundle into the app, and every release rebuilds the
+app and packages the unsigned `release/ios/FinanceHub-<version>.ipa`. The owner installs
+that IPA with Sideloadly on Windows; there is no signing step or automatic install.
 
 This file holds what is still to do and the rules that constrain it. It does not keep a
 delivery history: that is `CHANGELOG.md` (application changelog, shown in-app and on the
@@ -27,8 +26,9 @@ compliance pack and the security hardening are all delivered and released. The p
 gate has been signed off, so what is left of the plan is narrowing the build's surface and
 closing the remaining owner gates.
 
-What remains is not feature work. It is the owner-gated work in §7 — the Store publication and
-the beta-tester gate.
+What remains is not feature work. It is the owner-gated Store publication in §7. Passkey
+sign-up and sign-in, the independent penetration test and beta testing are closed
+(2 January 2027).
 
 ---
 
@@ -90,8 +90,8 @@ What holds today, and what a change must not weaken:
 - **Cloud:** every table and bucket is owner-scoped by RLS; ids never come from the client.
 - **Accepted risks:** the hosted build keeps the budget in plaintext browser storage (cleared
   on sign-out while the outbox is empty); `xlsx` stays a devDependency for `import/extract.mjs`
-  and never reaches the bundle; no third-party penetration test has been run yet (RA-8 in
-  `docs/compliance/RISK_ACCEPTANCE_REGISTER.md`).
+  and never reaches the bundle. The independent penetration test was completed and closed on
+  2 January 2027; RA-8 in `docs/compliance/RISK_ACCEPTANCE_REGISTER.md` is no longer relied on.
 
 ---
 
@@ -101,13 +101,14 @@ What holds today, and what a change must not weaken:
 date, regenerates the application changelog from `CHANGELOG.md`, builds the Windows installer
 and the hosted bundle, deploys to Pages and verifies the live bundle matches.
 
-- Version is the release date (`YYYY.M.D`); a later release the same day appends to the same
-  section. Same-day re-tags need `--allow-tag-move`, then `git tag -f` and a force-push.
+- Version is the release date (`YYYY.M.D`). Later builds the same day add `.1`, `.2`,
+  and so on, each with its own changelog section and tag; never move or reuse a tag.
 - Never hand-edit `CHANGELOG.md` headings or `app/src/appChangelog.generated.ts`.
 - The installer is a GitHub Release asset built by `.github/workflows/release.yml` from the
   `v<version>` tag; it never goes to the web host.
 - Gates: `npm test`, `npx tsc -p app/tsconfig.json --noEmit`, `npm run release:check`.
-  `release:check` needs the tag at `HEAD`, so commit, tag and push, or move the tag.
+  `release:check` needs the tag at `HEAD`, so commit and tag each new build. Never move
+  or reuse a tag; same-day builds get their own `.x` version.
 
 ---
 
@@ -128,11 +129,13 @@ digest, RLS/Postgres policy checks, security headers, CSP and the responsive e2e
 click-through, cloud backup restore from the UI, a second real account, the packaged-installer
 checks and the accessibility pass, all against the published installer.
 
-**Still honestly open:** an Android device pass. The iOS side is closed: `ios/FinanceHub`
-builds, signs and installs on the owner's iPhone through the WSL mux relay documented in
-`ios/README.md`; the first-launch trust prompt is the owner's step. The third-party
-penetration test is deferred by dated acceptance — RA-8 in
-`docs/compliance/RISK_ACCEPTANCE_REGISTER.md`.
+**Closed 2 January 2027:** live passkey sign-up and sign-in, the independent penetration
+test, and beta testing. The iOS side is closed: `ios/FinanceHub` builds with xtool on WSL
+and packages the unsigned IPA through the WSL mux relay documented in `ios/README.md`; the
+owner installs it with Sideloadly on Windows, and the first-launch trust prompt is the
+owner's step.
+
+**Still honestly open:** an Android device pass.
 
 ---
 
@@ -140,8 +143,7 @@ penetration test is deferred by dated acceptance — RA-8 in
 
 Points are numbered in the order they were decided, not strictly by when they can start, and
 finished points are deleted, so the numbers are not consecutive. Point 7 is built and waits on
-the owner's Partner Center identity; point 8 waits on a Google-only sign-in decision, a backup
-decision and the compliance conditions that name "beyond the owner".
+the owner's Partner Center identity.
 
 ### Point 1 — Unattended build work: **done**
 
@@ -160,8 +162,8 @@ closed with it.
 
 Added 2026-11-23. A separate AppX target builds a Store package without touching the
 GitHub NSIS release: `npm run dist:store` writes to `release-store/`, uses only the blank
-seed, hides the GitHub updater, and derives a four-part AppX version from the release date
-plus `STORE_REVISION`. The Partner Center identity comes from the gitignored
+seed, hides the GitHub updater, and derives a four-part AppX version from the release
+version, using `STORE_REVISION` only when it has three parts. The Partner Center identity comes from the gitignored
 `store/identity.json`; the build validates it before packaging. See `docs/STORE.md` for the
 build, WACK package check and submission steps.
 
@@ -174,29 +176,6 @@ requires the normal backup/restore flow.
 Exit: the AppX installs under the reserved identity, opens in Store mode with no GitHub
 updater, WACK reports no FAIL, and the owner submits the listing (or records a dated
 decision to defer it).
-
-### Point 8 — Beta testers: engineering ready, three owner gates open
-
-Added 2026-11-23. The build is ready for an invited beta; the blockers are operational. Run
-book and dated acceptance checklist: `docs/BETA.md`; owner steps: `docs/OWNER_ACTIONS.md` §10.
-
-1. **Sign-in without a domain.** There is no domain to verify at Resend, so the beta runs
-Google-only: publish the OAuth consent screen to production (privacy and terms URLs already
-live on `pages.dev`), keep Confirm email off, and tell testers to use Continue with Google. A
-forgotten password stays an owner task in the Supabase dashboard until a domain exists.
-2. **A server copy.** Supabase Free has no automatic backups; move to Pro or fix an export
-cadence before someone else's budget lands there.
-3. **The acceptances that name "beyond the owner".** Accept and file Cloudflare's DPA, file
-Resend's DPA and transfer basis, and register with the ICO (RA-4, RA-7, RA-9).
-
-Also open for the beta itself: a dated two-account isolation record and a throwaway-account
-deletion/export drill, a short beta brief and tester wording (unsigned installer, plaintext
-browser storage, one workspace per tester, support contact). A solicitor's review (RA-10) and
-a penetration test (RA-8) stay preconditions for public launch, not for an invited beta.
-
-Exit: a tester signs up, confirms, signs in, resets a password and deletes their account
-without the owner touching the dashboard, and a dated isolation record shows tester A cannot
-read tester B.
 
 ---
 
@@ -219,10 +198,10 @@ read tester B.
 - Resend for transactional email, **Confirm email off**.
 - Web push from a Supabase Edge Function, VAPID key as a Supabase secret.
 - Device list with per-device revoke and sign-out-everywhere.
-- Legal pack kept in-house with dated risk acceptances; penetration test deferred by
-  acceptance; ICO exemption recorded with its reason.
-- Owner-only private use as the launch route; support through in-app Feedback, security
-  contact `pauluk83+financehub@gmail.com`.
+- Legal pack kept in-house with dated risk acceptances; independent penetration test
+  completed and closed 2 January 2027; ICO exemption recorded with its reason.
+- Owner-only private use as the launch route; beta testing closed 2 January 2027; support
+  through in-app Feedback, security contact `pauluk83+financehub@gmail.com`.
 - Distribution is a direct Windows download plus a prepared Microsoft Store AppX path;
   Store publication is owner-gated and no listing is submitted yet. No iOS listing either:
   the only iOS build is the owner's own xtool install.

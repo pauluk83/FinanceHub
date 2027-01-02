@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { APP_CHANGELOG } from '../app/src/appChangelog.generated.ts';
 import { buildId, parseChangelog } from '../scripts/app-changelog.mjs';
-import { addNote, prepareRelease, releaseVersion, sameDayTagNotice, versionTagProblem } from '../scripts/release.mjs';
+import { addNote, nextReleaseVersion, prepareRelease, releaseVersion, versionTagProblem } from '../scripts/release.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -72,17 +72,23 @@ test('a published tag on an older commit blocks reusing that day', () => {
   assert.equal(versionTagProblem('2026.11.18', 'a'.repeat(40), 'a'.repeat(40), today), null, 'the same commit is fine');
   const problem = versionTagProblem('2026.11.18', 'c'.repeat(40), 'd'.repeat(40), today);
   assert.match(problem ?? '', /v2026\.11\.18 already tags ccccccc/);
-  assert.match(problem ?? '', /Release versions are dates/);
+  assert.match(problem ?? '', /next release version 2026\.11\.23/);
 });
 
-test('a same-day rebuild keeps the date and asks for the tag to move', () => {
+test('a published same-day version blocks reuse too', () => {
   const day = new Date(2026, 10, 23);
-  const version = releaseVersion(day);
-  assert.equal(versionTagProblem(version, 'c'.repeat(40), 'd'.repeat(40), day), null, 'same-day rebuilds are allowed');
-  const notice = sameDayTagNotice(version, 'c'.repeat(40), 'd'.repeat(40), day);
-  assert.match(notice ?? '', /same-day rebuild keeps 2026\.11\.23/);
-  assert.match(notice ?? '', /git tag -f v2026\.11\.23/);
-  assert.equal(sameDayTagNotice(version, 'd'.repeat(40), 'd'.repeat(40), day), null, 'a tag on HEAD needs no notice');
+  const problem = versionTagProblem('2026.11.23', 'c'.repeat(40), 'd'.repeat(40), day);
+  assert.match(problem ?? '', /next release version 2026\.11\.23\.1/);
+  assert.equal(versionTagProblem('2026.11.23', 'd'.repeat(40), 'd'.repeat(40), day), null, 'a tag on HEAD is fine');
+});
+
+test('same-day builds increase the fourth version part', () => {
+  const day = new Date(2027, 0, 1);
+  assert.equal(nextReleaseVersion('2026.12.31', day), '2027.1.1');
+  assert.equal(nextReleaseVersion('2027.1.1', day), '2027.1.1.1');
+  assert.equal(nextReleaseVersion('2027.1.1.1', day), '2027.1.1.2');
+  assert.equal(nextReleaseVersion('2027.1.1.9', day), '2027.1.1.10');
+  assert.equal(nextReleaseVersion('2027.1.1.10', new Date(2027, 0, 2)), '2027.1.2');
 });
 
 test('the version is the release date, without padding', () => {
@@ -100,12 +106,15 @@ test('a new day starts a new dated section and keeps the old one', () => {
   assert.equal((updated.match(/## \[/g) || []).length, 2);
 });
 
-test('a second release the same day reuses the dated section', () => {
+test('a same-day build gets its own version and section', () => {
+  const day = new Date(2026, 10, 8);
+  const next = nextReleaseVersion('2026.11.8', day);
   const text = '# App\n\n## [2026.11.8] — 8 November 2026\n\n### Changed\n\n- First note\n';
-  assert.equal(prepareRelease(text, '2026.11.8', '8 November 2026'), text);
-  const updated = addNote(prepareRelease(text, '2026.11.8', '8 November 2026'), '2026.11.8', 'Second note', '8 November 2026');
-  assert.match(updated, /- First note\n- Second note/);
-  assert.equal((updated.match(/## \[/g) || []).length, 1);
+  assert.equal(next, '2026.11.8.1');
+  const updated = addNote(prepareRelease(text, next, '8 November 2026'), next, 'Second note', '8 November 2026');
+  assert.equal((updated.match(/## \[/g) || []).length, 2);
+  assert.match(updated, /## \[2026\.11\.8\.1\] — 8 November 2026/);
+  assert.deepEqual(parseChangelog(updated).map((release) => release.version), ['2026.11.8.1', '2026.11.8']);
 });
 
 test('an earlier release dated today is kept instead of renamed', () => {

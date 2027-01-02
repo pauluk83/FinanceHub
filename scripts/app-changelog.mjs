@@ -39,8 +39,8 @@ export function parseChangelog(text) {
   }
   return releases
     .filter((release) => release.sections.some((part) => part.items.length > 0))
-    // A same-day rebuild appends to the same section; keep one copy of a bullet
-    // so the app, update manifest and GitHub release page all read the same.
+    // Keep one copy of a repeated bullet so the app, update manifest and GitHub
+    // release page all read the same.
     .map((release) => {
       const seen = new Set();
       return {
@@ -92,8 +92,8 @@ export function buildId(root = ROOT) {
 export function buildAppChangelog({
   root = ROOT,
   builtAt = new Date().toISOString().slice(0, 10),
-  // The exact time this bundle was made. Two builds of one version share the
-  // date, so the updater needs the time to tell which one is newer.
+  // The exact time this bundle was made. It lets the updater compare builds
+  // even when a release version is reused manually.
   builtAtTime = new Date().toISOString(),
 } = {}) {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));

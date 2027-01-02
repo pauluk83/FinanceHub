@@ -9,9 +9,9 @@
  *   npm run release:check                          verify coherence, live parity when possible
  *
  * A normal release takes its version from the release date (`YYYY.M.D`): the first
- * release of a day moves the version forward, later releases that day share it and
- * append notes. The generated build id stays a content hash, so two builds of the
- * same day are still distinguishable and live parity keeps comparing like with like.
+ * release of a day uses that date, and later builds that day add `.1`, `.2`, and so
+ * on. Each build gets its own version, changelog section and tag. The generated
+ * build id stays a content hash, so the source build is still identifiable everywhere.
  */
 import { execFileSync, execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildAppChangelog, parseChangelog } from './app-changelog.mjs';
 import { repoSlug } from './github-release.mjs';
+import { pruneBuilds } from './prune-builds.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SITE = join(ROOT, 'dist-web');
@@ -28,6 +29,7 @@ const CHANGELOG = join(ROOT, 'CHANGELOG.md');
 const read = (file) => readFileSync(join(ROOT, file), 'utf8');
 const PAGES_PROJECT = process.env.PAGES_PROJECT ?? 'financehub-uk';
 const HOSTED_ORIGIN = process.env.HOSTED_ORIGIN ?? `https://${PAGES_PROJECT}.pages.dev`;
+const RELEASE_VERSION = /^\d{4}\.\d{1,2}\.\d{1,2}(?:\.[1-9]\d*)?$/;
 
 let deployReady;
 /**
@@ -75,27 +77,15 @@ function headCommit() {
 }
 
 /**
- * The version is the release date, so a rebuild on the same day keeps it even
- * though the published tag still points at the earlier commit: the owner moves
- * the tag after committing (see sameDayTagNotice). A version from an earlier
- * day may not reuse its published tag, because that would put new code behind an
- * old installer link with no tag update at all.
+ * A version whose tag points at another commit cannot be reused: each build gets
+ * its own version and tag. The error names the next version to use instead.
  */
 export function versionTagProblem(version, taggedSha, headSha, today = new Date()) {
   if (!taggedSha) return null;
   if (!headSha) return `v${version} exists but HEAD could not be read; refusing to build or deploy.`;
   if (taggedSha === headSha) return null;
-  if (version === releaseVersion(today)) return null;
   return `v${version} already tags ${taggedSha.slice(0, 7)}, but HEAD is ${headSha.slice(0, 7)}. `
-    + `Release versions are dates, so use ${releaseVersion(today)} or run npm run release:bump for a new version.`;
-}
-
-/** Why a same-day rebuild still has to move its tag after committing, or null. */
-export function sameDayTagNotice(version, taggedSha, headSha, today = new Date()) {
-  if (!taggedSha || taggedSha === headSha) return null;
-  if (version !== releaseVersion(today)) return null;
-  return `v${version} already tags ${taggedSha.slice(0, 7)}; this same-day rebuild keeps ${version}. `
-    + `After committing, move the tag: git tag -f v${version} && git push --force origin refs/tags/v${version}`;
+    + `Use the next release version ${nextReleaseVersion(version, today)} or run npm run release:bump for a new version.`;
 }
 
 function assertVersionTagFree(version) {
@@ -103,21 +93,27 @@ function assertVersionTagFree(version) {
   if (problem) throw new Error(problem);
 }
 
+function versionParts(value) {
+  const parts = String(value).split('.').map(Number);
+  if ((parts.length !== 3 && parts.length !== 4)
+    || parts.some((part) => !Number.isInteger(part) || part < 0)) {
+    throw new Error(`Unsupported version "${value}"`);
+  }
+  return parts;
+}
+
 export function compareVersions(a, b) {
-  const left = a.split('.').map(Number);
-  const right = b.split('.').map(Number);
-  for (let index = 0; index < 3; index += 1) {
-    if (left[index] !== right[index]) return left[index] - right[index];
+  const left = versionParts(a);
+  const right = versionParts(b);
+  for (let index = 0; index < 4; index += 1) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference !== 0) return difference;
   }
   return 0;
 }
 
 export function bumpVersion(version, kind) {
-  const parts = version.split('.').map(Number);
-  if (parts.length !== 3 || parts.some((part) => !Number.isInteger(part) || part < 0)) {
-    throw new Error(`Unsupported version "${version}"`);
-  }
-  const [major, minor, patch] = parts;
+  const [major, minor, patch] = versionParts(version);
   if (kind === 'major') return `${major + 1}.0.0`;
   if (kind === 'minor') return `${major}.${minor + 1}.0`;
   if (kind === 'patch') return `${major}.${minor}.${patch + 1}`;
@@ -131,6 +127,17 @@ export function releaseDate(date = new Date()) {
 /** The dated version: `2026.11.8`. No padding, so it reads as the release day. */
 export function releaseVersion(date = new Date()) {
   return `${date.getFullYear()}.${date.getMonth() + 1}.${date.getDate()}`;
+}
+
+/**
+ * The next version for a release day: the first build is `YYYY.M.D`, and later
+ * builds that day are `.1`, `.2`, and so on.
+ */
+export function nextReleaseVersion(previousVersion, today = new Date()) {
+  const base = releaseVersion(today);
+  const match = /^(\d{4}\.\d{1,2}\.\d{1,2})(?:\.([1-9]\d*))?$/.exec(String(previousVersion));
+  if (match && match[1] === base) return `${base}.${(match[2] ? Number(match[2]) : 0) + 1}`;
+  return base;
 }
 
 /**
@@ -185,10 +192,10 @@ export function addReleaseSection(text, version, date = releaseDate()) {
 }
 
 /**
- * Make room for a dated release without touching history. An existing section for
- * this version is reused (same-day releases append to it); otherwise a new dated
- * section is added above the others. Earlier sections are never renamed, merged
- * or dropped — the application changelog is an append-only history.
+ * Make room for a release without touching history. A new dated section is added
+ * above the others; an existing section is kept only when it already has this
+ * exact version. Earlier sections are never renamed, merged or dropped — the
+ * application changelog is an append-only history.
  */
 export function prepareRelease(text, version, date = releaseDate()) {
   if (parseChangelog(text).some((release) => release.version === version)) return text;
@@ -234,8 +241,8 @@ async function localChecks({ requireUpdateAssets = false, allowTagMismatch = fal
   };
 
   const pkg = JSON.parse(read('package.json'));
-  if (!/^\d{4}\.\d{1,2}\.\d{1,2}$/.test(pkg.version)) {
-    fail(`package version ${pkg.version} is not a release date (YYYY.M.D)`);
+  if (!RELEASE_VERSION.test(pkg.version)) {
+    fail(`package version ${pkg.version} is not a release version (YYYY.M.D or YYYY.M.D.X)`);
   }
   const releases = parseChangelog(read('CHANGELOG.md'));
   if (!releases.length) fail('CHANGELOG.md has no release sections');
@@ -246,8 +253,6 @@ async function localChecks({ requireUpdateAssets = false, allowTagMismatch = fal
   }
   const tagSha = taggedCommit(pkg.version);
   const tagIssue = versionTagProblem(pkg.version, tagSha, headCommit());
-  const sameDayNotice = sameDayTagNotice(pkg.version, tagSha, headCommit());
-  if (sameDayNotice) console.log(`WARN  ${sameDayNotice}`);
   if (tagIssue && allowTagMismatch) {
     console.log(`WARN  ${tagIssue}`);
     console.log(`WARN  continuing because --allow-tag-move was requested; move and push v${pkg.version} after committing`);
@@ -455,6 +460,11 @@ function buildAndDeploy(deploy) {
   run('node scripts/app-changelog.mjs');
   console.log('building Windows app and installer…');
   run('npm run dist:win');
+  try {
+    pruneBuilds();
+  } catch (error) {
+    console.warn(`Could not remove old builds: ${error.message}`);
+  }
   console.log('building hosted web bundle…');
   run('npm run build:web:hosted');
   console.log('copying the hosted build into the iPhone app…');
@@ -491,9 +501,9 @@ function release(note, deploy, options = {}) {
     throw new Error('Not signed in to Cloudflare. Run `npx wrangler login` once, or set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID for this command only. Use --no-deploy to build without publishing.');
   }
   const pkg = JSON.parse(read('package.json'));
-  const version = options.version ?? releaseVersion();
-  if (!/^\d{4}\.\d{1,2}\.\d{1,2}$/.test(version)) {
-    throw new Error(`Explicit version ${version} is not a release date (YYYY.M.D)`);
+  const version = options.version ?? nextReleaseVersion(pkg.version);
+  if (!RELEASE_VERSION.test(version)) {
+    throw new Error(`Explicit version ${version} must be YYYY.M.D or YYYY.M.D.X`);
   }
   if (options.allowTagMove) {
     const problem = versionTagProblem(version, taggedCommit(version), headCommit());
@@ -504,8 +514,6 @@ function release(note, deploy, options = {}) {
   } else {
     assertVersionTagFree(version);
   }
-  const tagNotice = sameDayTagNotice(version, taggedCommit(version), headCommit());
-  if (tagNotice) console.log(`NOTE  ${tagNotice}`);
   const previous = pkg.version;
   writeFileSync(CHANGELOG, addNote(prepareRelease(read('CHANGELOG.md'), version), version, text));
   if (pkg.version !== version) {
@@ -513,11 +521,7 @@ function release(note, deploy, options = {}) {
     writeFileSync(PACKAGE, `${JSON.stringify(pkg, null, 2)}\n`);
   }
   syncVersionConstant(version);
-  console.log(
-    previous === version
-      ? `release ${version}: note added, same-day version kept`
-      : `release ${version}: dated version set (was ${previous})`,
-  );
+  console.log(`release ${version}: version set (was ${previous})`);
   buildAndDeploy(deploy);
   return version;
 }

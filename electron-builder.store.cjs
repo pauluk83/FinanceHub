@@ -15,8 +15,13 @@ for (const [field, value] of Object.entries(identity)) {
   if (!value) throw new Error(`Missing STORE_* value for ${field}; run npm run dist:store instead.`);
 }
 
+const appVersion = process.env.FINANCEHUB_APP_VERSION;
+const buildVersion = process.env.FINANCEHUB_BUILD_VERSION || appVersion;
+
 module.exports = {
   extends: './electron-builder.yml',
+
+  ...(buildVersion ? { buildVersion } : {}),
 
   // Store packages are kept out of release/ so the GitHub NSIS release is untouched.
   directories: {
@@ -27,6 +32,7 @@ module.exports = {
   // even when process.windowsStore is not set by the test harness.
   extraMetadata: {
     financeHubStore: true,
+    ...(appVersion ? { version: appVersion } : {}),
   },
 
   win: {
@@ -42,8 +48,8 @@ module.exports = {
   appx: {
     ...identity,
     languages: ['en-GB'],
-    // AppX needs X.X.X.X. The build script passes the fourth part as BUILD_NUMBER,
-    // keeping package.json on the normal three-part release version.
+    // AppX needs X.X.X.X. The build script passes the fourth part as BUILD_NUMBER;
+    // a same-day release version keeps its own fourth part there.
     setBuildNumber: true,
     minVersion: '10.0.19041.0',
     maxVersionTested: '10.0.26100.0',

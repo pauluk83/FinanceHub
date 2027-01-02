@@ -2,10 +2,11 @@
  * Is this build the newest one?
  *
  * Answering that honestly takes two comparisons. The published release gives a
- * version and a build id, and either one moving means a newer build: two builds
- * of the same day differ only by id. The changelog this build carries gives the
- * second check, because its newest entry must be this build's own release — a
- * note left behind by a stale release is how a build quietly ships unlabelled.
+ * version and a build id, and either one moving means a newer build: a same-day
+ * rebuild has a new fourth version part, and the id catches a replaced build.
+ * The changelog this build carries gives the second check, because its newest
+ * entry must be this build's own release — a note left behind by a stale release
+ * is how a build quietly ships unlabelled.
  */
 import { GITHUB_REPO } from './installer.ts';
 
@@ -21,7 +22,7 @@ export interface LatestBuild {
 
 export type BuildVerdict = 'current' | 'behind';
 
-const VERSION = /^\d{4}\.\d{1,2}\.\d{1,2}$/;
+const VERSION = /^\d{4}\.\d{1,2}\.\d{1,2}(?:\.[1-9]\d*)?$/;
 const BUILD_ID = /^[0-9a-f]{12}$/;
 const BUILD_ARCHIVE = /^FinanceHub-app-([0-9a-f]{12})\.asar$/;
 
@@ -32,7 +33,7 @@ export function sameBuild(left: RunningBuild, right: LatestBuild): boolean {
   return left.version === right.version && left.buildId === right.buildId;
 }
 
-/** Any difference is a newer build: a new version, or a rebuild of the same day. */
+/** Any difference is a newer build: a new version or a replaced build. */
 export function verdictFor(running: RunningBuild, latest: LatestBuild): BuildVerdict {
   return sameBuild(running, latest) ? 'current' : 'behind';
 }

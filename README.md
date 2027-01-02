@@ -122,9 +122,8 @@ CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npm run release -- "Short des
 # in WSL:
 cd ios/FinanceHub && xtool dev build
 # back in the Windows shell, from the repository root:
-npm run ios:package -- --skip-bundle --skip-build
-npm run ios:sign        # signed IPA for AppsOnAir / re-sign after the profile expires
-npm run ios:install -- --skip-bundle --skip-build   # if the phone is connected and trusted
+npm run ios:package -- --skip-bundle --skip-build   # unsigned IPA for Sideloadly
+# install release/ios/FinanceHub-<version>.ipa with Sideloadly on Windows
 npm run release:check   # fails on a missing, mismatched or stale iPhone IPA
 git add -A -- ':!wack' && git commit -m "…"
 git tag v2026.11.9
@@ -134,8 +133,9 @@ npm run release:push    # reruns release:check, then pushes main and the tag
 `npm run release` takes its version from the release date (`YYYY.M.D`), appends the note
 to `CHANGELOG.md`, regenerates the in-app changelog, rebuilds the Windows installer and
 the hosted bundle, copies the hosted build into the iPhone app, deploys the website and
-checks live parity. Later releases on the same day append to the same section. Use
-`--no-deploy` when the Cloudflare credentials are unavailable.
+checks live parity. Later builds on the same day add `.1`, `.2`, and so on, each with
+its own changelog section and tag. Use `--no-deploy` when the Cloudflare credentials are
+unavailable.
 
 Pushing a `v*` tag runs [`.github/workflows/release.yml`](./.github/workflows/release.yml),
 which builds the installer on `windows-latest` and attaches two assets to the GitHub
@@ -149,11 +149,10 @@ version, changelog, generated changelog, hosted bundle, and the iPhone bundle pl
 and its provenance sidecar; when a GitHub release exists it also compares its installer
 checksum with the local build. Build and package the iPhone app before running it, or the
 check fails on the missing IPA. The IPA sidecar records the version, web asset, size and
-SHA-256 so a same-version package for an older web build cannot pass. `npm run ios:sign`
-uses the xtool identity in WSL to get a fresh development profile for the iPhone's UDID and
-writes `release/ios/FinanceHub-<version>-signed.ipa` plus a `.signed.ipa.json` sidecar,
-leaving the unsigned IPA unchanged. `npm run release:push` runs the same check and refuses
-to push if it fails.
+SHA-256 so a same-version package for an older web build cannot pass. The unsigned IPA plus
+Sideloadly on Windows is the one iPhone path; there is no separate signing step and no
+automatic install. `npm run release:push` runs the same check and refuses to push if it
+fails.
 
 The Microsoft Store package is a separate AppX build, not part of `npm run release`. It uses
 the blank seed, disables the GitHub updater and takes a four-part package version. See
@@ -175,9 +174,10 @@ Implemented: the calculation core and workbook parity, the Windows/web UI, cloud
 the credential vault, people statements, app lock, year rollover, provider setup and
 ledgers, menu layout, legal documents, the two changelogs and GitHub release publishing.
 
-Outstanding: iOS, bank linking, passkeys in the packaged desktop window, packaged-app
-checks, a live passkey ceremony test, a throwaway-account deletion test, the owner-gated
-Microsoft Store submission and professional review of the compliance drafts. The
+Outstanding: Android device pass, bank linking, passkeys in the packaged desktop window,
+packaged-app checks, the owner-gated Microsoft Store submission and professional review of
+the compliance drafts. Passkey sign-up and sign-in, the independent penetration test and
+beta testing are closed (2 January 2027). The
 pre-rotation conflict history and old backups were purged by the owner on 13 November
 2026; the Supabase deletion function and passkey backend were configured the same day.
 SQLCipher full-database encryption is deferred; the DPAPI-backed value store remains the

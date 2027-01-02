@@ -32,6 +32,14 @@ test('the newest release is read from its tag and the archive it published', () 
     { version: '2026.11.28', buildId: '24279c133a03' },
   );
 
+  assert.deepEqual(
+    parseLatestRelease({
+      tag_name: 'v2026.11.28.1',
+      assets: [{ name: 'FinanceHub-app-24279c133a03.asar' }],
+    }),
+    { version: '2026.11.28.1', buildId: '24279c133a03' },
+  );
+  assert.equal(parseLatestRelease({ tag_name: 'v2026.11.28.0' }), null, 'a zero fourth part is not a build');
   assert.equal(parseLatestRelease({ tag_name: 'latest' }), null, 'a tag that is not a version is no answer');
   assert.equal(parseLatestRelease({ tag_name: 'v2026.11.28', assets: [{ name: 'FinanceHub-app.asar' }] }), null, 'no build id, no answer');
   assert.equal(parseLatestRelease(null), null);
@@ -40,14 +48,14 @@ test('the newest release is read from its tag and the archive it published', () 
 
 test('the changelog must open with this build own release', () => {
   const current = {
-    version: '2026.11.28',
+    version: '2026.11.28.1',
     buildId: '24279c133a03',
-    releases: [{ version: '2026.11.28' }, { version: '2026.11.27' }],
+    releases: [{ version: '2026.11.28.1' }, { version: '2026.11.28' }, { version: '2026.11.27' }],
   };
   assert.equal(changelogMatchesBuild(current), true);
   assert.equal(changelogMatchesBuild({ ...current, releases: [{ version: '2026.11.27' }] }), false, 'a stale note is caught');
   assert.equal(changelogMatchesBuild({ ...current, buildId: 'not-a-build' }), false);
-  assert.equal(buildLabel(current), 'v2026.11.28 · build 24279c133a03');
+  assert.equal(buildLabel(current), 'v2026.11.28.1 · build 24279c133a03');
 });
 
 test('this build carries its own release note', () => {
