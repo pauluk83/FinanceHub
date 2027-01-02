@@ -5,6 +5,11 @@ release history ships with the web bundle and the Windows app. Add a section whe
 release changes behaviour; the build stamps it with the version, a source build id
 and the build time.
 
+## [2027.1.2.1] — 2 January 2027
+
+### Changed
+- Remove the unused bridge shell, the Microsoft Store target and the one-off scripts, and trim the plan to no open items
+
 ## [2027.1.2] — 2 January 2027
 
 ### Changed

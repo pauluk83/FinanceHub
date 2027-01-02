@@ -4,11 +4,23 @@ export interface AppChangelogRelease { version: string; date: string; sections: 
 export interface AppChangelog { version: string; buildId: string; builtAt: string; builtAtTime: string; releases: AppChangelogRelease[] }
 
 export const APP_CHANGELOG: AppChangelog = {
-  "version": "2027.1.2",
-  "buildId": "7e63812f21e0",
+  "version": "2027.1.2.1",
+  "buildId": "ef163ae6129e",
   "builtAt": "2027-01-02",
-  "builtAtTime": "2027-01-02T13:14:08.387Z",
+  "builtAtTime": "2027-01-02T13:47:38.545Z",
   "releases": [
+    {
+      "version": "2027.1.2.1",
+      "date": "2 January 2027",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Remove the unused bridge shell, the Microsoft Store target and the one-off scripts, and trim the plan to no open items"
+          ]
+        }
+      ]
+    },
     {
       "version": "2027.1.2",
       "date": "2 January 2027",

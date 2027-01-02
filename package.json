@@ -1,6 +1,6 @@
 {
   "name": "financehub",
-  "version": "2027.1.2",
+  "version": "2027.1.2.1",
   "description": "FinanceHub — personal finance app with workbook parity",
   "main": "electron/main.cjs",
   "repository": {
